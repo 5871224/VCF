@@ -5,7 +5,6 @@
   const BOARD_CELLS = BOARD_SIZE * BOARD_SIZE;
   const PAD = 22;
   const CELL = 34;
-  const GRID_END = PAD + CELL * (BOARD_SIZE - 1);
   const NS = "http://www.w3.org/2000/svg";
   const SETTINGS_KEY = "vcf_record_tools_v1";
   const SETTINGS_VERSION = 3;
@@ -356,7 +355,6 @@
       x,
       y,
       index: nearGrid ? row * BOARD_SIZE + col : -1,
-      passCorner: x < PAD && y > GRID_END,
     };
   }
 
@@ -430,10 +428,6 @@
     } else if (index >= 0 && annotation) annotation.eraseAt(index % BOARD_SIZE, Math.floor(index / BOARD_SIZE));
   }
 
-  function appendPass() {
-    return Boolean(global.VCFWorkbenchRecord?.appendPass?.());
-  }
-
   function deleteCurrentAndFollowing() {
     return Boolean(global.VCFWorkbenchRecord?.deleteCurrentAndFollowing?.());
   }
@@ -487,13 +481,6 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       if (point.index >= 0) applyMarker(point.index);
-      return;
-    }
-    if (point.passCorner) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (appendPass()) status("已加入 PASS 一手");
-      else status("打譜模式目前不提供手動 PASS");
       return;
     }
     if (point.index >= 0) {
@@ -551,7 +538,7 @@
     const puzzleAnswer = workspace.mode === "puzzle" && workspace.puzzlePhase !== "setup";
     status(state.editMode
       ? (puzzleAnswer ? "解答編輯：左鍵依手順黑白交替、右鍵白子、再點已有手順棋子清除"
-        : "編輯模式：左鍵黑子、右鍵白子、再點已有棋子清除；左下角可 PASS")
+        : "編輯模式：左鍵黑子、右鍵白子、再點已有棋子清除")
       : "瀏覽模式：左鍵次一手，右鍵前一手");
   });
 

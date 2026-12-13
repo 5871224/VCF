@@ -76,6 +76,8 @@ has("recordTools",['board.addEventListener("pointerdown"',
   'board.addEventListener("contextmenu"', '!global.PointerEvent || event.pointerType === "touch"',
   'placeByMouse(point.index, workspace.mode === "puzzle" ? 0 : 1)',
   'placeByMouse(point.index, 2)', 'placeByMouse(point.index, 1)']);
+lacks("recordTools", ["passCorner", "appendPass", "左下角可 PASS"]);
+lacks("header", ["appendPass"]);
 has("srvbuild",['ROOT / "api" / "5db.php"','VCF_5DB_API_URL="/BD1/api/5db.php"']);
 has("deploy",["php -l api/5db.php","test -s _site/api/5db.php","npm run test:architecture"]);
 has("srvbuild",["window.VCF_CLOUD_API_URL=", "vcf-5db-cloud.js"]);
@@ -96,9 +98,9 @@ for (const name of ["rapfi/vcf-rapfi-vcf-benchmark.js", "rapfi/vcf-rapfi-vcf-wor
 assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback must support board wheel");
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
-assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261125-clear-import-marks")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261113-5db-workbench"),
-  "new 5DB editor and right-click handler must invalidate the previous browser cache");
+assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261213-no-board-pass")
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261213-no-board-pass"),
+  "removing board PASS must invalidate both cached editor scripts");
 // A newly deployed checkbox cannot work if the browser reuses an older
 // calculation script, Worker or Wasm. All Bitboard assets share one revision.
 const cacheVersion = asset => {
