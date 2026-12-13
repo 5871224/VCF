@@ -727,17 +727,6 @@
         if (!replay5DBPath(fiveDBPath)) return false;
         return applyCurrentBoard(false, "record-navigation");
       },
-      appendPass() {
-        if (workspaceMode !== WORKSPACE_PUZZLE || puzzlePhase !== PUZZLE_TREE || !recordActive || !exact) return false;
-        capture5DBMarks();
-        const parent = fiveDBNode(fiveDBPath);
-        selected5DBBranches.set(fiveDBBranchKey(fiveDBPath), PASS);
-        let selected = parent.children.findIndex(child => child.move === PASS);
-        if (selected < 0) { parent.children.push(blank5DBNode(PASS, nextSideForPath())); selected = parent.children.length - 1; }
-        fiveDBPath.push(selected);
-        fiveDBDoc.currentPath = fiveDBPath.slice();
-        return applyCurrentBoard(true, "manual");
-      },
       deleteCurrentAndFollowing() {
         if (!fiveDBDoc || !fiveDBPath.length) return false;
         capture5DBMarks();
