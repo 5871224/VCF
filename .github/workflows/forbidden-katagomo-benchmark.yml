@@ -1,4 +1,4 @@
-name: VCF three-way forbidden benchmark (25 and 55 stones)
+name: VCF five-way forbidden benchmark (25 and 55 stones)
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
@@ -26,7 +26,7 @@ jobs:
           for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
             curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
           done
-      - name: Compile all three versions into one binary
+      - name: Compile five variants into one binary
         shell: bash
         run: |
           set -euo pipefail
@@ -42,7 +42,7 @@ jobs:
               objcopy --redefine-sym "$sym=$sym$tag" "$RUNNER_TEMP/$tag.o"
             done
           done
-          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$RUNNER_TEMP/katagomo/forbiddenPoint" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinderBulk.cpp" -o "$RUNNER_TEMP/forbidden-benchmark"
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$RUNNER_TEMP/katagomo/forbiddenPoint" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinder.cpp" -o "$RUNNER_TEMP/forbidden-benchmark"
       - name: Compare identical corpora
         shell: bash
         run: |
@@ -52,6 +52,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: forbidden-three-way-results
+          name: forbidden-five-way-results
           path: ${{ runner.temp }}/forbidden-results.txt
           if-no-files-found: ignore
