@@ -15,22 +15,7 @@
 #undef vcfLookupBenchmark
 #undef vcfPatternSelfTest
 
-#pragma pack(push, 1)
-struct ForbiddenExportResult {
-    uint8_t forbidden;
-    uint8_t forbiddenType;
-    uint8_t realThreeDirections;
-    uint8_t reserved;
-};
-#pragma pack(pop)
-
-static_assert(sizeof(ForbiddenExportResult) == 4, "ForbiddenExportResult must remain a 4-byte ABI");
-
-extern "C" int vcfAnalyzeForbidden(const uint8_t *board,
-                                     int idx,
-                                     int rule,
-                                     int method,
-                                     ForbiddenExportResult *out);
+#include "vcf-forbidden-api.h"
 extern "C" int vcfAnalyzePoint(const uint8_t *board,
                                 int idx,
                                 int side,
@@ -319,6 +304,43 @@ ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board
     return {false, FORBID_FAKE, verified.realThreeDirections};
 }
 
+// Precompute the valid 16 positions (four directions, +/-1 and +/-2).
+// Fewer than two nearby black stones cannot make any forbidden pattern,
+// or an exact five, so the complete forbidden-result ABI is preserved.
+struct NearbyBlackPoints {
+    std::array<uint8_t, 16> indices {};
+    uint8_t count = 0;
+};
+
+constexpr auto makeNearbyBlackTable()
+{
+    std::array<NearbyBlackPoints, BOARD_CELLS> table {};
+    for (int idx = 0; idx < BOARD_CELLS; ++idx) {
+        auto &points = table[idx];
+        for (int distance = 1; distance <= 2; ++distance)
+            for (int direction = 0; direction < 4; ++direction)
+                for (int sign : {-1, 1}) {
+                    const int x = idx % BOARD_SIZE + sign * distance * DX[direction];
+                    const int y = idx / BOARD_SIZE + sign * distance * DY[direction];
+                    if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE)
+                        points.indices[points.count++] = uint8_t(y * BOARD_SIZE + x);
+                }
+    }
+    return table;
+}
+
+constexpr auto NEARBY_BLACK_POINTS = makeNearbyBlackTable();
+
+bool hasTwoNearbyBlack(const uint8_t *board, int idx)
+{
+    const auto &points = NEARBY_BLACK_POINTS[idx];
+    unsigned count = 0;
+    for (unsigned i = 0; i < points.count; ++i)
+        if (board[points.indices[i]] == BLACK && ++count == 2)
+            return true;
+    return false;
+}
+
 ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
                                      int idx,
                                      int rule,
@@ -329,6 +351,11 @@ ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
         return {false, FORBID_NOT_APPLICABLE, 0};
     if (idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
         return {false, FORBID_OCCUPIED, 0};
+
+    // A caller requesting full pattern information already has the four
+    // directions; do not add redundant work to that path.
+    if (!knownAnalysis && !hasTwoNearbyBlack(board, idx))
+        return {false, FORBID_LEGAL, 0};
 
     const PointResult analysis = knownAnalysis
         ? *knownAnalysis
@@ -457,6 +484,36 @@ int optimizedSelfTestInternal()
         || doubleThree.forbiddenType != FORBID_DOUBLE_THREE
         || board != before)
         return 7;
+
+    // Check all board locations, including corners and edges, with zero or
+    // one nearby black stone and additional distant black/white stones.
+    // Compare every exported result field against full point classification.
+    for (int idx = 0; idx < BOARD_CELLS; ++idx) {
+        const auto &near = NEARBY_BLACK_POINTS[idx];
+        for (int one = -1; one < near.count; ++one) {
+            board.fill(EMPTY);
+            for (int q = 0; q < BOARD_CELLS; ++q)
+                board[q] = (q * 17 + idx * 13) % 7 == 0 ? BLACK
+                    : (q * 11 + idx) % 5 == 0 ? WHITE : EMPTY;
+            board[idx] = EMPTY;
+            for (unsigned n = 0; n < near.count; ++n)
+                board[near.indices[n]] = (n % 3 == 0 ? WHITE : EMPTY);
+            if (one >= 0)
+                board[near.indices[one]] = BLACK;
+            const auto original = board;
+            for (int method = TERNARY_MAINTAINED; method <= BINARY_TABLE; ++method) {
+                ForbiddenExportResult fast {};
+                ExportResult full {};
+                if (!vcfAnalyzeForbidden(board.data(), idx, RENJU, method, &fast)
+                    || !vcfAnalyzePoint(board.data(), idx, BLACK, RENJU, method, &full)
+                    || fast.forbidden || fast.forbidden != full.forbidden
+                    || fast.forbiddenType != full.forbiddenType
+                    || fast.realThreeDirections != full.realThreeDirections
+                    || fast.reserved != 0 || board != original)
+                    return 8;
+            }
+        }
+    }
 
     return 0;
 }

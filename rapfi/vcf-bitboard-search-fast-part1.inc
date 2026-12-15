@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "vcf-forbidden-api.h"
 
 #if defined(_MSC_VER)
 #include <intrin.h>

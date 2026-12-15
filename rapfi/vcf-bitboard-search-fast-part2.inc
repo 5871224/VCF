@@ -69,8 +69,8 @@ bool fullLegal(const Board &board, int idx, int side, int rule)
         return false;
     if (rule != RENJU || side != BLACK)
         return true;
-    PatternExportResult result {};
-    return vcfAnalyzePoint(board.cells.data(), idx, side, rule, 0, &result) != 0 && !result.forbidden;
+    ForbiddenExportResult result {};
+    return vcfAnalyzeForbidden(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;
 }
 
 int firstEmpty(const Board &board, const Window &window)

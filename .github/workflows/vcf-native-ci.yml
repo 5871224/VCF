@@ -6,6 +6,8 @@ on:
     paths:
       - 'makevcf-generator-*.js'
       - 'rapfi/vcf-pattern-engine.cpp'
+      - 'rapfi/vcf-pattern-engine-optimized.cpp'
+      - 'rapfi/vcf-forbidden-api.h'
       - 'rapfi/vcf-bitboard-engine.cpp'
       - 'rapfi/vcf-bitboard-search-v2.cpp'
       - 'rapfi/vcf-bitboard-search-*.inc'
@@ -37,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          g++ rapfi/vcf-pattern-engine.cpp \
+          g++ rapfi/vcf-pattern-engine-optimized.cpp \
               rapfi/vcf-bitboard-engine.cpp \
               rapfi/vcf-bitboard-search-v2.cpp \
               rapfi/vcf-bitboard-legacy-extra.cpp \
@@ -91,7 +93,7 @@ jobs:
           source .build/emsdk/emsdk_env.sh
           rm -rf /tmp/vcf-wasm-test
           mkdir -p /tmp/vcf-wasm-test
-          em++ rapfi/vcf-pattern-engine.cpp \
+          em++ rapfi/vcf-pattern-engine-optimized.cpp \
                rapfi/vcf-bitboard-engine.cpp \
                rapfi/vcf-bitboard-search-v2.cpp \
                rapfi/vcf-bitboard-legacy-extra.cpp \
