@@ -1,0 +1,43 @@
+name: VCF vs KataGomo forbidden benchmark
+on:
+  push:
+    branches: [benchmark/forbidden-katagomo-20261216]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned upstream forbidden sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=https://raw.githubusercontent.com/hzyhhzy/KataGomo/4f4b7dadc4292330cd0cc0e3bf17ef0c889c3748/cpp
+          mkdir -p "$RUNNER_TEMP/katagomo/forbiddenPoint" "$RUNNER_TEMP/katagomo/core"
+          for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
+            curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
+          done
+          sha256sum "$RUNNER_TEMP"/katagomo/forbiddenPoint/* "$RUNNER_TEMP"/katagomo/core/*
+      - name: Compile both engines with identical flags
+        shell: bash
+        run: |
+          set -euo pipefail
+          lscpu | grep -E 'Architecture:|Model name:|CPU\(s\):'
+          g++ --version
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$RUNNER_TEMP/katagomo/forbiddenPoint" tests/forbidden-katagomo-benchmark.cpp rapfi/vcf-pattern-engine-optimized.cpp "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinderBulk.cpp" -o "$RUNNER_TEMP/forbidden-benchmark"
+      - name: Measure and compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/forbidden-benchmark" | tee "$RUNNER_TEMP/forbidden-results.txt"
+          cat "$RUNNER_TEMP/forbidden-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forbidden-benchmark-results
+          path: ${{ runner.temp }}/forbidden-results.txt
+          if-no-files-found: ignore
