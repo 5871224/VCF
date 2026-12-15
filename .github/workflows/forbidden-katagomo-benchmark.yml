@@ -1,13 +1,13 @@
-name: VCF forbidden prefilter before-after benchmark
+name: VCF three-way forbidden benchmark (25 and 55 stones)
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
 permissions:
   contents: read
 jobs:
-  compare:
+  native:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
@@ -17,43 +17,41 @@ jobs:
           ref: 3b433f3752952f33c545e5f61c5d55b334f44209
           path: after
           persist-credentials: false
-      - name: Compile baseline and updated engine
+      - name: Fetch pinned KataGomo sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=https://raw.githubusercontent.com/hzyhhzy/KataGomo/4f4b7dadc4292330cd0cc0e3bf17ef0c889c3748/cpp
+          mkdir -p "$RUNNER_TEMP/katagomo/forbiddenPoint" "$RUNNER_TEMP/katagomo/core"
+          for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
+            curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
+          done
+      - name: Compile all three versions into one binary
         shell: bash
         run: |
           set -euo pipefail
           lscpu | grep 'Model name'
           g++ --version
-          for tag in before after; do
+          # Rename only exported C symbols in the two independently compiled objects.
+          # The optimized source internally renames its own legacy symbols.
+          for tag in Before After; do
             dir=.
-            if [[ "$tag" == after ]]; then dir=after; fi
-            g++ -O3 -flto -DNDEBUG -std=c++17 -march=native tests/forbidden-prefilter-benchmark.cpp "$dir/rapfi/vcf-pattern-engine-optimized.cpp" "$dir/rapfi/vcf-bitboard-engine.cpp" "$dir/rapfi/vcf-bitboard-search-v2.cpp" "$dir/rapfi/vcf-bitboard-legacy-extra.cpp" -o "$RUNNER_TEMP/$tag"
+            if [[ "$tag" == After ]]; then dir=after; fi
+            g++ -std=c++17 -O3 -DNDEBUG -march=native -c "$dir/rapfi/vcf-pattern-engine-optimized.cpp" -o "$RUNNER_TEMP/$tag.o"
+            for sym in vcfAnalyzeForbidden vcfAnalyzePoint vcfPatternSelfTest vcfLookupBenchmark vcfAnalyzePointLegacy vcfPatternSelfTestLegacy vcfLookupBenchmarkLegacy; do
+              objcopy --redefine-sym "$sym=$sym$tag" "$RUNNER_TEMP/$tag.o"
+            done
           done
-      - name: Verify same results and compare timings
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$RUNNER_TEMP/katagomo/forbiddenPoint" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinderBulk.cpp" -o "$RUNNER_TEMP/forbidden-benchmark"
+      - name: Compare identical corpora
         shell: bash
         run: |
           set -euo pipefail
-          for trial in 1 2 3; do
-            order="before after"
-            if [[ "$trial" == 2 ]]; then order="after before"; fi
-            for tag in $order; do
-              "$RUNNER_TEMP/$tag" | tee "$RUNNER_TEMP/$tag-$trial.txt"
-            done
-          done
-          python - <<'PY'
-          import os,pathlib,statistics
-          root=pathlib.Path(os.environ["RUNNER_TEMP"])
-          before=[];after=[]
-          for trial in range(1,4):
-              a=[line.split() for line in (root/f"before-{trial}.txt").read_text().splitlines()]
-              b=[line.split() for line in (root/f"after-{trial}.txt").read_text().splitlines()]
-              assert len(a)==len(b)==5, (a,b)
-              assert a[0]==b[0], (a[0],b[0])
-              for x,y in zip(a[1:],b[1:]):
-                  assert x[:-1]==y[:-1], (x,y)
-              before.append(a[1:]);after.append(b[1:])
-          for i,row in enumerate(before[0]):
-              x=statistics.median(float(t[i][-1]) for t in before)
-              y=statistics.median(float(t[i][-1]) for t in after)
-              print("COMPARE"," ".join(row[:-1]),"before_ms",round(x,3),"after_ms",round(y,3),"speedup",round(x/y,3))
-          print("ALL_RESULTS_IDENTICAL")
-          PY
+          "$RUNNER_TEMP/forbidden-benchmark" | tee "$RUNNER_TEMP/forbidden-results.txt"
+          cat "$RUNNER_TEMP/forbidden-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forbidden-three-way-results
+          path: ${{ runner.temp }}/forbidden-results.txt
+          if-no-files-found: ignore
