@@ -1,4 +1,4 @@
-name: VCF six-way forbidden benchmark (25 and 55 stones)
+name: VCF seven-way optimized forbidden and search benchmark
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -16,6 +16,11 @@ jobs:
         with:
           ref: 3b433f3752952f33c545e5f61c5d55b334f44209
           path: after
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 3b0e2ac90e7af297ef82a272e5ffbb82c39eac3f
+          path: optimized
           persist-credentials: false
       - name: Fetch pinned KataGomo sources
         shell: bash
@@ -26,7 +31,7 @@ jobs:
           for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
             curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
           done
-      - name: Compile six variants into one binary
+      - name: Compile seven variants into one binary
         shell: bash
         run: |
           set -euo pipefail
@@ -34,9 +39,10 @@ jobs:
           g++ --version
           # Rename only exported C symbols in the two independently compiled objects.
           # The optimized source internally renames its own legacy symbols.
-          for tag in Before After; do
+          for tag in Before After Optimized; do
             dir=.
             if [[ "$tag" == After ]]; then dir=after; fi
+            if [[ "$tag" == Optimized ]]; then dir=optimized; fi
             source="$dir/rapfi/vcf-pattern-engine-optimized.cpp"
             if [[ "$tag" == After ]]; then source=tests/katagomo-vcf-three-bridge.cpp; fi
             g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$dir/rapfi" -c "$source" -o "$RUNNER_TEMP/$tag.o"
@@ -49,16 +55,55 @@ jobs:
           for src in ForbiddenPointFinderVcfThree ForbiddenPointFinderBulk; do
             g++ -std=c++17 -O3 -DNDEBUG -march=native -DCForbiddenPointFinder=CForbiddenPointFinderVcfThree -c "$kata/$src.cpp" -o "$RUNNER_TEMP/$src-three.o"
           done
-          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$kata/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/ForbiddenPointFinderVcfThree-three.o" "$RUNNER_TEMP/ForbiddenPointFinderBulk-three.o" -o "$RUNNER_TEMP/forbidden-benchmark"
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/Optimized.o" "$kata/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/ForbiddenPointFinderVcfThree-three.o" "$RUNNER_TEMP/ForbiddenPointFinderBulk-three.o" -o "$RUNNER_TEMP/forbidden-benchmark"
       - name: Compare identical corpora
         shell: bash
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/forbidden-benchmark" | tee "$RUNNER_TEMP/forbidden-results.txt"
           cat "$RUNNER_TEMP/forbidden-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile real VCF search engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tag in after optimized; do
+            g++ -std=c++17 -O3 -flto -DNDEBUG -march=native \
+              tests/forbidden-hard-search-benchmark.cpp \
+              "$tag/rapfi/vcf-pattern-engine-optimized.cpp" \
+              "$tag/rapfi/vcf-bitboard-engine.cpp" \
+              "$tag/rapfi/vcf-bitboard-search-v2.cpp" \
+              "$tag/rapfi/vcf-bitboard-legacy-extra.cpp" -o "$RUNNER_TEMP/search-$tag"
+          done
+      - name: Measure real 2M-node VCF search
+        shell: bash
+        run: |
+          set -euo pipefail
+          for trial in 1 2 3; do
+            order="after optimized"
+            if [[ "$trial" == 2 ]]; then order="optimized after"; fi
+            for tag in $order; do
+              "$RUNNER_TEMP/search-$tag" | tee "$RUNNER_TEMP/search-$tag-$trial.txt"
+            done
+          done
+          python - <<'PY' | tee -a "$RUNNER_TEMP/forbidden-results.txt"
+          import os,pathlib,statistics
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          a=[];g=[]
+          for trial in range(1,4):
+              x=[line.split() for line in (root/f"search-after-{trial}.txt").read_text().splitlines()]
+              y=[line.split() for line in (root/f"search-optimized-{trial}.txt").read_text().splitlines()]
+              assert len(x)==len(y)==2,(x,y)
+              for p,q in zip(x,y):assert p[:-1]==q[:-1],(p,q)
+              a.append(x);g.append(y)
+          for i,row in enumerate(a[0]):
+              before=statistics.median(float(t[i][-1]) for t in a)
+              after=statistics.median(float(t[i][-1]) for t in g)
+              print("SEARCH_COMPARE"," ".join(row[:-1]),"after16_ms",round(before,3),"optimized_ms",round(after,3),"speedup",round(before/after,3))
+          print("SEARCH_RESULTS_IDENTICAL")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: forbidden-six-way-results
+          name: forbidden-seven-way-results
           path: ${{ runner.temp }}/forbidden-results.txt
           if-no-files-found: ignore

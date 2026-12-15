@@ -1,4 +1,4 @@
-// Six-way native benchmark. Experimental wrappers only; production sources unchanged.
+// Seven-way native benchmark. Experimental wrappers only; production sources unchanged.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -25,6 +25,11 @@ struct ForbiddenExportResult { uint8_t forbidden, forbiddenType, realThreeDirect
 using Fn=int(*)(const uint8_t*,int,int,int,ForbiddenExportResult*);
 extern "C" int vcfAnalyzeForbiddenBefore(const uint8_t*,int,int,int,ForbiddenExportResult*);
 extern "C" int vcfAnalyzeForbiddenAfter(const uint8_t*,int,int,int,ForbiddenExportResult*);
+extern "C" int vcfAnalyzeForbiddenOptimized(const uint8_t*,int,int,int,ForbiddenExportResult*);
+struct PointExportResult { uint8_t directions[4],pattern4,forbidden,forbiddenType,actualOverlineMask,sameLineDoubleFourMask,realThreeDirections,reserved[6]; };
+static_assert(sizeof(PointExportResult)==16);
+extern "C" int vcfAnalyzePointAfter(const uint8_t*,int,int,int,int,PointExportResult*);
+extern "C" int vcfAnalyzePointOptimized(const uint8_t*,int,int,int,int,PointExportResult*);
 using Board=std::array<uint8_t,225>;
 // Masks represent an unchanged board. Single-point timings use prepared masks;
 // full-board timings include creating these masks from the flat board.
@@ -127,15 +132,15 @@ template<class F> static double timeMs(F&& f){
     auto n=f();auto end=std::chrono::steady_clock::now();sink+=n;
     return std::chrono::duration<double,std::milli>(end-start).count();
 }
-static double median(std::array<double,6> v){std::sort(v.begin(),v.end());return (v[2]+v[3])*0.5;}
-using Times=std::array<std::array<double,6>,6>;
+static double median(std::array<double,7> v){std::sort(v.begin(),v.end());return v[3];}
+using Times=std::array<std::array<double,7>,7>;
 static void output(const std::string& label,const Times& times){
     std::cout<<label
         <<" before_ms="<<median(times[0])
         <<" after_ms="<<median(times[1])
         <<" window_ms="<<median(times[2])
         <<" both_ms="<<median(times[3])
-        <<" kata_ms="<<median(times[4])<<" kata_vcf_three_ms="<<median(times[5])<<"\n";
+        <<" kata_ms="<<median(times[4])<<" kata_vcf_three_ms="<<median(times[5])<<" optimized_ms="<<median(times[6])<<"\n";
 }
 static void runGroup(int stones,bool blackOnly){
     constexpr int N=3333;
@@ -146,7 +151,7 @@ static void runGroup(int stones,bool blackOnly){
     const std::string group=std::string(blackOnly?"black":"mixed")+std::to_string(stones);
     uint64_t points=0,changed=0,ab=0,ak=0,kbulk=0,forbidden=0;
     uint64_t diffWindow=0,diffBoth=0,passNear=0,passWindow=0,passBoth=0;
-    uint64_t diffKataThree=0, diffKataThreeBulk=0;
+    uint64_t diffKataThree=0, diffKataThreeBulk=0, diffOptimized=0, diffPoint=0, pointChecks=0;
     std::array<uint64_t,8> types{};
     std::array<std::vector<std::pair<size_t,int>>,3> tactical;
     int shown=0;
@@ -156,6 +161,15 @@ static void runGroup(int stones,bool blackOnly){
         for(int p=0;p<225;p++)if(!s.board[p]){
             auto a=vcf(vcfAnalyzeForbiddenBefore,s.board,p);
             auto z=vcf(vcfAnalyzeForbiddenAfter,s.board,p);
+            auto opt=vcf(vcfAnalyzeForbiddenOptimized,s.board,p);
+            diffOptimized+=std::memcmp(&z,&opt,sizeof(z))!=0;
+            // Test full classification for both colors in all rule modes on
+            // a deterministic subset of the exact same positions.
+            if ((i*225+p)%13==0) for(int side:{1,2})for(int rule:{0,1,2}) {
+                PointExportResult u{},v{};
+                if(!vcfAnalyzePointAfter(s.board.data(),p,side,rule,0,&u)||!vcfAnalyzePointOptimized(s.board.data(),p,side,rule,0,&v))std::abort();
+                diffPoint+=std::memcmp(&u,&v,sizeof(u))!=0;pointChecks++;
+            }
             bool k=s.kata.isForbidden(p%15,p/15);
             bool kt=s.kataThree.isForbidden(p%15,p/15);
             diffKataThree+=kt!=bool(a.forbidden);diffKataThreeBulk+=kt!=bool(bulkThree[p]);
@@ -185,12 +199,12 @@ static void runGroup(int stones,bool blackOnly){
     std::cout<<"CORRECT "<<group<<" boards="<<N<<" points="<<points<<" before_after_diff="<<ab
         <<" window_diff="<<diffWindow<<" both_diff="<<diffBoth<<" before_kata_diff="<<ak
         <<" kata_bulk_diff="<<kbulk<<" kata_vcf_three_diff="<<diffKataThree<<" kata_vcf_three_bulk_diff="<<diffKataThreeBulk<<" mutations="<<changed
-        <<" forbidden="<<forbidden<<" three="<<types[5]<<" fake_three="<<types[6]
+        <<" optimized_diff="<<diffOptimized<<" full_point_checks="<<pointChecks<<" full_point_diff="<<diffPoint<<" forbidden="<<forbidden<<" three="<<types[5]<<" fake_three="<<types[6]
         <<" four="<<types[4]<<" overline="<<types[3]<<"\n";
     std::cout<<"FILTER "<<group<<" points="<<points<<" pass16="<<passNear
         <<" passWindow="<<passWindow<<" passBoth="<<passBoth<<"\n";
-    if(ab||changed||diffWindow||diffBoth)std::abort();
-    // Six trials, each variant takes every position in the timing order once.
+    if(ab||changed||diffWindow||diffBoth||diffOptimized||diffPoint)std::abort();
+    // Seven trials, each variant takes every position in the timing order once.
     Times pt{},sc{};
     const int repeats=int((1000000+points-1)/points);
     auto pointV=[&](Fn fn){uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
@@ -211,14 +225,15 @@ static void runGroup(int stones,bool blackOnly){
         std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
     auto scanKT=[&]{uint64_t count=0;for(auto& s:samples){CForbiddenPointFinderVcfThree f(15,false);load(f,s.board);
         std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
-    for(int t=0;t<6;t++)for(int order=0;order<6;order++){
-        int i=(t+order)%6;
+    for(int t=0;t<7;t++)for(int order=0;order<7;order++){
+        int i=(t+order)%7;
         if(i==0){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenBefore);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenBefore);});}
         if(i==1){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenAfter);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenAfter);});}
         if(i==2){pt[i][t]=timeMs([&]{return pointH(false);});sc[i][t]=timeMs([&]{return scanH(false);});}
         if(i==3){pt[i][t]=timeMs([&]{return pointH(true);});sc[i][t]=timeMs([&]{return scanH(true);});}
         if(i==4){pt[i][t]=timeMs(pointK);sc[i][t]=timeMs(scanK);}
         if(i==5){pt[i][t]=timeMs(pointKT);sc[i][t]=timeMs(scanKT);}
+        if(i==6){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenOptimized);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenOptimized);});}
     }
     output("POINT "+group+" calls="+std::to_string(points*repeats),pt);
     output("SCAN "+group+" boards="+std::to_string(N),sc);
@@ -231,23 +246,42 @@ static void runGroup(int stones,bool blackOnly){
         auto tk=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kata.isForbidden(p%15,p/15);return c;};
         auto tkt=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kataThree.isForbidden(p%15,p/15);return c;};
         Times tt{};
-        for(int t=0;t<6;t++)for(int order=0;order<6;order++){
-            int i=(t+order)%6;
+        for(int t=0;t<7;t++)for(int order=0;order<7;order++){
+            int i=(t+order)%7;
             if(i==0)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenBefore);});
             if(i==1)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenAfter);});
             if(i==2)tt[i][t]=timeMs([&]{return th(false);});
             if(i==3)tt[i][t]=timeMs([&]{return th(true);});
             if(i==4)tt[i][t]=timeMs(tk);
             if(i==5)tt[i][t]=timeMs(tkt);
+            if(i==6)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenOptimized);});
         }
         output("TACTICAL "+group+" "+names[category]+" unique="+std::to_string(q.size())+" calls="+std::to_string(q.size()*rounds),tt);
     }
+    // Full point classification, not just forbidden boolean, measured with
+    // the same data for before/after engines, using all three rules and both colors.
+    auto full=[&](bool fast){uint64_t count=0;
+        for(const auto& s:samples)for(int p=0;p<225;p++)if(!s.board[p])
+            for(int side:{1,2})for(int rule:{0,1,2}){
+                PointExportResult out{};
+                if(!(fast?vcfAnalyzePointOptimized:vcfAnalyzePointAfter)(s.board.data(),p,side,rule,0,&out))std::abort();
+                count+=out.pattern4+out.forbiddenType;
+            }
+        return count;
+    };
+    std::array<double,7> fa{},fg{};
+    for(int t=0;t<7;t++){
+        if(t%2==0){fa[t]=timeMs([&]{return full(false);});fg[t]=timeMs([&]{return full(true);});}
+        else{fg[t]=timeMs([&]{return full(true);});fa[t]=timeMs([&]{return full(false);});}
+    }
+    std::cout<<"FULLPOINT "<<group<<" calls="<<points*6<<" after_ms="<<median(fa)<<" optimized_ms="<<median(fg)<<"\n";
     std::cout<<std::flush;
 }
 int main(){
     std::cout<<std::fixed<<std::setprecision(3);
     vcf(vcfAnalyzeForbiddenBefore,Board{},112);
     vcf(vcfAnalyzeForbiddenAfter,Board{},112);
+    vcf(vcfAnalyzeForbiddenOptimized,Board{},112);
     for(bool black:{false,true})for(int n:{25,55})runGroup(n,black);
     std::cout<<"DONE "<<sink<<"\n";
 }
