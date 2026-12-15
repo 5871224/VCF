@@ -1,4 +1,4 @@
-// Five-way native benchmark. Experimental wrappers only; production sources unchanged.
+// Six-way native benchmark. Experimental wrappers only; production sources unchanged.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -15,6 +15,12 @@
 // Include the unmodified pinned upstream bulk implementation in this TU so
 // experimental versions can reuse the exact window predicate without copying it.
 #include "ForbiddenPointFinderBulk.cpp"
+// Test-only second class, compiled from the same pinned source with only
+// IsDoubleThree replaced. Keep the original class and bulk code intact.
+#undef FORBIDDENPOINTFINDER_H_INCLUDED_
+#define CForbiddenPointFinder CForbiddenPointFinderVcfThree
+#include "ForbiddenPointFinder.h"
+#undef CForbiddenPointFinder
 struct ForbiddenExportResult { uint8_t forbidden, forbiddenType, realThreeDirections, reserved; };
 using Fn=int(*)(const uint8_t*,int,int,int,ForbiddenExportResult*);
 extern "C" int vcfAnalyzeForbiddenBefore(const uint8_t*,int,int,int,ForbiddenExportResult*);
@@ -60,7 +66,7 @@ static bool nearby(const Board& b,int p){
     for(unsigned i=0;i<n.count;i++)if(b[n.indices[i]]==1&&++count==2)return true;
     return false;
 }
-struct Sample { Board board{}; CForbiddenPointFinder kata{15}; };
+struct Sample { Board board{}; CForbiddenPointFinder kata{15}; CForbiddenPointFinderVcfThree kataThree{15}; };
 static std::mt19937 rng(20261216);
 static volatile uint64_t sink=0;
 static ForbiddenExportResult vcf(Fn fn,const Board& b,int p){
@@ -69,7 +75,7 @@ static ForbiddenExportResult vcf(Fn fn,const Board& b,int p){
     return r;
 }
 static bool on(int x,int y){return x>=0&&x<15&&y>=0&&y<15;}
-static void load(CForbiddenPointFinder& k,const Board& b){
+template<class Finder> static void load(Finder& k,const Board& b){
     for(int p=0;p<225;p++)k.SetStone(p%15,p/15,b[p]);
 }
 static bool five(const Board& b,int p,int c){
@@ -104,6 +110,7 @@ static Sample generate(int stones,bool blackOnly){
         }
         if(!ok)std::abort();
     }
+    load(s.kataThree,s.board);
     return s;
 }
 // Experimental wrappers return ONLY the forbidden boolean. A skipped legal
@@ -120,15 +127,15 @@ template<class F> static double timeMs(F&& f){
     auto n=f();auto end=std::chrono::steady_clock::now();sink+=n;
     return std::chrono::duration<double,std::milli>(end-start).count();
 }
-static double median(std::array<double,5> v){std::sort(v.begin(),v.end());return v[2];}
-using Times=std::array<std::array<double,5>,5>;
+static double median(std::array<double,6> v){std::sort(v.begin(),v.end());return (v[2]+v[3])*0.5;}
+using Times=std::array<std::array<double,6>,6>;
 static void output(const std::string& label,const Times& times){
     std::cout<<label
         <<" before_ms="<<median(times[0])
         <<" after_ms="<<median(times[1])
         <<" window_ms="<<median(times[2])
         <<" both_ms="<<median(times[3])
-        <<" kata_ms="<<median(times[4])<<"\n";
+        <<" kata_ms="<<median(times[4])<<" kata_vcf_three_ms="<<median(times[5])<<"\n";
 }
 static void runGroup(int stones,bool blackOnly){
     constexpr int N=3333;
@@ -139,16 +146,19 @@ static void runGroup(int stones,bool blackOnly){
     const std::string group=std::string(blackOnly?"black":"mixed")+std::to_string(stones);
     uint64_t points=0,changed=0,ab=0,ak=0,kbulk=0,forbidden=0;
     uint64_t diffWindow=0,diffBoth=0,passNear=0,passWindow=0,passBoth=0;
+    uint64_t diffKataThree=0, diffKataThreeBulk=0;
     std::array<uint64_t,8> types{};
     std::array<std::vector<std::pair<size_t,int>>,3> tactical;
     int shown=0;
     for(size_t i=0;i<samples.size();i++){
         auto& s=samples[i];const auto b=s.board;
-        std::array<uint8_t,225> bulk{};s.kata.fillForbiddenMap(bulk.data());
+        std::array<uint8_t,225> bulk{}, bulkThree{};s.kata.fillForbiddenMap(bulk.data());s.kataThree.fillForbiddenMap(bulkThree.data());
         for(int p=0;p<225;p++)if(!s.board[p]){
             auto a=vcf(vcfAnalyzeForbiddenBefore,s.board,p);
             auto z=vcf(vcfAnalyzeForbiddenAfter,s.board,p);
             bool k=s.kata.isForbidden(p%15,p/15);
+            bool kt=s.kataThree.isForbidden(p%15,p/15);
+            diffKataThree+=kt!=bool(a.forbidden);diffKataThreeBulk+=kt!=bool(bulkThree[p]);
             bool n=nearby(s.board,p),w=masks[i].possible(p);
             bool h=hybrid(s.board,masks[i],p,false),j=hybrid(s.board,masks[i],p,true);
             bool diff=std::memcmp(&a,&z,sizeof(a))!=0;
@@ -160,26 +170,27 @@ static void runGroup(int stones,bool blackOnly){
             if(a.forbiddenType==5)tactical[0].emplace_back(i,p);
             if(a.forbiddenType==6)tactical[1].emplace_back(i,p);
             if(a.forbiddenType==4)tactical[2].emplace_back(i,p);
-            if((diff||h!=bool(a.forbidden)||j!=bool(a.forbidden)||bool(a.forbidden)!=k||k!=bool(bulk[p]))&&shown++<10){
+            if((diff||h!=bool(a.forbidden)||j!=bool(a.forbidden)||bool(a.forbidden)!=k||k!=bool(bulk[p])||kt!=bool(a.forbidden)||kt!=bool(bulkThree[p]))&&shown++<10){
                 std::cout<<"DIFF "<<group<<" p="<<p<<" before="<<int(a.forbidden)
                     <<" after="<<int(z.forbidden)<<" window="<<h<<" both="<<j
-                    <<" kata="<<k<<" bulk="<<int(bulk[p])<<" board=";
+                    <<" kata="<<k<<" bulk="<<int(bulk[p])<<" kata_vcf_three="<<kt<<" three_bulk="<<int(bulkThree[p])<<" board=";
                 for(auto c:b)std::cout<<char('0'+c);
                 std::cout<<"\n";
             }
         }
         if(s.board!=b)changed++;
+        for(int p=0;p<225;p++)if(s.kataThree.cBoard[p%15+1][p/15+1]!=b[p]){changed++;break;}
         for(int p=0;p<225;p++)if(s.kata.cBoard[p%15+1][p/15+1]!=b[p]){changed++;break;}
     }
     std::cout<<"CORRECT "<<group<<" boards="<<N<<" points="<<points<<" before_after_diff="<<ab
         <<" window_diff="<<diffWindow<<" both_diff="<<diffBoth<<" before_kata_diff="<<ak
-        <<" kata_bulk_diff="<<kbulk<<" mutations="<<changed
+        <<" kata_bulk_diff="<<kbulk<<" kata_vcf_three_diff="<<diffKataThree<<" kata_vcf_three_bulk_diff="<<diffKataThreeBulk<<" mutations="<<changed
         <<" forbidden="<<forbidden<<" three="<<types[5]<<" fake_three="<<types[6]
         <<" four="<<types[4]<<" overline="<<types[3]<<"\n";
     std::cout<<"FILTER "<<group<<" points="<<points<<" pass16="<<passNear
         <<" passWindow="<<passWindow<<" passBoth="<<passBoth<<"\n";
     if(ab||changed||diffWindow||diffBoth)std::abort();
-    // Five trials, each variant takes every position in the timing order once.
+    // Six trials, each variant takes every position in the timing order once.
     Times pt{},sc{};
     const int repeats=int((1000000+points-1)/points);
     auto pointV=[&](Fn fn){uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
@@ -188,6 +199,8 @@ static void runGroup(int stones,bool blackOnly){
         for(int p=0;p<225;p++)if(!samples[i].board[p])count+=hybrid(samples[i].board,masks[i],p,use16);return count;};
     auto pointK=[&]{uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
         for(int p=0;p<225;p++)if(!s.board[p])count+=s.kata.isForbidden(p%15,p/15);return count;};
+    auto pointKT=[&]{uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
+        for(int p=0;p<225;p++)if(!s.board[p])count+=s.kataThree.isForbidden(p%15,p/15);return count;};
     auto scanV=[&](Fn fn){uint64_t count=0;for(auto& s:samples){std::array<uint8_t,225> map{};
         for(int p=0;p<225;p++)if(!s.board[p])map[p]=vcf(fn,s.board,p).forbidden;
         for(auto v:map)count+=v;}return count;};
@@ -196,13 +209,16 @@ static void runGroup(int stones,bool blackOnly){
         for(auto v:map)count+=v;}return count;};
     auto scanK=[&]{uint64_t count=0;for(auto& s:samples){CForbiddenPointFinder f(15,false);load(f,s.board);
         std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
-    for(int t=0;t<5;t++)for(int order=0;order<5;order++){
-        int i=(t+order)%5;
+    auto scanKT=[&]{uint64_t count=0;for(auto& s:samples){CForbiddenPointFinderVcfThree f(15,false);load(f,s.board);
+        std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
+    for(int t=0;t<6;t++)for(int order=0;order<6;order++){
+        int i=(t+order)%6;
         if(i==0){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenBefore);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenBefore);});}
         if(i==1){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenAfter);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenAfter);});}
         if(i==2){pt[i][t]=timeMs([&]{return pointH(false);});sc[i][t]=timeMs([&]{return scanH(false);});}
         if(i==3){pt[i][t]=timeMs([&]{return pointH(true);});sc[i][t]=timeMs([&]{return scanH(true);});}
         if(i==4){pt[i][t]=timeMs(pointK);sc[i][t]=timeMs(scanK);}
+        if(i==5){pt[i][t]=timeMs(pointKT);sc[i][t]=timeMs(scanKT);}
     }
     output("POINT "+group+" calls="+std::to_string(points*repeats),pt);
     output("SCAN "+group+" boards="+std::to_string(N),sc);
@@ -213,14 +229,16 @@ static void runGroup(int stones,bool blackOnly){
         auto tv=[&](Fn fn){uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=vcf(fn,samples[i].board,p).forbidden;return c;};
         auto th=[&](bool use16){uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=hybrid(samples[i].board,masks[i],p,use16);return c;};
         auto tk=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kata.isForbidden(p%15,p/15);return c;};
+        auto tkt=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kataThree.isForbidden(p%15,p/15);return c;};
         Times tt{};
-        for(int t=0;t<5;t++)for(int order=0;order<5;order++){
-            int i=(t+order)%5;
+        for(int t=0;t<6;t++)for(int order=0;order<6;order++){
+            int i=(t+order)%6;
             if(i==0)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenBefore);});
             if(i==1)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenAfter);});
             if(i==2)tt[i][t]=timeMs([&]{return th(false);});
             if(i==3)tt[i][t]=timeMs([&]{return th(true);});
             if(i==4)tt[i][t]=timeMs(tk);
+            if(i==5)tt[i][t]=timeMs(tkt);
         }
         output("TACTICAL "+group+" "+names[category]+" unique="+std::to_string(q.size())+" calls="+std::to_string(q.size()*rounds),tt);
     }

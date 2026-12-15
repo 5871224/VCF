@@ -1,4 +1,4 @@
-name: VCF five-way forbidden benchmark (25 and 55 stones)
+name: VCF six-way forbidden benchmark (25 and 55 stones)
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
@@ -26,7 +26,7 @@ jobs:
           for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
             curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
           done
-      - name: Compile five variants into one binary
+      - name: Compile six variants into one binary
         shell: bash
         run: |
           set -euo pipefail
@@ -37,12 +37,19 @@ jobs:
           for tag in Before After; do
             dir=.
             if [[ "$tag" == After ]]; then dir=after; fi
-            g++ -std=c++17 -O3 -DNDEBUG -march=native -c "$dir/rapfi/vcf-pattern-engine-optimized.cpp" -o "$RUNNER_TEMP/$tag.o"
+            source="$dir/rapfi/vcf-pattern-engine-optimized.cpp"
+            if [[ "$tag" == After ]]; then source=tests/katagomo-vcf-three-bridge.cpp; fi
+            g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$dir/rapfi" -c "$source" -o "$RUNNER_TEMP/$tag.o"
             for sym in vcfAnalyzeForbidden vcfAnalyzePoint vcfPatternSelfTest vcfLookupBenchmark vcfAnalyzePointLegacy vcfPatternSelfTestLegacy vcfLookupBenchmarkLegacy; do
               objcopy --redefine-sym "$sym=$sym$tag" "$RUNNER_TEMP/$tag.o"
             done
           done
-          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$RUNNER_TEMP/katagomo/forbiddenPoint" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/katagomo/forbiddenPoint/ForbiddenPointFinder.cpp" -o "$RUNNER_TEMP/forbidden-benchmark"
+          kata="$RUNNER_TEMP/katagomo/forbiddenPoint"
+          python tests/prepare-katagomo-vcf-three.py "$kata"
+          for src in ForbiddenPointFinderVcfThree ForbiddenPointFinderBulk; do
+            g++ -std=c++17 -O3 -DNDEBUG -march=native -DCForbiddenPointFinder=CForbiddenPointFinderVcfThree -c "$kata/$src.cpp" -o "$RUNNER_TEMP/$src-three.o"
+          done
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$kata/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/ForbiddenPointFinderVcfThree-three.o" "$RUNNER_TEMP/ForbiddenPointFinderBulk-three.o" -o "$RUNNER_TEMP/forbidden-benchmark"
       - name: Compare identical corpora
         shell: bash
         run: |
@@ -52,6 +59,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: forbidden-five-way-results
+          name: forbidden-six-way-results
           path: ${{ runner.temp }}/forbidden-results.txt
           if-no-files-found: ignore
