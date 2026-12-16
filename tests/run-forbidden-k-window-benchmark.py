@@ -6,12 +6,12 @@ def replace_once(s,a,b):
     return s.replace(a,b)
 with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
     t=pathlib.Path(tmp)
-    for variant in ("G","K","L"):
+    for variant in ("G","K","L","M"):
         d=t/variant
         shutil.copytree(ROOT/"rapfi",d,ignore=shutil.ignore_patterns("*.wasm","*.js","*.mjs"))
         p=d/"vcf-bitboard-search-fast-part1.inc"
         s=p.read_text()
-        if variant!="G":
+        if variant in ("K","L"):
             s=replace_once(s,"    int count = 0;\n\n    WindowTable()","    std::array<std::array<uint16_t,4>,BOARD_CELLS> centered {};\n    int count = 0;\n\n    WindowTable()")
             s=replace_once(s,"    WindowTable()\n    {","    WindowTable()\n    {\n        for(auto& ids:centered) ids.fill(WINDOW_COUNT);")
             s=replace_once(s,"                    const int bx =","                    centered[window.points[2]][direction] = uint16_t(count);\n                    const int bx =")
@@ -36,9 +36,17 @@ with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
             return """+fn+"""(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;
     }
     return true;"""
+                    if variant=="M":
+                        new="""    ForbiddenExportResult result {};
+    for(int i=0;i<WINDOW_TABLE.byPointCount[idx];++i){
+        const int id=WINDOW_TABLE.byPoint[idx][i];
+        if(position.whiteCount[id]==0&&position.blackCount[id]>=2)
+            return vcfAnalyzeForbiddenPrechecked(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;
+    }
+    return true;"""
                     s=replace_once(s,old,new)
             p.write_text(s)
-        if variant=="L":
+        if variant in ("L","M"):
             p=d/"vcf-forbidden-api.h"
             with p.open("a") as f:f.write('\nextern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t*,int,int,int,ForbiddenExportResult*);\n')
             p=d/"vcf-pattern-engine-optimized.cpp"
@@ -58,28 +66,30 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
         exe=t/("bench-"+variant)
         print("BUILD",variant,flush=True)
         subprocess.run(["g++","-std=c++17","-O3","-flto","-DNDEBUG","-march=native","-I"+str(d),
+            *(["-DVCF_BENCH_WINDOW_M"] if variant=="M" else []),
             str(ROOT/"tests/forbidden-k-window-benchmark.cpp"),
             *[str(d/f) for f in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")],
             "-o",str(exe)],check=True)
     def run(v,mode):
         out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
         print(v,mode,"\n"+out,flush=True)
-        return [r.split() for r in out.splitlines() if r.startswith(("POINT ","SCAN ","PASS ","HARD ","CHECKS "))]
+        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS "))]
     for mode in ("point","black"):
-        pts={v:run(v,mode) for v in ("G","K","L")}
-        for v in ("K","L"):
-            assert [x[:-1] if x[0] in ("POINT","SCAN") else x for x in pts[v]]==[x[:-1] if x[0] in ("POINT","SCAN") else x for x in pts["G"]]
+        pts={v:run(v,mode) for v in ("G","K","L","M")}
+        for v in ("K","L","M"):
+            assert [x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts[v] if x[0]!="PASS"]==[x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts["G"] if x[0]!="PASS"]
         for n in ("5","25","55"):
-            passrow=next(x for x in pts["G"] if x[0]=="PASS" and x[1]==n)
-            print("PASS_RATE",mode,n,int(passrow[2])/int(passrow[3]),flush=True)
-            for kind in ("POINT","SCAN"):
+            for v,rows in pts.items():
+                passrow=next(x for x in rows if x[0]=="PASS" and x[1]==n)
+                print("PASS_RATE",mode,n,v,int(passrow[2])/int(passrow[3]),flush=True)
+            for kind in ("INIT","JUDGE","MOVE_UNDO","QUERY"):
                 med={v:statistics.median(float(x[-1]) for x in rows if x[0]==kind and x[1]==n) for v,rows in pts.items()}
                 print(kind+"_MEDIAN",mode,n,med,flush=True)
         print("CORRECT",mode,pts["G"][-1],flush=True)
     hard={v:[] for v in pts}
     for trial in range(15):
-        order=("G","K","L")
-        for v in order[trial%3:]+order[:trial%3]:
+        order=("G","K","L","M")
+        for v in order[trial%len(order):]+order[:trial%len(order)]:
             hard[v].append(run(v,"hard"))
     base=[r[:-1] for r in hard["G"][0]]
     for v, runs in hard.items():
