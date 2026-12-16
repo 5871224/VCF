@@ -444,6 +444,11 @@
         exact = true;
         global.VCFStaticAnnotations?.reset?.();
         initialize5DB();
+        const title = documentTitle();
+        if (title) {
+          title.value = "";
+          title.dispatchEvent(new Event("input", { bubbles: true }));
+        }
         emitWorkspaceChanged("new-workspace");
         return applyCurrentBoard(true, mode === WORKSPACE_RECORD ? "new-record" : "new-puzzle");
       },
