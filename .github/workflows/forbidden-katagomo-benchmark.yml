@@ -1,4 +1,4 @@
-name: VCF nine-way optimized forbidden and search benchmark
+name: VCF ten-way forbidden benchmark including Rapfi 250615
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,6 +22,12 @@ jobs:
           ref: 3b0e2ac90e7af297ef82a272e5ffbb82c39eac3f
           path: optimized
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: dotb1ue/rapfi
+          ref: 1be1551ced57e38d53ed58f6d74bf6f8b4bdc230
+          path: rapfi-upstream
+          persist-credentials: false
       - name: Fetch pinned KataGomo sources
         shell: bash
         run: |
@@ -31,13 +37,13 @@ jobs:
           for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
             curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
           done
-      - name: Compile nine variants into one binary
+      - name: Compile existing variants and Rapfi using its upstream build
         shell: bash
         run: |
           set -euo pipefail
           lscpu | grep 'Model name'
           g++ --version
-          # Rename only exported C symbols in the two independently compiled objects.
+          # Rename only exported C symbols in the independently compiled VCF objects.
           # The optimized source internally renames its own legacy symbols.
           for tag in Before After Optimized; do
             dir=.
@@ -56,7 +62,28 @@ jobs:
           for src in ForbiddenPointFinderVcfThree ForbiddenPointFinderBulk; do
             g++ -std=c++17 -O3 -DNDEBUG -march=native -DCForbiddenPointFinder=CForbiddenPointFinderVcfThree -c "$kata/$src.cpp" -o "$RUNNER_TEMP/$src-three.o"
           done
-          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" tests/forbidden-katagomo-benchmark.cpp "$RUNNER_TEMP/Before.o" "$RUNNER_TEMP/After.o" "$RUNNER_TEMP/Optimized.o" "$kata/ForbiddenPointFinder.cpp" "$RUNNER_TEMP/ForbiddenPointFinderVcfThree-three.o" "$RUNNER_TEMP/ForbiddenPointFinderBulk-three.o" -o "$RUNNER_TEMP/forbidden-benchmark"
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" -c tests/forbidden-katagomo-benchmark.cpp -o "$RUNNER_TEMP/Benchmark.o"
+          g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$kata" -c "$kata/ForbiddenPointFinder.cpp" -o "$RUNNER_TEMP/KataOriginal.o"
+          # Use the release's own CMake target and flags, replacing only the
+          # protocol main() in this disposable checkout. Board/pattern code
+          # remains exactly as released. No executable is uploaded.
+          cp tests/rapfi-forbidden-bridge.cpp rapfi-upstream/Rapfi/main.cpp
+          cat >> rapfi-upstream/Rapfi/CMakeLists.txt <<'CMAKE'
+          target_compile_options(rapfi PRIVATE -O3 -march=native)
+          target_link_libraries(rapfi PRIVATE
+            "$ENV{RUNNER_TEMP}/Benchmark.o"
+            "$ENV{RUNNER_TEMP}/Before.o"
+            "$ENV{RUNNER_TEMP}/After.o"
+            "$ENV{RUNNER_TEMP}/Optimized.o"
+            "$ENV{RUNNER_TEMP}/KataOriginal.o"
+            "$ENV{RUNNER_TEMP}/ForbiddenPointFinderVcfThree-three.o"
+            "$ENV{RUNNER_TEMP}/ForbiddenPointFinderBulk-three.o")
+          CMAKE
+          cmake -S rapfi-upstream/Rapfi -B "$RUNNER_TEMP/rapfi-build" \
+            -DCMAKE_BUILD_TYPE=Release -DNO_COMMAND_MODULES=ON \
+            -DENABLE_LTO=OFF -DCMAKE_CXX_COMPILER=g++
+          cmake --build "$RUNNER_TEMP/rapfi-build" --parallel 2
+          cp "$RUNNER_TEMP/rapfi-build/pbrain-rapfi" "$RUNNER_TEMP/forbidden-benchmark"
       - name: Compare identical corpora
         shell: bash
         run: |
@@ -105,6 +132,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: forbidden-nine-way-results
+          name: forbidden-ten-way-results
           path: ${{ runner.temp }}/forbidden-results.txt
           if-no-files-found: ignore

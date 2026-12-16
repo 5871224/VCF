@@ -1,4 +1,4 @@
-// Nine-way native benchmark. Experimental wrappers only; production sources unchanged.
+// Ten-way native benchmark. Experimental wrappers only; production sources unchanged.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -7,6 +7,7 @@
 #include <cstring>
 #include <iomanip>
 #include <iostream>
+#include <memory>
 #include <numeric>
 #include <random>
 #include <string>
@@ -32,6 +33,16 @@ static_assert(sizeof(PointExportResult)==16);
 extern "C" int vcfAnalyzePointAfter(const uint8_t*,int,int,int,int,PointExportResult*);
 extern "C" int vcfAnalyzePointOptimized(const uint8_t*,int,int,int,int,PointExportResult*);
 using Board=std::array<uint8_t,225>;
+// Rapfi's headers use global Board/Color names. Keep its untouched
+// Board implementation in its own translation unit.
+extern "C" void* rapfiCreate();
+extern "C" void rapfiDestroy(void*);
+extern "C" int rapfiLoad(void*,const uint8_t*);
+extern "C" bool rapfiCheck(void*,int);
+extern "C" uint64_t rapfiFingerprint(void*,const uint8_t*);
+extern "C" uint64_t rapfiPlayUndo(void*,int);
+using RapfiHandle=std::unique_ptr<void,decltype(&rapfiDestroy)>;
+static RapfiHandle rapfiBoard(){return RapfiHandle(rapfiCreate(),&rapfiDestroy);}
 // Masks represent an unchanged board. Single-point timings use prepared masks;
 // full-board timings include creating these masks from the flat board.
 struct WindowMasks {
@@ -137,7 +148,7 @@ template<class F> static double timeMs(F&& f){
     return std::chrono::duration<double,std::milli>(end-start).count();
 }
 template<size_t N> static double median(std::array<double,N> v){std::sort(v.begin(),v.end());return (v[(N-1)/2]+v[N/2])*0.5;}
-constexpr int VARIANTS=9;
+constexpr int VARIANTS=10;
 using Times=std::array<std::array<double,VARIANTS>,VARIANTS>;
 static void output(const std::string& label,const Times& times){
     std::cout<<label
@@ -146,7 +157,7 @@ static void output(const std::string& label,const Times& times){
         <<" window_ms="<<median(times[2])
         <<" both_ms="<<median(times[3])
         <<" kata_ms="<<median(times[4])<<" kata_vcf_three_ms="<<median(times[5])<<" optimized_ms="<<median(times[6])
-        <<" optimized_window_ms="<<median(times[7])<<" optimized_both_ms="<<median(times[8])<<"\n";
+        <<" optimized_window_ms="<<median(times[7])<<" optimized_both_ms="<<median(times[8])<<" rapfi_ms="<<median(times[9])<<"\n";
 }
 static void runGroup(int stones,bool blackOnly){
     constexpr int N=3333;
@@ -154,16 +165,27 @@ static void runGroup(int stones,bool blackOnly){
     for(int i=0;i<N;i++)samples.push_back(generate(stones,blackOnly));
     std::vector<WindowMasks> masks;masks.reserve(N);
     for(auto& s:samples)masks.emplace_back(s.board);
+    // Prepared boards are reused for the single-point benchmark, exactly
+    // as Rapfi's search reuses incremental pattern4 data after move/undo.
+    std::vector<RapfiHandle> rapfi;rapfi.reserve(N);
+    for(auto& s:samples){
+        auto r=rapfiBoard();
+        if(rapfiLoad(r.get(),s.board.data())!=stones)std::abort();
+        rapfi.emplace_back(std::move(r));
+    }
     const std::string group=std::string(blackOnly?"black":"mixed")+std::to_string(stones);
     uint64_t points=0,changed=0,ab=0,ak=0,kbulk=0,forbidden=0;
     uint64_t diffWindow=0,diffBoth=0,passNear=0,passWindow=0,passBoth=0;
     uint64_t diffKataThree=0, diffKataThreeBulk=0, diffOptimized=0, diffPoint=0, pointChecks=0;
     uint64_t diffNoNear=0,diffOptimizedWindow=0,diffOptimizedBoth=0;
+    uint64_t rapfiDiff=0,rapfiExtra=0,rapfiMissing=0,rapfiMutations=0,rapfiForbidden=0;
+    std::array<uint64_t,8> rapfiDiffType{};
     std::array<uint64_t,8> types{};
     std::array<std::vector<std::pair<size_t,int>>,3> tactical;
     int shown=0;
     for(size_t i=0;i<samples.size();i++){
         auto& s=samples[i];const auto b=s.board;
+        const auto rapfiState=rapfiFingerprint(rapfi[i].get(),b.data());
         std::array<uint8_t,225> bulk{}, bulkThree{};s.kata.fillForbiddenMap(bulk.data());s.kataThree.fillForbiddenMap(bulkThree.data());
         for(int p=0;p<225;p++)if(!s.board[p]){
             auto a=vcf(vcfAnalyzeForbiddenBefore,s.board,p);
@@ -182,6 +204,18 @@ static void runGroup(int stones,bool blackOnly){
                 PointExportResult u{},v{};
                 if(!vcfAnalyzePointAfter(s.board.data(),p,side,rule,0,&u)||!vcfAnalyzePointOptimized(s.board.data(),p,side,rule,0,&v))std::abort();
                 diffPoint+=std::memcmp(&u,&v,sizeof(u))!=0;pointChecks++;
+            }
+            const bool rp=rapfiCheck(rapfi[i].get(),p);
+            rapfiForbidden+=rp;
+            if(rp!=bool(a.forbidden)){
+                ++rapfiDiff;rapfiExtra+=rp;rapfiMissing+=!rp;
+                if(a.forbiddenType<rapfiDiffType.size())rapfiDiffType[a.forbiddenType]++;
+                if(rapfiDiff<=10){
+                    std::cout<<"RAPFI_DIFF "<<group<<" p="<<p<<" vcf="<<int(a.forbidden)
+                        <<" vcf_type="<<int(a.forbiddenType)<<" rapfi="<<rp<<" board=";
+                    for(auto c:b)std::cout<<char('0'+c);
+                    std::cout<<"\n";
+                }
             }
             bool k=s.kata.isForbidden(p%15,p/15);
             bool kt=s.kataThree.isForbidden(p%15,p/15);
@@ -206,6 +240,7 @@ static void runGroup(int stones,bool blackOnly){
                 std::cout<<"\n";
             }
         }
+        if(rapfiFingerprint(rapfi[i].get(),b.data())!=rapfiState)rapfiMutations++;
         if(s.board!=b)changed++;
         for(int p=0;p<225;p++)if(s.kataThree.cBoard[p%15+1][p/15+1]!=b[p]){changed++;break;}
         for(int p=0;p<225;p++)if(s.kata.cBoard[p%15+1][p/15+1]!=b[p]){changed++;break;}
@@ -217,10 +252,13 @@ static void runGroup(int stones,bool blackOnly){
         <<" optimized_window_diff="<<diffOptimizedWindow<<" optimized_both_diff="<<diffOptimizedBoth
         <<" full_point_checks="<<pointChecks<<" full_point_diff="<<diffPoint<<" forbidden="<<forbidden<<" three="<<types[5]<<" fake_three="<<types[6]
         <<" four="<<types[4]<<" overline="<<types[3]<<"\n";
+    std::cout<<"RAPFI_CORRECT "<<group<<" points="<<points<<" differences="<<rapfiDiff<<" extra="<<rapfiExtra<<" missing="<<rapfiMissing<<" rapfi_forbidden="<<rapfiForbidden<<" mutations="<<rapfiMutations<<" by_vcf_type=";
+    for(size_t t=0;t<rapfiDiffType.size();t++)std::cout<<(t?",":"")<<rapfiDiffType[t];
+    std::cout<<"\n";
     std::cout<<"FILTER "<<group<<" points="<<points<<" pass16="<<passNear
         <<" passWindow="<<passWindow<<" passBoth="<<passBoth<<"\n";
-    if(ab||ak||kbulk||changed||diffWindow||diffBoth||diffKataThree||diffKataThreeBulk||diffOptimized||diffPoint||diffNoNear||diffOptimizedWindow||diffOptimizedBoth)std::abort();
-    // Nine trials; each variant takes every position in the timing order once.
+    if(rapfiMutations||ab||ak||kbulk||changed||diffWindow||diffBoth||diffKataThree||diffKataThreeBulk||diffOptimized||diffPoint||diffNoNear||diffOptimizedWindow||diffOptimizedBoth)std::abort();
+    // Ten trials; each variant takes every position in the timing order once.
     Times pt{},sc{};
     const int repeats=int((1000000+points-1)/points);
     auto pointV=[&](Fn fn){uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
@@ -231,6 +269,8 @@ static void runGroup(int stones,bool blackOnly){
         for(int p=0;p<225;p++)if(!s.board[p])count+=s.kata.isForbidden(p%15,p/15);return count;};
     auto pointKT=[&]{uint64_t count=0;for(int r=0;r<repeats;r++)for(auto& s:samples)
         for(int p=0;p<225;p++)if(!s.board[p])count+=s.kataThree.isForbidden(p%15,p/15);return count;};
+    auto pointR=[&]{uint64_t count=0;for(int r=0;r<repeats;r++)for(size_t i=0;i<samples.size();i++)
+        for(int p=0;p<225;p++)if(!samples[i].board[p])count+=rapfiCheck(rapfi[i].get(),p);return count;};
     auto scanV=[&](Fn fn){uint64_t count=0;for(auto& s:samples){std::array<uint8_t,225> map{};
         for(int p=0;p<225;p++)if(!s.board[p])map[p]=vcf(fn,s.board,p).forbidden;
         for(auto v:map)count+=v;}return count;};
@@ -241,6 +281,27 @@ static void runGroup(int stones,bool blackOnly){
         std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
     auto scanKT=[&]{uint64_t count=0;for(auto& s:samples){CForbiddenPointFinderVcfThree f(15,false);load(f,s.board);
         std::array<uint8_t,225> map{};f.fillForbiddenMap(map.data());for(auto v:map)count+=v;}return count;};
+    // One reusable scratch board: include newGame + replay of all
+    // stones, without charging heap allocation on every board.
+    auto scratch=rapfiBoard();
+    auto scanR=[&]{uint64_t count=0;for(const auto& s:samples){
+        rapfiLoad(scratch.get(),s.board.data());
+        std::array<uint8_t,225> map{};
+        for(int p=0;p<225;p++)if(!s.board[p])map[p]=rapfiCheck(scratch.get(),p);
+        for(auto v:map)count+=v;
+    }return count;};
+    auto preparedScanR=[&]{uint64_t count=0;for(size_t i=0;i<samples.size();i++){
+        std::array<uint8_t,225> map{};
+        for(int p=0;p<225;p++)if(!samples[i].board[p])map[p]=rapfiCheck(rapfi[i].get(),p);
+        for(auto v:map)count+=v;
+    }return count;};
+    auto rebuildR=[&]{uint64_t count=0;for(const auto& s:samples)count+=rapfiLoad(scratch.get(),s.board.data());return count;};
+    // Actual incremental pattern maintenance for a black move and undo.
+    std::vector<int> movePoints;movePoints.reserve(N);
+    for(const auto& s:samples)movePoints.push_back(int(std::find(s.board.begin(),s.board.end(),uint8_t(0))-s.board.begin()));
+    auto updateR=[&]{uint64_t count=0;for(int r=0;r<20;r++)for(size_t i=0;i<samples.size();i++)
+        count+=rapfiPlayUndo(rapfi[i].get(),movePoints[i]);return count;};
+    std::array<double,VARIANTS> prepR{},loadR{},updateTimes{};
     for(int t=0;t<VARIANTS;t++)for(int order=0;order<VARIANTS;order++){
         int i=(t+order)%VARIANTS;
         if(i==0){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenBefore);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenBefore);});}
@@ -252,9 +313,11 @@ static void runGroup(int stones,bool blackOnly){
         if(i==6){pt[i][t]=timeMs([&]{return pointV(vcfAnalyzeForbiddenOptimized);});sc[i][t]=timeMs([&]{return scanV(vcfAnalyzeForbiddenOptimized);});}
         if(i==7){pt[i][t]=timeMs([&]{return pointH(false,vcfAnalyzeForbiddenOptimizedNoNear);});sc[i][t]=timeMs([&]{return scanH(false,vcfAnalyzeForbiddenOptimizedNoNear);});}
         if(i==8){pt[i][t]=timeMs([&]{return pointH(true,vcfAnalyzeForbiddenOptimizedNoNear);});sc[i][t]=timeMs([&]{return scanH(true,vcfAnalyzeForbiddenOptimizedNoNear);});}
+        if(i==9){pt[i][t]=timeMs(pointR);sc[i][t]=timeMs(scanR);prepR[t]=timeMs(preparedScanR);loadR[t]=timeMs(rebuildR);updateTimes[t]=timeMs(updateR);}
     }
     output("POINT "+group+" calls="+std::to_string(points*repeats),pt);
     output("SCAN "+group+" boards="+std::to_string(N),sc);
+    std::cout<<"RAPFI_CACHE "<<group<<" boards="<<N<<" prepared_scan_ms="<<median(prepR)<<" rebuild_ms="<<median(loadR)<<" rebuild_and_scan_ms="<<median(sc[9])<<" play_undo_pairs="<<20*N<<" play_undo_ms="<<median(updateTimes)<<"\n";
     const char* names[]={"three","fake_three","four"};
     for(int category=0;category<3;category++){
         auto& q=tactical[category];if(q.empty())continue;
@@ -263,6 +326,7 @@ static void runGroup(int stones,bool blackOnly){
         auto th=[&](bool use16,Fn exact=vcfAnalyzeForbiddenBefore){uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=hybrid(samples[i].board,masks[i],p,use16,exact);return c;};
         auto tk=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kata.isForbidden(p%15,p/15);return c;};
         auto tkt=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=samples[i].kataThree.isForbidden(p%15,p/15);return c;};
+        auto tr=[&]{uint64_t c=0;for(int r=0;r<rounds;r++)for(auto [i,p]:q)c+=rapfiCheck(rapfi[i].get(),p);return c;};
         Times tt{};
         for(int t=0;t<VARIANTS;t++)for(int order=0;order<VARIANTS;order++){
             int i=(t+order)%VARIANTS;
@@ -275,6 +339,7 @@ static void runGroup(int stones,bool blackOnly){
             if(i==6)tt[i][t]=timeMs([&]{return tv(vcfAnalyzeForbiddenOptimized);});
             if(i==7)tt[i][t]=timeMs([&]{return th(false,vcfAnalyzeForbiddenOptimizedNoNear);});
             if(i==8)tt[i][t]=timeMs([&]{return th(true,vcfAnalyzeForbiddenOptimizedNoNear);});
+            if(i==9)tt[i][t]=timeMs(tr);
         }
         output("TACTICAL "+group+" "+names[category]+" unique="+std::to_string(q.size())+" calls="+std::to_string(q.size()*rounds),tt);
     }
@@ -297,7 +362,7 @@ static void runGroup(int stones,bool blackOnly){
     std::cout<<"FULLPOINT "<<group<<" calls="<<points*6<<" after_ms="<<median(fa)<<" optimized_ms="<<median(fg)<<"\n";
     std::cout<<std::flush;
 }
-int main(){
+int forbiddenBenchmarkMain(){
     std::cout<<std::fixed<<std::setprecision(3);
     vcf(vcfAnalyzeForbiddenBefore,Board{},112);
     vcf(vcfAnalyzeForbiddenAfter,Board{},112);
@@ -305,4 +370,5 @@ int main(){
     vcf(vcfAnalyzeForbiddenOptimizedNoNear,Board{},112);
     for(bool black:{false,true})for(int n:{25,55})runGroup(n,black);
     std::cout<<"DONE "<<sink<<"\n";
+    return 0;
 }
