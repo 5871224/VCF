@@ -8,6 +8,7 @@
   let items = [], selected = new Set(), busy = false, stopped = false, worker = null, workerId = 0;
   let pending = new Map();
   const results = new Map();
+  let summaryRun = null;
   const variants = ["G", "L", "M"];
   const selectedVariants = () => $("vcf-batch-versions").value === "all" ? variants : [$("vcf-batch-versions").value];
   const resultFor = (item, version) => results.get(item.key)?.[version];
@@ -118,7 +119,6 @@
     const chosen = visible.filter(item => selected.has(item.key));
     $("vcf-batch-run").disabled = busy || chosen.length === 0;
     $("vcf-batch-stop").disabled = !busy;
-    $("vcf-batch-csv").disabled = !results.size;
     $("vcf-batch-versions").disabled = busy;
     $("vcf-batch-folder").disabled = busy;
     $("vcf-batch-include-subfolders").disabled = busy;
@@ -129,6 +129,19 @@
     for (const checkbox of $("vcf-batch-table-body").querySelectorAll("input[data-batch-id]"))
       checkbox.disabled = busy;
     $("vcf-batch-selected").textContent = "選取 " + chosen.length + " / " + visible.length;
+  }
+  function benchmarkSummary(run, resultMap) {
+    if (!run) return "";
+    return run.versions.map(variant=>{
+      const entries=run.keys.map(key=>resultMap.get(key)?.[variant]).filter(Boolean);
+      const valid=entries.filter(r=>!r.error && Number.isFinite(r.ms));
+      const failures=entries.length-valid.length;
+      const total=valid.reduce((sum,r)=>sum+r.ms,0);
+      const state=entries.length===run.keys.length?"完成":run.finished?"未完成":"測速中";
+      return variant+" "+state+" "+entries.length+"/"+run.keys.length+" 題"+
+        (failures?"（錯誤 "+failures+" 題）":"")+
+        "：總耗時 "+total.toFixed(1)+" ms";
+    }).join("／");
   }
   function render() {
     const visible = currentItems();
@@ -149,11 +162,7 @@
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
         escapeHtml(combined(item,"nodes")) + "</td></tr>";
     }).join("");
-    const complete=visible.filter(item=>variants.every(v=>resultFor(item,v)) &&
-      comparable(variants.map(v=>resultFor(item,v))));
-    $("vcf-batch-summary").textContent=complete.length?
-      "三版結果一致 "+complete.length+" 題；總耗時(ms)："+
-      variants.map(v=>v+" "+complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0).toFixed(1)).join("／"):"";
+    $("vcf-batch-summary").textContent=benchmarkSummary(summaryRun, results);
     for (const head of panel.querySelectorAll("th[data-sort]")) {
       const active = head.dataset.sort === sortField;
       head.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
@@ -166,6 +175,7 @@
     items = next;
     selected = new Set(items.map(item => item.key));
     results.clear();
+    summaryRun = null;
     render();
     setStatus("");
     $("vcf-batch-progress").value = 0;
@@ -275,6 +285,7 @@
       throw new Error("搜尋參數超出允許範圍");
     const chosenVersions=selectedVariants();
     for (const item of queue) results.delete(item.key);
+    summaryRun = {keys:queue.map(item=>item.key),versions:[...chosenVersions],finished:false};
     busy = true; stopped = false; render();
     let done = 0, found = 0;
     // Every permutation balances both position and immediate predecessor.
@@ -348,32 +359,12 @@
       if (!stopped) throw error;
     } finally {
       closeWorker();
+      summaryRun.finished = true;
+      $("vcf-batch-summary").textContent=benchmarkSummary(summaryRun, results);
       busy = false; syncControls();
       setStatus("測速" + (stopped ? "已停止" : "完成") + "；本次 " + done +
-        " 次搜尋，找到 " + found + " 次 VCF。可匯出 CSV 或更換參數重新測試。");
+        " 次搜尋，找到 " + found + " 次 VCF。可更換參數重新測試。");
     }
-  }
-  function exportCsv() {
-    const fields = ["序號", "檔名", "標題", "版本", "狀態", "搜尋階段", "引擎耗時(ms)",
-      "Worker實際耗時(ms)", "節點數", "搜尋深度", "規則", "節點上限",
-      "最大深度", "同型表次方", "距離限制", "解答手順"];
-    const rows = [fields];
-    for (const [index, item] of currentItems().entries()) {
-      for (const version of variants) {
-        const result=resultFor(item,version);
-        if (!result) continue;
-        rows.push([index+1,item.fileName,item.title,version,
-          result.status,result.phase,result.error?"":result.ms,result.wallMs,result.nodes,result.maxPly,
-          result.config.rules,result.config.maxNode,result.config.maxDepth,
-          result.config.ttExponent,result.config.distanceLimited?"是":"否",result.route]);
-      }
-    }
-    const csv = "\ufeff" + rows.map(row => row.map(value => '"' +
-      String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = "VCF批次測速.csv"; document.body.appendChild(a);
-    a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 0);
   }
   function action(task) {
     task().catch(error => setStatus(error.message || String(error))).finally(syncControls);
@@ -412,7 +403,6 @@
   });
   $("vcf-batch-run").addEventListener("click", () => action(runSelected));
   $("vcf-batch-stop").addEventListener("click", () => { stopped = true; closeWorker(); setStatus("正在停止……"); });
-  $("vcf-batch-csv").addEventListener("click", exportCsv);
   global.addEventListener("vcf-workbench-tab-changed", event => {
     if (event.detail?.tab === "benchmark") openBenchmarkTab();
   });

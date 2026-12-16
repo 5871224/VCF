@@ -6,10 +6,10 @@ const FiveDB = require("../rapfi/5db-format.js");
 const source = fs.readFileSync(path.join(__dirname, "../rapfi/vcf-batch-benchmark.js"), "utf8");
 
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
-for (const name of ["vcf-batch-run", "vcf-batch-csv", "vcf-batch-select-all", "vcf-batch-folder"]) {
+for (const name of ["vcf-batch-run", "vcf-batch-select-all", "vcf-batch-folder"]) {
   assert.ok(html.includes('id="' + name + '"'));
 }
-for (const name of ["source", "cloud", "all", "none", "target-folder", "nodes", "depth", "tt", "upload", "folder-refresh"]) {
+for (const name of ["source", "cloud", "all", "none", "target-folder", "nodes", "depth", "tt", "upload", "folder-refresh", "csv"]) {
   assert.ok(!html.includes('id="vcf-batch-' + name + '"'));
   assert.ok(!source.includes('"vcf-batch-' + name + '"'));
 }
@@ -247,3 +247,19 @@ async function verifyLiveFolderSelector() {
 verifyLiveFolderSelector().then(() =>
   console.log("VCF batch automatically loads nested cloud folders and no longer has a search field")
 ).catch(error => { console.error(error); process.exitCode = 1; });
+
+// The current run totals use every valid result, independent of cross-version agreement.
+const summaryStart=source.indexOf("  function benchmarkSummary(");
+const summaryEnd=source.indexOf("  function render()",summaryStart);
+const summarize=new Function(source.slice(summaryStart,summaryEnd)+"return benchmarkSummary;")();
+const summaryResults=new Map([
+  ["a",{G:{ms:1.24},L:{ms:2.26}}],
+  ["b",{G:{ms:3.25},L:{error:true,ms:900}}],
+  ["old",{G:{ms:999}}],
+]);
+assert.equal(summarize({keys:["a","b"],versions:["G","L"],finished:true},summaryResults),
+  "G 完成 2/2 題：總耗時 4.5 ms／L 完成 2/2 題（錯誤 1 題）：總耗時 2.3 ms");
+assert.equal(summarize({keys:["a","b","c"],versions:["G"],finished:true},summaryResults),
+  "G 未完成 2/3 題：總耗時 4.5 ms");
+assert.equal(summarize(null,summaryResults),"");
+assert.ok(!source.includes("exportCsv") && !source.includes("匯出 CSV"));
