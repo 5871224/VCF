@@ -112,6 +112,22 @@ function createWorkbench(savedDisk = null) {
     const x=abnormal.slice();x[100]=2;return x;})());
   assert.equal(loaded.win.VCFWorkbenchRecord.export5DBDocument().root.children[0].stone,2);
 
+  // Starting either kind of workspace clears the old title, including the saved draft.
+  const newWorkspace = createWorkbench();
+  await new Promise(setImmediate);
+  const newRecord = newWorkspace.win.VCFWorkbenchRecord;
+  assert.equal(newRecord.startWorkspace("record"), true);
+  for (const mode of ["puzzle", "puzzle", "record"]) {
+    newWorkspace.title.value = "舊棋譜標題";
+    assert.equal(newRecord.startWorkspace(mode), true);
+    assert.equal(newWorkspace.title.value, "", "new workspace clears title input");
+    assert.equal(newRecord.export5DBDocument().title, "", "new workspace exports blank title");
+    const reloaded = createWorkbench(newWorkspace.disk);
+    await new Promise(setImmediate);
+    assert.equal(reloaded.title.value, "", "new workspace saves blank title");
+    assert.equal(reloaded.win.VCFWorkbenchRecord.export5DBDocument().title, "");
+  }
+
   // Puzzle setup must roundtrip both file export and the automatic local snapshot.
   const draft = createWorkbench();
   await new Promise(setImmediate);
