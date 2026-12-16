@@ -14,8 +14,59 @@ extern "C" void rapfiMixedPlay(void*,int);
 extern "C" void rapfiMixedUndo(void*);
 using Handle=std::unique_ptr<void,decltype(&rapfiDestroy)>;
 static Handle makeRapfi(){return Handle(rapfiCreate(),&rapfiDestroy);}
+extern "C" bool rapfiSuspectThree(void*,int);
+// Force true and fake three candidates instead of diluting their cost among
+// hundreds of ordinary empty points. Same corpus and order in J and Q.
+static int runThreeBenchmark(){
+    std::mt19937 random(286910);
+    struct Case{TestBoard board;int idx;Handle handle;};
+    std::vector<Case> cases;
+    uint64_t diff=0,mutations=0,actualTrue=0,actualFake=0,hash=1469598103934665603ull;
+    TestBoard zero{};Position warm;warm.load(zero.data());legalG(warm,112);
+    for(int i=0;i<1800;++i){
+        TestBoard b{};
+        int x=3+random()%9,y=3+random()%9,k=y*15+x;
+        for(int q:{k-1,k+1,k-15,k+15})b[q]=1;
+        // Deliberately make both horizontal extensions create another four.
+        // Some cases remain true, some become fake, some fail the root gate.
+        if(i%3==1)for(int dx:{-2,2})for(int dy:{-3,-2,-1})
+            b[(y+dy)*15+x+dx]=1;
+        int extra=i%31;
+        for(int j=0;j<extra;++j){
+            int q=random()%225;
+            if(q!=k&&!b[q])b[q]=i%2?1:1+random()%2;
+        }
+        auto h=makeRapfi();rapfiLoad(h.get(),b.data());
+        if(!rapfiSuspectThree(h.get(),k))continue;
+        Position p;p.load(b.data());
+        auto before=rapfiFingerprint(h.get(),b.data());
+        bool expected=!legalG(p,k),actual=rapfiCheck(h.get(),k);
+        mutations+=before!=rapfiFingerprint(h.get(),b.data());
+        diff+=expected!=actual;actualTrue+=actual;actualFake+=!actual;
+        hash=mixBench(hash,(uint64_t(i)<<1)|actual);
+        if(expected!=actual&&diff<=10){
+            std::cout<<"THREE_MISMATCH "<<i<<" "<<k<<" "<<expected<<" "<<actual<<" ";
+            for(auto c:b)std::cout<<int(c);std::cout<<"\n";
+        }
+        cases.push_back({b,k,std::move(h)});
+    }
+    require(!cases.empty()&&mutations==0);
+    std::cout<<"THREE_CORRECT "<<cases.size()<<" "<<actualTrue<<" "<<actualFake<<" "<<diff<<" "<<mutations<<" "<<hash<<"\n";
+    // Warm up the exact branch, including G's lazy line tables.
+    for(auto& c:cases)benchSink+=rapfiCheck(c.handle.get(),c.idx);
+    for(int trial=0;trial<7;++trial){
+        uint64_t count=0;
+        auto start=std::chrono::steady_clock::now();
+        for(int r=0;r<64;++r)for(auto& c:cases)count+=rapfiCheck(c.handle.get(),c.idx);
+        auto stop=std::chrono::steady_clock::now();benchSink+=count;
+        std::cout<<"THREE "<<cases.size()*64<<" "<<count<<" "
+            <<std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+    }
+    return 0;
+}
 int forbiddenBenchmarkMain(int argc,char**argv){
     const std::string mode=argc>1?argv[1]:"point";
+    if(mode=="three")return runThreeBenchmark();
     require(mode=="point"||mode=="black");
     TestBoard zero{};Position warm;warm.load(zero.data());legalG(warm,112);
     auto scratch=makeRapfi();rapfiLoad(scratch.get(),zero.data());rapfiCheck(scratch.get(),112);
