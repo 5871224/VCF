@@ -114,38 +114,6 @@ button:disabled { opacity: 0.45; cursor: default; }
   object-fit: cover;
   display: block;
 }
-#live-camera-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-#live-camera-board-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-}
-.live-camera-detection-status {
-  position: absolute;
-  left: 50%;
-  top: max(18px, env(safe-area-inset-top));
-  transform: translateX(-50%);
-  width: min(92vw, 620px);
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: 999px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.56);
-  backdrop-filter: blur(5px);
-  font-size: 14px;
-  font-weight: 650;
-  text-align: center;
-  text-shadow: 0 1px 4px #000;
-  pointer-events: none;
-}
 .camera-guide {
   position: absolute;
   left: 50%;
@@ -219,19 +187,6 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-size: 0;
 }
 #btn-camera-capture:disabled {
-  opacity: 0.42;
-}
-#btn-live-camera-capture {
-  width: 70px;
-  height: 70px;
-  padding: 0;
-  border: 5px solid rgba(255, 255, 255, 0.92);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.24);
-  font-size: 0;
-}
-#btn-live-camera-capture:disabled {
   opacity: 0.42;
 }
 
@@ -423,8 +378,7 @@ body {
   opacity: 1;
 }
 
-.vcf-record-navigation-heading,
-.vcf-calculation-navigation-heading {
+.vcf-record-navigation-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -434,24 +388,17 @@ body {
   font-size: 13px;
 }
 
-.vcf-record-navigation-heading span,
-.vcf-calculation-navigation-heading > span {
+.vcf-record-navigation-heading span {
   color: var(--vcf-muted);
   font-size: 12px;
   text-align: right;
-}
-
-.vcf-calculation-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .vcf-calculation-group-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 0;
+  margin: 0 0 8px;
   color: #6f592c;
   font-size: 12px;
   font-weight: 700;
@@ -468,23 +415,6 @@ body {
   color: #4f3b17;
   font: inherit;
   font-weight: 600;
-}
-
-.vcf-calculation-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #dedad0;
-  color: #6f685a;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.vcf-calculation-navigation.is-active .vcf-calculation-badge {
-  background: #d29a2e;
-  color: #fff;
 }
 
 .vcf-record-navigation-actions,
@@ -674,8 +604,8 @@ body {
   #vcf-app-shell button { min-height: 40px; padding: 7px 6px; font-size: 13px; }
   #vcf-app-shell #import-canvases { grid-template-columns: 1fr; }
   #vcf-app-shell #status { margin-top: 9px; }
-  .vcf-record-navigation-heading, .vcf-calculation-navigation-heading { align-items: flex-start; flex-direction: column; }
-  .vcf-record-navigation-heading span, .vcf-calculation-navigation-heading > span { text-align: left; }
+  .vcf-record-navigation-heading { align-items: flex-start; flex-direction: column; }
+  .vcf-record-navigation-heading span { text-align: left; }
   .vcf-record-navigation-actions, .vcf-calculation-navigation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1319,12 +1249,8 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 <label class="vcf-option-check" title="同一盤面若有直接連五或活四勝法，只保留全部終局候選，不再搜尋其他死四延伸；快速與嚴格剪枝都適用。"><input id="vcf-stop-after-open-four" type="checkbox">活四不搜後續</label>
 <label id="vcf-same-type-trim-live-four-label" title="勾選：最後以活四取勝時，同型比較只取到活四前一手；未勾選：把活四落子也納入同型比較。"><input id="vcf-same-type-trim-live-four" type="checkbox" checked>同型-活四取前一手</label>
 </div></div>
-      <section id="vcf-calculation-navigation" class="vcf-calculation-navigation">
-        <div class="vcf-calculation-navigation-heading">
-          <div class="vcf-calculation-title-row"><strong>展示計算</strong><span id="vcf-calculation-badge" class="vcf-calculation-badge">尚無結果</span></div>
-          <span id="vcf-calculation-navigation-state">執行「多組 VCF」後，可在此逐組、逐手展示；不會改動原棋譜。</span>
-        </div>
-        <div class="vcf-calculation-group-row"><span>計算路線</span><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
+      <section id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden>
+        <div class="vcf-calculation-group-row"><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
         <div id="vcf-calculation-navigation-actions" class="vcf-calculation-navigation-actions">
           <button id="btn-vcf-calc-group-prev" type="button" disabled>上一組</button>
           <button id="btn-vcf-calc-group-next" type="button" disabled>下一組</button>
@@ -1444,7 +1370,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 <div id="import-toolbar">
     <button id="btn-import-image">匯入圖片</button>
     <button id="btn-import-camera">手機拍照</button>
-    <button id="btn-import-camera-live">手機拍照1</button>
     <button id="btn-import-redetect" disabled>重新偵測棋盤</button>
     <button id="btn-import-confirm" disabled>確認棋盤區域</button>
     <button id="btn-import-back" hidden>返回調整棋盤</button>
@@ -1512,18 +1437,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
     <div class="camera-controls">
       <button id="btn-camera-cancel" type="button">取消</button>
       <button id="btn-camera-capture" type="button" aria-label="拍照" disabled></button>
-    </div>
-  </div>
-</div>
-
-<div id="live-camera-overlay" class="camera-overlay" hidden aria-hidden="true">
-  <div class="camera-stage">
-    <video id="live-camera-video" autoplay playsinline muted></video>
-    <canvas id="live-camera-board-overlay" aria-hidden="true"></canvas>
-    <div id="live-camera-detection-status" class="live-camera-detection-status">正在準備棋盤辨識...</div>
-    <div class="camera-controls">
-      <button id="btn-live-camera-cancel" type="button">取消</button>
-      <button id="btn-live-camera-capture" type="button" aria-label="拍照" disabled></button>
     </div>
   </div>
 </div>
@@ -2422,13 +2335,6 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   const importCanvasCardEl = document.getElementById("import-canvas-card");
   const btnImportImage = document.getElementById("btn-import-image");
   const btnImportCamera = document.getElementById("btn-import-camera");
-  const btnImportCameraLive = document.getElementById("btn-import-camera-live");
-  const liveCameraOverlayEl = document.getElementById("live-camera-overlay");
-  const liveCameraVideoEl = document.getElementById("live-camera-video");
-  const liveCameraBoardOverlayEl = document.getElementById("live-camera-board-overlay");
-  const liveCameraDetectionStatusEl = document.getElementById("live-camera-detection-status");
-  const btnLiveCameraCancel = document.getElementById("btn-live-camera-cancel");
-  const btnLiveCameraCapture = document.getElementById("btn-live-camera-capture");
   const btnImportRedetect = document.getElementById("btn-import-redetect");
   const btnImportConfirm = document.getElementById("btn-import-confirm");
   const btnImportBack = document.getElementById("btn-import-back");
@@ -2440,12 +2346,6 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   const btnImportModeOrder = importModeDialog.querySelector("#vcf-import-mode-order");
 
   let cameraStream = null;
-  let liveCameraStream = null;
-  let liveCameraDetectionTimer = 0;
-  let liveCameraDetectionBusy = false;
-  let liveCameraSmoothedQuad = null;
-  let liveCameraMissCount = 0;
-  const liveCameraFrameCanvas = document.createElement("canvas");
 
   const importState = {
     mode: "idle",
@@ -4593,278 +4493,6 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
     }
   }
 
-  function stopLiveCameraPreview() {
-    if (liveCameraDetectionTimer) {
-      clearTimeout(liveCameraDetectionTimer);
-      liveCameraDetectionTimer = 0;
-    }
-    if (liveCameraStream) {
-      for (const track of liveCameraStream.getTracks()) track.stop();
-      liveCameraStream = null;
-    }
-    liveCameraDetectionBusy = false;
-    liveCameraSmoothedQuad = null;
-    liveCameraMissCount = 0;
-    liveCameraVideoEl.pause();
-    liveCameraVideoEl.srcObject = null;
-    btnLiveCameraCapture.disabled = true;
-    const overlayCtx = liveCameraBoardOverlayEl.getContext("2d");
-    overlayCtx.clearRect(0, 0, liveCameraBoardOverlayEl.width, liveCameraBoardOverlayEl.height);
-    liveCameraDetectionStatusEl.textContent = "正在準備棋盤辨識...";
-    liveCameraOverlayEl.hidden = true;
-    liveCameraOverlayEl.setAttribute("aria-hidden", "true");
-  }
-
-  function cameraVisibleSourceRect(videoEl) {
-    const displayRect = videoEl.getBoundingClientRect();
-    const sourceWidth = videoEl.videoWidth;
-    const sourceHeight = videoEl.videoHeight;
-    if (!displayRect.width || !displayRect.height || !sourceWidth || !sourceHeight) return null;
-    const coverScale = Math.max(displayRect.width / sourceWidth, displayRect.height / sourceHeight);
-    const renderedWidth = sourceWidth * coverScale;
-    const renderedHeight = sourceHeight * coverScale;
-    const offsetX = (displayRect.width - renderedWidth) * 0.5;
-    const offsetY = (displayRect.height - renderedHeight) * 0.5;
-    const width = Math.min(sourceWidth, displayRect.width / coverScale);
-    const height = Math.min(sourceHeight, displayRect.height / coverScale);
-    const x = clamp(-offsetX / coverScale, 0, sourceWidth - width);
-    const y = clamp(-offsetY / coverScale, 0, sourceHeight - height);
-    return { x, y, width, height, displayWidth: displayRect.width, displayHeight: displayRect.height };
-  }
-
-  function drawLiveCameraFrame(maxDimension = 720) {
-    const sourceRect = cameraVisibleSourceRect(liveCameraVideoEl);
-    if (!sourceRect) return null;
-    const scale = Math.min(1, maxDimension / Math.max(sourceRect.displayWidth, sourceRect.displayHeight));
-    const width = Math.max(1, Math.round(sourceRect.displayWidth * scale));
-    const height = Math.max(1, Math.round(sourceRect.displayHeight * scale));
-    liveCameraFrameCanvas.width = width;
-    liveCameraFrameCanvas.height = height;
-    liveCameraFrameCanvas.getContext("2d", { willReadFrequently: true }).drawImage(
-      liveCameraVideoEl,
-      sourceRect.x,
-      sourceRect.y,
-      sourceRect.width,
-      sourceRect.height,
-      0,
-      0,
-      width,
-      height
-    );
-    if (liveCameraBoardOverlayEl.width !== width) liveCameraBoardOverlayEl.width = width;
-    if (liveCameraBoardOverlayEl.height !== height) liveCameraBoardOverlayEl.height = height;
-    return liveCameraFrameCanvas;
-  }
-
-  function detectLiveBoardCandidate(canvas) {
-    let src = null, gray = null, detectionGray = null;
-    try {
-      src = cv.imread(canvas);
-      gray = new cv.Mat();
-      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-      detectionGray = suppressOuterAnnotations(gray);
-
-      const contourCandidates = detectContourCandidates(detectionGray);
-      let contourBest = evaluateCandidateSet(detectionGray, contourCandidates, "輪廓＋15路驗證", 28);
-      let chosen = contourBest;
-
-      if (!contourBest || contourBest.score < 0.64 || contourBest.coverage < 0.56) {
-        const houghCandidates = detectHoughCandidates(detectionGray);
-        const houghBest = evaluateCandidateSet(detectionGray, houghCandidates, "Hough格線＋15路驗證", 32);
-        if (!chosen || (houghBest && houghBest.score > chosen.score)) chosen = houghBest;
-      }
-
-      if (chosen && chosen.score >= 0.34) chosen = refineBoardCandidate(detectionGray, chosen);
-      if (!chosen || chosen.score < 0.40 || chosen.coverage < 0.38) return null;
-      return {
-        ...chosen,
-        quad: orderCorners(chosen.quad),
-      };
-    } finally {
-      if (src) src.delete();
-      if (gray) gray.delete();
-      if (detectionGray) detectionGray.delete();
-    }
-  }
-
-  function smoothLiveBoardQuad(quad) {
-    const ordered = orderCorners(quad);
-    if (!liveCameraSmoothedQuad) {
-      liveCameraSmoothedQuad = ordered.map(point => ({ ...point }));
-      return liveCameraSmoothedQuad;
-    }
-    const alpha = 0.48;
-    liveCameraSmoothedQuad = ordered.map((point, index) => ({
-      x: liveCameraSmoothedQuad[index].x + (point.x - liveCameraSmoothedQuad[index].x) * alpha,
-      y: liveCameraSmoothedQuad[index].y + (point.y - liveCameraSmoothedQuad[index].y) * alpha,
-    }));
-    return liveCameraSmoothedQuad;
-  }
-
-  function renderLiveBoardDetection(candidate) {
-    const ctx = liveCameraBoardOverlayEl.getContext("2d");
-    ctx.clearRect(0, 0, liveCameraBoardOverlayEl.width, liveCameraBoardOverlayEl.height);
-
-    if (!candidate) {
-      liveCameraMissCount++;
-      if (liveCameraMissCount >= 2) liveCameraSmoothedQuad = null;
-      liveCameraDetectionStatusEl.textContent = "尋找 15×15 棋盤中...";
-      return;
-    }
-
-    liveCameraMissCount = 0;
-    const quad = smoothLiveBoardQuad(candidate.quad);
-    const strong = candidate.score >= 0.58 && candidate.coverage >= 0.52;
-    const stroke = strong ? "rgba(84, 238, 132, 0.98)" : "rgba(255, 205, 72, 0.98)";
-    const gridStroke = strong ? "rgba(84, 238, 132, 0.42)" : "rgba(255, 205, 72, 0.38)";
-    const lineWidth = Math.max(2, Math.min(liveCameraBoardOverlayEl.width, liveCameraBoardOverlayEl.height) / 220);
-
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lineWidth;
-    ctx.beginPath();
-    ctx.moveTo(quad[0].x, quad[0].y);
-    for (let index = 1; index < 4; index++) ctx.lineTo(quad[index].x, quad[index].y);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.strokeStyle = gridStroke;
-    ctx.lineWidth = Math.max(1, lineWidth * 0.38);
-    for (let index = 1; index < SIZE - 1; index++) {
-      const t = index / (SIZE - 1);
-      const top = mapUnitSquareToQuad(t, 0, quad);
-      const bottom = mapUnitSquareToQuad(t, 1, quad);
-      const left = mapUnitSquareToQuad(0, t, quad);
-      const right = mapUnitSquareToQuad(1, t, quad);
-      ctx.beginPath();
-      ctx.moveTo(top.x, top.y);
-      ctx.lineTo(bottom.x, bottom.y);
-      ctx.moveTo(left.x, left.y);
-      ctx.lineTo(right.x, right.y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = stroke;
-    const radius = Math.max(3, lineWidth * 1.7);
-    for (const point of quad) {
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const confidence = Math.round(candidate.score * 100);
-    const coverage = Math.round(candidate.coverage * 100);
-    liveCameraDetectionStatusEl.textContent =
-      (strong ? "已辨識棋盤" : "棋盤位置可能不穩") +
-      "｜可信度 " + confidence + "%｜格線覆蓋 " + coverage + "%";
-  }
-
-  async function runLiveCameraDetection() {
-    if (!liveCameraStream || liveCameraOverlayEl.hidden) return;
-    if (liveCameraDetectionBusy) {
-      liveCameraDetectionTimer = window.setTimeout(runLiveCameraDetection, 180);
-      return;
-    }
-    liveCameraDetectionBusy = true;
-    try {
-      const frame = drawLiveCameraFrame(720);
-      if (!frame) return;
-      renderLiveBoardDetection(detectLiveBoardCandidate(frame));
-    } catch (error) {
-      console.warn("手機拍照1即時棋盤辨識失敗", error);
-      renderLiveBoardDetection(null);
-    } finally {
-      liveCameraDetectionBusy = false;
-      if (liveCameraStream && !liveCameraOverlayEl.hidden) {
-        liveCameraDetectionTimer = window.setTimeout(runLiveCameraDetection, 720);
-      }
-    }
-  }
-
-  async function openLiveCameraPreview() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setImportStatus("此瀏覽器不支援「手機拍照1」的即時相機辨識，請使用原本的「手機拍照」。", true);
-      return;
-    }
-    stopLiveCameraPreview();
-    try {
-      setImportStatus("正在開啟「手機拍照1」，相機畫面會即時標示辨識到的棋盤範圍...");
-      liveCameraStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1920 },
-          height: { ideal: 1920 },
-        },
-      });
-      liveCameraOverlayEl.hidden = false;
-      liveCameraOverlayEl.setAttribute("aria-hidden", "false");
-      liveCameraVideoEl.srcObject = liveCameraStream;
-      await new Promise((resolve, reject) => {
-        if (liveCameraVideoEl.readyState >= 1) {
-          resolve();
-          return;
-        }
-        const timeout = setTimeout(() => reject(new Error("手機拍照1相機預覽載入逾時")), 10000);
-        liveCameraVideoEl.addEventListener("loadedmetadata", () => {
-          clearTimeout(timeout);
-          resolve();
-        }, { once: true });
-      });
-      await liveCameraVideoEl.play();
-      btnLiveCameraCapture.disabled = false;
-      liveCameraDetectionStatusEl.textContent = "正在載入棋盤辨識...";
-      const cvAvailable = await ensureCvReady();
-      if (!liveCameraStream || liveCameraOverlayEl.hidden) return;
-      if (!cvAvailable) {
-        liveCameraDetectionStatusEl.textContent = "OpenCV 載入失敗，無法即時辨識棋盤";
-        return;
-      }
-      liveCameraDetectionStatusEl.textContent = "尋找 15×15 棋盤中...";
-      runLiveCameraDetection();
-    } catch (error) {
-      console.error("手機拍照1相機開啟失敗", error);
-      stopLiveCameraPreview();
-      setImportStatus("無法開啟「手機拍照1」相機，請檢查相機權限或改用原本的「手機拍照」。", true);
-    }
-  }
-
-  async function captureLiveCameraPreview() {
-    if (!liveCameraStream || !liveCameraVideoEl.videoWidth || !liveCameraVideoEl.videoHeight) return;
-    btnLiveCameraCapture.disabled = true;
-    try {
-      const sourceRect = cameraVisibleSourceRect(liveCameraVideoEl);
-      if (!sourceRect) throw new Error("無法取得相機畫面範圍");
-      const scale = Math.min(1, 1600 / Math.max(sourceRect.width, sourceRect.height));
-      const outputWidth = Math.max(1, Math.round(sourceRect.width * scale));
-      const outputHeight = Math.max(1, Math.round(sourceRect.height * scale));
-      const captureCanvas = document.createElement("canvas");
-      captureCanvas.width = outputWidth;
-      captureCanvas.height = outputHeight;
-      captureCanvas.getContext("2d").drawImage(
-        liveCameraVideoEl,
-        sourceRect.x,
-        sourceRect.y,
-        sourceRect.width,
-        sourceRect.height,
-        0,
-        0,
-        outputWidth,
-        outputHeight
-      );
-      const blob = await new Promise((resolve, reject) => {
-        captureCanvas.toBlob(result => result ? resolve(result) : reject(new Error("照片轉換失敗")), "image/jpeg", 0.94);
-      });
-      stopLiveCameraPreview();
-      await loadImageFromBlob(blob);
-    } catch (error) {
-      console.error("手機拍照1擷取失敗", error);
-      btnLiveCameraCapture.disabled = false;
-      setImportStatus("「手機拍照1」擷取失敗，請再試一次。", true);
-    }
-  }
-
   async function loadFromFileList(files) {
     if (!files || !files[0]) return;
     await loadImageFromBlob(files[0]);
@@ -4881,29 +4509,16 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 
   btnImportImage.addEventListener("click", () => imageFileInput.click());
   btnImportCamera.addEventListener("click", () => openCameraPreview());
-  btnImportCameraLive.addEventListener("click", () => openLiveCameraPreview());
-  btnLiveCameraCancel.addEventListener("click", () => {
-    stopLiveCameraPreview();
-    setImportStatus("已取消「手機拍照1」。");
-  });
-  btnLiveCameraCapture.addEventListener("click", () => captureLiveCameraPreview());
   btnCameraCancel.addEventListener("click", () => {
     stopCameraPreview();
     setImportStatus("已取消拍照。");
   });
   btnCameraCapture.addEventListener("click", () => captureCameraPreview());
   window.addEventListener("pagehide", () => stopCameraPreview());
-  window.addEventListener("pagehide", () => stopLiveCameraPreview());
   document.addEventListener("keydown", evt => {
     if (evt.key === "Escape" && !cameraOverlayEl.hidden) {
       stopCameraPreview();
       setImportStatus("已取消拍照。");
-    }
-  });
-  document.addEventListener("keydown", evt => {
-    if (evt.key === "Escape" && !liveCameraOverlayEl.hidden) {
-      stopLiveCameraPreview();
-      setImportStatus("已取消「手機拍照1」。");
     }
   });
   btnImportReset.addEventListener("click", () => {
@@ -5043,7 +4658,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
-<script src="makevcf-layout.js?v=20261105-workbench2"></script>
+<script src="makevcf-layout.js?v=20261216-compact-playback"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261009-cloud2"></script>
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261216-p6"></script>
