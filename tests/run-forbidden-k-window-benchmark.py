@@ -1,0 +1,86 @@
+"""Experimental native benchmark; modify only temporary copies of pinned G."""
+import os, pathlib, shutil, statistics, subprocess, tempfile
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+def replace_once(s,a,b):
+    assert s.count(a)==1,(a,s.count(a))
+    return s.replace(a,b)
+with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
+    t=pathlib.Path(tmp)
+    for variant in ("G","K","L"):
+        d=t/variant
+        shutil.copytree(ROOT/"rapfi",d,ignore=shutil.ignore_patterns("*.wasm","*.js","*.mjs"))
+        p=d/"vcf-bitboard-search-fast-part1.inc"
+        s=p.read_text()
+        if variant!="G":
+            s=replace_once(s,"    int count = 0;\n\n    WindowTable()","    std::array<std::array<uint16_t,4>,BOARD_CELLS> centered {};\n    int count = 0;\n\n    WindowTable()")
+            s=replace_once(s,"    WindowTable()\n    {","    WindowTable()\n    {\n        for(auto& ids:centered) ids.fill(WINDOW_COUNT);")
+            s=replace_once(s,"                    const int bx =","                    centered[window.points[2]][direction] = uint16_t(count);\n                    const int bx =")
+            p.write_text(s)
+        # All call sites have Position available; G still uses the original body.
+        for p in d.glob("vcf-bitboard-search-*.inc"):
+            s=p.read_text().replace("fullLegal(position.board,","fullLegal(position,").replace("fullLegal(original.board,","fullLegal(original,")
+            if p.name=="vcf-bitboard-search-fast-part2.inc":
+                s=replace_once(s,"bool fullLegal(const Board &board, int idx, int side, int rule)\n{","bool fullLegal(const Position &position, int idx, int side, int rule)\n{\n    const Board& board=position.board;")
+                if variant!="G":
+                    old="    ForbiddenExportResult result {};\n    return vcfAnalyzeForbidden(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;"
+                    fn="vcfAnalyzeForbidden" if variant=="K" else "vcfAnalyzeForbiddenPrechecked"
+                    new="""    ForbiddenExportResult result {};
+    const auto& ids=WINDOW_TABLE.centered[idx];
+    // At any edge lacking a centered window, use the original G path once.
+    if(idx%15<2||idx%15>12||idx/15<2||idx/15>12)
+        return vcfAnalyzeForbidden(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;
+    unsigned count=0;
+    for(auto id:ids){
+        count+=position.blackCount[id];
+        if(count>=2)
+            return """+fn+"""(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;
+    }
+    return true;"""
+                    s=replace_once(s,old,new)
+            p.write_text(s)
+        if variant=="L":
+            p=d/"vcf-forbidden-api.h"
+            with p.open("a") as f:f.write('\nextern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t*,int,int,int,ForbiddenExportResult*);\n')
+            p=d/"vcf-pattern-engine-optimized.cpp"
+            with p.open("a") as f:f.write("""
+extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int rule,int method,ForbiddenExportResult* out){
+    if(!board||!out||idx<0||idx>=BOARD_CELLS||rule!=RENJU||method!=TERNARY_MAINTAINED||board[idx]!=EMPTY)
+        return vcfAnalyzeForbidden(board,idx,rule,method,out);
+    ensureInitialized();
+    const ForbiddenResult r=analyzeRenjuBlackForbidden(board,idx);
+    *out=ForbiddenExportResult{};
+    out->forbidden=r.forbidden?1:0;
+    out->forbiddenType=r.type;
+    out->realThreeDirections=r.realThreeDirections;
+    return 1;
+}
+""")
+        exe=t/("bench-"+variant)
+        print("BUILD",variant,flush=True)
+        subprocess.run(["g++","-std=c++17","-O3","-flto","-DNDEBUG","-march=native","-I"+str(d),
+            str(ROOT/"tests/forbidden-k-window-benchmark.cpp"),
+            *[str(d/f) for f in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")],
+            "-o",str(exe)],check=True)
+    def run(v,mode):
+        out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
+        print(v,mode,"\n"+out,flush=True)
+        return [r.split() for r in out.splitlines() if r.startswith(("POINT ","HARD ","CHECKS "))]
+    pts={v:run(v,"point") for v in ("G","K","L")}
+    for v in ("K","L"):
+        assert [x[:-1] for x in pts[v] if x[0]=="POINT"]==[x[:-1] for x in pts["G"] if x[0]=="POINT"]
+        assert pts[v][-1]==pts["G"][-1]
+    for n in ("5","25","55"):
+        med={v:statistics.median(float(x[-1]) for x in rows if x[0]=="POINT" and x[1]==n) for v,rows in pts.items()}
+        print("POINT_MEDIAN",n,med,flush=True)
+    hard={v:[] for v in pts}
+    for trial in range(15):
+        order=("G","K","L")
+        for v in order[trial%3:]+order[:trial%3]:
+            hard[v].append(run(v,"hard"))
+    base=[r[:-1] for r in hard["G"][0]]
+    for v, runs in hard.items():
+        assert all([r[:-1] for r in run]==base for run in runs),(v,base,runs)
+    for i,row in enumerate(base):
+        med={v:statistics.median(float(run[i][-1]) for run in runs) for v,runs in hard.items()}
+        print("HARD_MEDIAN",row,med,flush=True)
+    print("ALL_RESULTS_IDENTICAL",pts["G"][-1],flush=True)
