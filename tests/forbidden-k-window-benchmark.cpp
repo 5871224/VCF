@@ -1,4 +1,4 @@
-// Native-only G/K/L/M benchmark. Include search TU to exercise actual Position.
+// Native-only G/K/L/M/N benchmark. Include search TU to exercise actual Position.
 #include "vcf-bitboard-search-v2.cpp"
 #include <random>
 #include <iostream>
@@ -66,9 +66,20 @@ static const auto WINDOW_MASKS=[]{
 }();
 static CandidateMask candidatesM(const Position& p){
     CandidateMask mask{};
+#ifdef VCF_BENCH_WINDOW_N
+    for(int word=0;word<WINDOW_BIT_WORDS;++word){
+        uint64_t bits=p.active[BLACK2][word]|p.active[BLACK3][word]|p.active[BLACK4][word];
+        while(bits){
+            const int id=word*64+ctz64(bits);
+            for(int w=0;w<4;++w)mask[w]|=WINDOW_MASKS[id][w];
+            bits&=bits-1;
+        }
+    }
+#else
     for(int id=0;id<WINDOW_TABLE.count;++id)
         if(p.whiteCount[id]==0&&p.blackCount[id]>=2)
             for(int w=0;w<4;++w)mask[w]|=WINDOW_MASKS[id][w];
+#endif
     for(int w=0;w<4;++w)mask[w]&=~(p.board.black[w]|p.board.white[w]);
     return mask;
 }
@@ -135,6 +146,17 @@ int main(int argc,char**argv){
                 auto verify=[&](){
 #ifdef VCF_BENCH_WINDOW_M
                     auto mask=candidatesM(p);
+#ifdef VCF_BENCH_WINDOW_N
+                    CandidateMask reference{};
+                    for(int id=0;id<WINDOW_TABLE.count;++id){
+                        const bool qualified=p.whiteCount[id]==0&&p.blackCount[id]>=2&&p.blackCount[id]<5;
+                        const bool indexed=((p.active[BLACK2][id>>6]|p.active[BLACK3][id>>6]|p.active[BLACK4][id>>6])>>(id&63))&1;
+                        require(qualified==indexed);
+                        if(qualified)for(int w=0;w<4;++w)reference[w]|=WINDOW_MASKS[id][w];
+                    }
+                    for(int w=0;w<4;++w)reference[w]&=~(p.board.black[w]|p.board.white[w]);
+                    require(mask==reference);
+#endif
 #endif
                     for(int k=0;k<225;++k)if(p.empty(k)){
                         const bool expected=legalG(p,k);
@@ -152,6 +174,17 @@ int main(int argc,char**argv){
                 }
                 require(p.board.cells==orig&&p.blackCount==counts);
                 verify();
+#ifdef VCF_BENCH_WINDOW_N
+                // White stones must remove qualifying windows, and undo restore them.
+                const auto activeBefore=p.active;
+                for(int k=0;k<225;++k)if(p.empty(k)){
+                    p.play(k,2);
+                    auto rebuilt=p;rebuilt.load(p.board.cells.data());
+                    require(p.active==rebuilt.active&&candidatesM(p)==candidatesM(rebuilt));
+                    p.undo(k);require(p.active==activeBefore);
+                    break;
+                }
+#endif
             }
             uint64_t eligible=0, total=0;
             for(const auto& p:ps)for(int k=0;k<225;++k)if(p.empty(k)){
