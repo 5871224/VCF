@@ -2187,7 +2187,6 @@ function clearVCFAnalysisState() {
   window._clearVCF();
   window._clearAnalysis();
   lastVCFMoves = null;
-  lastParam = null;
   resetVcfGroups();
   document.getElementById("btn-block-vcf").disabled = true;
 }
@@ -2198,7 +2197,10 @@ document.getElementById("btn-clear-vcf").addEventListener("click", () => {
 });
 
 window.addEventListener("vcf-workspace-mode-changed", event => {
-  if (event.detail?.source === "5db-import") clearVCFAnalysisState();
+  if (event.detail?.source === "5db-import") {
+    lastParam = null;
+    clearVCFAnalysisState();
+  }
 });
 
 document.getElementById("btn-clear").addEventListener("click", () => {
