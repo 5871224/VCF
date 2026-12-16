@@ -218,13 +218,17 @@
     for (const reject of pending.values()) reject(new Error("已停止測速"));
     pending.clear();
   }
-  function callWorker(type, data) {
+  function callWorker(type, data, onProgress) {
     if (!worker) return Promise.reject(new Error("Worker 未啟動"));
     return new Promise((resolve, reject) => {
       const id = ++workerId;
       pending.set(id, reject);
       const handler = event => {
         if (event.data?.id !== id) return;
+        if (event.data.progress) {
+          try { onProgress?.(event.data); } catch (error) { reject(error); }
+          return;
+        }
         worker?.removeEventListener("message", handler);
         pending.delete(id);
         event.data.ok ? resolve(event.data.result) : reject(new Error(event.data.error || "Worker 搜尋失敗"));
@@ -251,7 +255,7 @@
       closeWorker();
     };
     const initialized = await callWorker("init", { moduleURL: asset("rapfi/engine/vcf-bitboard-engine.js"), runSmokeCheck: false });
-    if (!variants.every(v => initialized?.benchmarkVariants?.includes(v)))
+    if (!initialized?.benchmarkBatch || !variants.every(v => initialized?.benchmarkVariants?.includes(v)))
       throw new Error("測速引擎版本不相容，請重新整理網頁");
   }
   async function runSelected() {
@@ -284,83 +288,61 @@
     try {
       await openWorker();
       await callWorker("setGameRules", { rules: settings.rules });
-      for (const [index,item] of queue.entries()) {
-        if (stopped) break;
-        let position, side, loadError;
-        try {
-          const doc=await getDocument(item);
-          position=global.FiveDB.preview(doc);
-          side=doc.nextSide;
-          if (doc.currentPath.length) {
-            let node=doc.root;
-            for (const childIndex of doc.currentPath) node=node.children[childIndex];
-            side=3-node.stone;
-          }
-        } catch(error) { loadError=error; }
-        if (!warmed && !loadError) {
-          // Warm all selected variants once, without including the samples.
-          for (const variant of chosenVersions) {
-            if (stopped) break;
-            setStatus("測速暖機："+variant+"（不計成績）");
-            await callWorker("benchmarkFindVCF",{
-              arr:Array.from(position.board,Number),color:side,rules:settings.rules,
-              mode:"single",maxVCF:1,...settings,maxNode:Math.min(settings.maxNode,1000000),
-              totalNodeLimit:true,variant,
-            });
-          }
-          warmed = true;
-        }
-        const samples = new Map(chosenVersions.map(v=>[v,[]]));
-        // Rotate the complete permutation set between positions, without
-        // changing the number of appearances of each variant in each slot.
-        const offset=index%orders.length;
-        const order=orders.slice(offset).concat(orders.slice(0,offset)).flat();
-        for (const variant of order) {
+      // Fetch a bounded group of cloud records before sending one command.
+      // The Worker streams completed rows without waiting for the UI.
+      const batchSize = 32;
+      for (let start = 0; start < queue.length && !stopped; start += batchSize) {
+        const batch = [];
+        for (let index=start; index<Math.min(start+batchSize,queue.length); index++) {
           if (stopped) break;
-          setStatus("正在搜尋 "+(done+1)+"/"+total+"："+item.title+"（"+variant+"）");
-          const started=performance.now();
-          let result;
+          const item = queue[index];
+          setStatus("準備測速棋譜 "+(index+1)+"/"+queue.length);
+          const offset=index%orders.length;
+          const order=orders.slice(offset).concat(orders.slice(0,offset)).flat();
           try {
-            if (loadError) throw loadError;
-            const info=await callWorker("benchmarkFindVCF",{
-              arr:Array.from(position.board,Number),color:side,rules:settings.rules,
-              mode: "single", maxVCF: 1, ...settings, totalNodeLimit: true, variant,
-            });
-            const attempts=info.searchAttempts||[];
-            const last=attempts.find(x=>x.found)||attempts.at(-1);
-            const hit=info.vcfCount>0;
-            result={
-              status:hit?"找到 VCF":info.aborted?"達節點上限":"指定範圍內未找到",
-              phase:last?.name||"完整 DFS",ms:Number(info.elapsedMs||0),
-              wallMs:performance.now()-started,nodes:Number(info.nodeCount||0),
-              maxPly:Number(info.maxPly||0),config:{...settings},variant,
-              route:hit?(info.winMoves?.[0]||[]).map(k=>COLS[k%15]+(15-Math.floor(k/15))).join(" "):"",
-            };
-            if (hit) found++;
+            const doc=await getDocument(item);
+            const position=global.FiveDB.preview(doc);
+            let side=doc.nextSide;
+            if (doc.currentPath.length) {
+              let node=doc.root;
+              for (const childIndex of doc.currentPath) node=node.children[childIndex];
+              side=3-node.stone;
+            }
+            batch.push({index,arr:Array.from(position.board,Number),color:side,order});
           } catch(error) {
-            if (stopped) break;
-            result={status:"錯誤："+(error.message||error),phase:"",ms:0,
-              wallMs:performance.now()-started,nodes:0,maxPly:0,config:{...settings},variant,route:"",error:true};
+            batch.push({index,error:String(error.message||error),order});
           }
-          samples.get(variant).push(result);
-          done++;
-          $("vcf-batch-progress").value=done;
-          setStatus("完成 "+done+"/"+total+" 次搜尋；找到 "+found+" 次 VCF。");
         }
-        // Do not publish a partial or unbalanced comparison after stopping.
-        if (!stopped && chosenVersions.every(v=>samples.get(v).length===orders.length)) {
-          const averaged = {};
+        if (stopped) break;
+        const reply = await callWorker("benchmarkBatch",{
+          items:batch,versions:chosenVersions,settings,warmed,
+        }, message=>{
+          if (stopped) return;
+          if (message.progress==="benchmarkWarmup") {
+            setStatus("測速暖機："+message.variant+"（不計成績）");
+            return;
+          }
+          if (message.progress!=="benchmarkItem") return;
+          const samples=message.samples;
+          const averaged={};
           for (const variant of chosenVersions) {
-            const runs=samples.get(variant);
+            const runs=samples.filter(r=>r.variant===variant);
+            if (runs.length!==orders.length) throw new Error("測速回傳次數不一致");
             const failed=runs.find(r=>r.error);
-            averaged[variant]=failed || (!comparable(runs)
+            const result=failed || (!comparable(runs)
               ? {...runs[0],error:true,status:"錯誤：重複搜尋結果不一致"}
               : {...runs[0],ms:runs.reduce((s,r)=>s+r.ms,0)/runs.length,
                 wallMs:runs.reduce((s,r)=>s+r.wallMs,0)/runs.length,sampleCount:runs.length});
+            averaged[variant]={...result,config:{...settings}};
           }
-          results.set(item.key,averaged);
+          results.set(queue[message.index].key,averaged);
+          done+=samples.length;
+          found+=samples.filter(r=>r.status==="找到 VCF").length;
+          $("vcf-batch-progress").value=done;
+          setStatus("完成 "+done+"/"+total+" 次搜尋；找到 "+found+" 次 VCF。");
           render();
-        }
+        });
+        warmed=reply.warmed;
       }
     } catch (error) {
       if (!stopped) throw error;
@@ -373,7 +355,7 @@
   }
   function exportCsv() {
     const fields = ["序號", "檔名", "標題", "版本", "狀態", "搜尋階段", "引擎耗時(ms)",
-      "實際耗時(ms)", "節點數", "搜尋深度", "規則", "節點上限",
+      "Worker實際耗時(ms)", "節點數", "搜尋深度", "規則", "節點上限",
       "最大深度", "同型表次方", "距離限制", "解答手順"];
     const rows = [fields];
     for (const [index, item] of currentItems().entries()) {
