@@ -61,7 +61,7 @@ function normalized(result) {
   if (initialized.selfTest !== 0 || initialized.selfTestMode !== "smoke") {
     throw new Error(`unexpected runtime smoke result: ${JSON.stringify(initialized)}`);
   }
-  if (JSON.stringify(initialized.benchmarkVariants) !== JSON.stringify(["G","L","M"]))
+  if (JSON.stringify(initialized.benchmarkVariants) !== JSON.stringify(["A","G","L","M"]))
     throw new Error("benchmark capability handshake failed");
   if (initialized.searchV2SelfTest !== "ci-only") {
     throw new Error("full search self-test is not CI-only");
@@ -76,7 +76,7 @@ function normalized(result) {
   // Dedicated benchmark RPC must match normal G and restore it after each call.
   const benchmarkRequest={...request,rules:2,mode:"single",maxVCF:1,distanceLimited:false};
   const originalBenchmark=normalized(await call("findVCF",benchmarkRequest));
-  for(const variant of ["G","L","M"]){
+  for(const variant of ["A","G","L","M"]){
     const result=normalized(await call("benchmarkFindVCF",{...benchmarkRequest,variant}));
     if(JSON.stringify(result)!==JSON.stringify(originalBenchmark))
       throw new Error("benchmark variant result mismatch: "+variant);
@@ -289,8 +289,7 @@ function normalized(result) {
   // Do not mock the engine or inject the stop flag directly.
   const hardBlack = "G15 J15 O15 B14 F14 L14 M14 A13 G13 J12 M12 O12 P12 P11 C10 H10 P9 A8 C8 H8 N8 F7 P7 A6 L6 L5 A4 C4 K4 O4 F3 B2 C2 F2 L2 N2 O2 E1 G1 J1 O1".split(" ");
   const hardWhite = "A15 D15 F15 M15 N15 A14 C14 E14 H14 K14 C13 D13 L13 A12 A11 K11 A10 K10 A9 G8 K8 L7 M7 B6 C6 F6 H6 K6 B5 M5 G4 P4 D3 J3 K3 H2 J2 P2 B1 M1 N1".split(" ");
-  let checkpointChecked = false;
-  for (const mirror of [false, true]) {
+  function makeHardBoard(mirror) {
     const hardBoard = new Array(225).fill(0);
     for (const [color, stones] of [[1, hardBlack], [2, hardWhite]]) {
       for (const point of stones) {
@@ -299,6 +298,31 @@ function normalized(result) {
         hardBoard[y * 15 + (mirror ? 14 - x : x)] = color;
       }
     }
+    return hardBoard;
+  }
+  // Measure the same benchmark RPC used by the browser, with alternating
+  // order and identical search budgets. Compare proof, nodes and route.
+  for (const mirror of [false,true]) {
+    const request={arr:makeHardBoard(mirror),color:1,rules:2,mode:"single",
+      maxVCF:1,maxDepth:200,maxNode:2000001,ttExponent:18,distanceLimited:true,totalNodeLimit:true};
+    const proof = r => JSON.stringify([r.vcfCount,r.aborted,r.nodeCount,r.winMoves,r.maxPly]);
+    let baseline;
+    const times={A:[],G:[]};
+    for (let trial=0;trial<4;trial++) {
+      for(const variant of (trial%2===0?["A","G"]:["G","A"])) {
+        const result=await call("benchmarkFindVCF",{...request,variant});
+        if (baseline===undefined) baseline=proof(result);
+        if (proof(result)!==baseline) throw new Error("hard A/G proof or node count differs");
+        if(trial>0)times[variant].push(result.elapsedMs);
+        console.log("AG_TRIAL",mirror,trial,variant,result.vcfCount,result.nodeCount,result.elapsedMs);
+      }
+    }
+    const med=v=>times[v].sort((a,b)=>a-b)[1];
+    console.log("AG_MEDIAN",mirror,med("A"),med("G"),med("A")/med("G"));
+  }
+  let checkpointChecked = false;
+  for (const mirror of [false, true]) {
+    const hardBoard=makeHardBoard(mirror);
     const hardId = nextId;
     const hardResult = call("findVCF", {
       arr: hardBoard, color: 1, rules: 2, mode: "single",

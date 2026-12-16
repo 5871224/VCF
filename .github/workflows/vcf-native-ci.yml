@@ -7,6 +7,7 @@ on:
       - 'makevcf-generator-*.js'
       - 'rapfi/vcf-pattern-engine.cpp'
       - 'rapfi/vcf-pattern-engine-optimized.cpp'
+      - 'rapfi/vcf-pattern-engine-benchmark-a.cpp'
       - 'rapfi/vcf-forbidden-api.h'
       - 'rapfi/vcf-bitboard-engine.cpp'
       - 'rapfi/vcf-bitboard-search-v2.cpp'
@@ -40,6 +41,7 @@ jobs:
         run: |
           set -euxo pipefail
           g++ rapfi/vcf-pattern-engine-optimized.cpp \
+              rapfi/vcf-pattern-engine-benchmark-a.cpp \
               rapfi/vcf-bitboard-engine.cpp \
               rapfi/vcf-bitboard-search-v2.cpp \
               rapfi/vcf-bitboard-legacy-extra.cpp \
@@ -94,6 +96,7 @@ jobs:
           rm -rf /tmp/vcf-wasm-test
           mkdir -p /tmp/vcf-wasm-test
           em++ rapfi/vcf-pattern-engine-optimized.cpp \
+               rapfi/vcf-pattern-engine-benchmark-a.cpp \
                rapfi/vcf-bitboard-engine.cpp \
                rapfi/vcf-bitboard-search-v2.cpp \
                rapfi/vcf-bitboard-legacy-extra.cpp \

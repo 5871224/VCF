@@ -17,3 +17,7 @@ extern "C" int vcfAnalyzeForbidden(const uint8_t *board, int idx, int rule,
 
 // Internal boolean-only path after a proven safe search prefilter. -1 invalid.
 extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx);
+
+// Pinned original A benchmark; no 16-point or G directional-key optimization.
+extern "C" int vcfAnalyzeForbiddenA(const uint8_t *board, int idx, int rule,
+                                    int method, ForbiddenExportResult *out);

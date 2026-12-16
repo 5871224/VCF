@@ -1103,6 +1103,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 .vcf-batch-table td[data-rank="1"]{color:#c81e1e;font-weight:bold}
 .vcf-batch-table td[data-rank="2"]{color:#c45b00;font-weight:bold}
 .vcf-batch-table td[data-rank="3"]{color:#9a7000;font-weight:bold}
+.vcf-batch-table td[data-rank="4"]{color:#16803c;font-weight:bold}
 #vcf-batch-summary{margin:0;font-size:13px;white-space:pre-wrap}
 @media(max-width:600px){.vcf-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -1352,7 +1353,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
             <button id="vcf-batch-folder-refresh" type="button">重新讀取資料夾</button>
           </div>
           <div class="vcf-batch-row">
-            <label>版本 <select id="vcf-batch-versions"><option value="all">G／L／M 比較</option><option value="G">G（基準）</option><option value="L">L</option><option value="M">M</option></select></label>
+            <label>版本 <select id="vcf-batch-versions"><option value="ag">A／G 比較</option><option value="all">A／G／L／M 比較</option><option value="glm">G／L／M 比較</option><option value="A">A（原始）</option><option value="G">G</option><option value="L">L</option><option value="M">M</option></select></label>
             <label>規則 <select id="vcf-batch-rules"><option value="2">有禁</option><option value="1">無禁</option><option value="0">自由</option></select></label>
             <label>總節點限制（百萬） <input id="vcf-batch-nodes" type="number" min="1" max="2147" step="1" value="20"></label>
             <label>最大深度 <input id="vcf-batch-depth" type="number" min="1" max="224" step="1" value="200"></label>
@@ -1370,7 +1371,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
           <p id="vcf-batch-summary" role="status"></p>
           <div class="vcf-batch-table-wrap">
             <table class="vcf-batch-table">
-              <thead><tr><th>選取</th><th data-sort="order" aria-sort="ascending">序號</th><th data-sort="fileName" aria-sort="none">檔名</th><th data-sort="title" aria-sort="none">標題</th><th data-sort="status" aria-sort="none">結果</th><th data-sort="phase" aria-sort="none">階段</th><th data-sort="msG" aria-sort="none">G (ms)</th><th data-sort="msL" aria-sort="none">L (ms)</th><th data-sort="msM" aria-sort="none">M (ms)</th><th data-sort="nodes" aria-sort="none">節點數</th></tr></thead>
+              <thead><tr><th>選取</th><th data-sort="order" aria-sort="ascending">序號</th><th data-sort="fileName" aria-sort="none">檔名</th><th data-sort="title" aria-sort="none">標題</th><th data-sort="status" aria-sort="none">結果</th><th data-sort="phase" aria-sort="none">階段</th><th data-sort="msA" aria-sort="none">A (ms)</th><th data-sort="msG" aria-sort="none">G (ms)</th><th data-sort="msL" aria-sort="none">L (ms)</th><th data-sort="msM" aria-sort="none">M (ms)</th><th data-sort="nodes" aria-sort="none">節點數</th></tr></thead>
               <tbody id="vcf-batch-table-body"></tbody>
             </table>
           </div>
@@ -1560,8 +1561,8 @@ for (const tab of document.querySelectorAll(".vcf-tab")) {
   if (entryName.includes(".")) return;
 
   window.__vcfRootBitboardWorkbench = true;
-  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261216-glm-rpc2"><\/script>');
-  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261216-glm-rpc2"><\/script>');
+  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261216-ag-rpc3"><\/script>');
+  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261216-ag-rpc3"><\/script>');
 })();
 </script>
 <script>
@@ -5025,14 +5026,14 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
-<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261216-glm-rpc2"></script>
+<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261216-ag-rpc3"></script>
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-layout.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261009-cloud2"></script>
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261216-glm-rpc2"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261216-ag-rpc3"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261213-no-board-pass"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261213-no-board-pass"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
