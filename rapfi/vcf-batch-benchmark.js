@@ -198,7 +198,7 @@
       const timeCells=variants.map(v=>{
         const r=resultFor(item,v);
         const rank=r&&!r.error&&ranked.length>1?ranked.indexOf(r.ms)+1:0;
-        const title=r? [r.status,r.phase,"節點："+r.nodes,"手順："+r.route].join("；"):"";
+        const title=r? [r.status,r.phase,"測速次數："+(r.sampleCount||1),"節點："+r.nodes,"手順："+r.route].join("；"):"";
         return '<td data-rank="'+rank+'" title="'+escapeHtml(title)+'">'+escapeHtml(r&&!r.error?r.ms.toFixed(1):r?"錯誤":"")+"</td>";
       }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
@@ -394,7 +394,12 @@
     for (const item of queue) results.delete(item.key);
     busy = true; stopped = false; render();
     let done = 0, found = 0;
-    const total=queue.length*chosenVersions.length;
+    // Every permutation balances both position and immediate predecessor.
+    const orders = chosenVersions.length === 3
+      ? ["GLM", "GML", "LGM", "LMG", "MGL", "MLG"].map(s=>s.split(""))
+      : [chosenVersions];
+    const total=queue.length*chosenVersions.length*orders.length;
+    let warmed = false;
     $("vcf-batch-progress").max = total;
     $("vcf-batch-progress").value = 0;
     try {
@@ -413,9 +418,24 @@
             side=3-node.stone;
           }
         } catch(error) { loadError=error; }
-        // Rotate execution order so warm caches do not always favor one variant.
-        const offset=index%chosenVersions.length;
-        const order=chosenVersions.slice(offset).concat(chosenVersions.slice(0,offset));
+        if (!warmed && !loadError) {
+          // Warm all selected variants once, without including the samples.
+          for (const variant of chosenVersions) {
+            if (stopped) break;
+            setStatus("測速暖機："+variant+"（不計成績）");
+            await callWorker("benchmarkFindVCF",{
+              arr:Array.from(position.board,Number),color:side,rules:settings.rules,
+              mode:"single",maxVCF:1,...settings,maxNode:Math.min(settings.maxNode,1000000),
+              totalNodeLimit:true,variant,
+            });
+          }
+          warmed = true;
+        }
+        const samples = new Map(chosenVersions.map(v=>[v,[]]));
+        // Rotate the complete permutation set between positions, without
+        // changing the number of appearances of each variant in each slot.
+        const offset=index%orders.length;
+        const order=orders.slice(offset).concat(orders.slice(0,offset)).flat();
         for (const variant of order) {
           if (stopped) break;
           setStatus("正在搜尋 "+(done+1)+"/"+total+"："+item.title+"（"+variant+"）");
@@ -443,13 +463,28 @@
             result={status:"錯誤："+(error.message||error),phase:"",ms:0,
               wallMs:performance.now()-started,nodes:0,maxPly:0,config:{...settings},variant,route:"",error:true};
           }
-          results.set(item.key,{...results.get(item.key),[variant]:result});
+          samples.get(variant).push(result);
           done++;
           $("vcf-batch-progress").value=done;
           setStatus("完成 "+done+"/"+total+" 次搜尋；找到 "+found+" 次 VCF。");
+        }
+        // Do not publish a partial or unbalanced comparison after stopping.
+        if (!stopped && chosenVersions.every(v=>samples.get(v).length===orders.length)) {
+          const averaged = {};
+          for (const variant of chosenVersions) {
+            const runs=samples.get(variant);
+            const failed=runs.find(r=>r.error);
+            averaged[variant]=failed || (!comparable(runs)
+              ? {...runs[0],error:true,status:"錯誤：重複搜尋結果不一致"}
+              : {...runs[0],ms:runs.reduce((s,r)=>s+r.ms,0)/runs.length,
+                wallMs:runs.reduce((s,r)=>s+r.wallMs,0)/runs.length,sampleCount:runs.length});
+          }
+          results.set(item.key,averaged);
           render();
         }
       }
+    } catch (error) {
+      if (!stopped) throw error;
     } finally {
       closeWorker();
       busy = false; syncControls();
