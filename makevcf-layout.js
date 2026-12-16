@@ -108,19 +108,17 @@
     const groups = calculationDisplay.groups;
     const route = currentCalculationRoute();
     const hasResult = route.length > 0;
-    const badge = document.getElementById("vcf-calculation-badge");
-    const state = document.getElementById("vcf-calculation-navigation-state");
-    const color = calculationDisplay.color === WHITE ? "白" : "黑";
+    calculationNavigation.hidden = !hasResult;
     calculationNavigation.classList.toggle("is-active", hasResult);
-    if (badge) badge.textContent = hasResult ? "展示計算中" : "尚無結果";
 
-    const expectedOptions = groups.length;
-    if (calcGroupSelect.options.length !== expectedOptions) {
+    const optionLabels = groups.map((candidate, index) => `共 ${groups.length} 組｜第 ${index + 1} 組（${candidate.length} 手）`);
+    if (calcGroupSelect.options.length !== groups.length ||
+        optionLabels.some((label, index) => calcGroupSelect.options[index].textContent !== label)) {
       calcGroupSelect.replaceChildren();
-      groups.forEach((candidate, index) => {
+      optionLabels.forEach((label, index) => {
         const option = document.createElement("option");
         option.value = String(index);
-        option.textContent = `第 ${index + 1} 組（${candidate.length} 手）`;
+        option.textContent = label;
         calcGroupSelect.appendChild(option);
       });
     }
@@ -130,12 +128,6 @@
     calcNextGroupButton.disabled = !hasResult || calculationDisplay.groupIndex >= groups.length - 1;
     calcPrevStepButton.disabled = !hasResult || calculationDisplay.ply <= 0;
     calcNextStepButton.disabled = !hasResult || calculationDisplay.ply >= route.length;
-
-    if (state) {
-      state.textContent = hasResult
-        ? `${color}方 VCF｜第 ${calculationDisplay.groupIndex + 1}/${groups.length} 組｜第 ${calculationDisplay.ply}/${route.length} 手。橘框棋子只是計算覆蓋層，不會寫入原棋譜。`
-        : "執行「多組 VCF」後，可在此逐組、逐手展示；不會改動原棋譜。";
-    }
   }
 
   function renderCalculationDisplay({ updateStatus = true } = {}) {
