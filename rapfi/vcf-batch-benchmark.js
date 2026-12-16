@@ -419,7 +419,7 @@
             if (loadError) throw loadError;
             const info=await callWorker("benchmarkFindVCF",{
               arr:Array.from(position.board,Number),color:side,rules:settings.rules,
-              mode:"single",maxVCF:1,...settings,totalNodeLimit:true,variant,
+              mode: "single", maxVCF: 1, ...settings, totalNodeLimit: true, variant,
             });
             const attempts=info.searchAttempts||[];
             const last=attempts.find(x=>x.found)||attempts.at(-1);

@@ -72,7 +72,7 @@ function normalized(result) {
   const implicitFree = normalized(await call("findVCF", request));
   const explicitFree = normalized(await call("findVCF", { ...request, rules: 0 }));
   // Dedicated benchmark RPC must match normal G and restore it after each call.
-  const benchmarkRequest={...request,rules:2,mode:"single",maxVCF:1};
+  const benchmarkRequest={...request,rules:2,mode:"single",maxVCF:1,distanceLimited:false};
   const originalBenchmark=normalized(await call("findVCF",benchmarkRequest));
   for(const variant of ["G","L","M"]){
     const result=normalized(await call("benchmarkFindVCF",{...benchmarkRequest,variant}));
