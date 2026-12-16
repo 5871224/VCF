@@ -152,6 +152,28 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     source=t/"rapfi-release"/"Rapfi"
     shutil.copyfile(ROOT/"tests/rapfi-window-benchmark-bridge.cpp",source/"main.cpp")
     g=t/"G"
+    # Q calls the original G recursive verifier on a scratch board. Root
+    # directions are already known by Rapfi; only those keys are needed.
+    with (g/"vcf-pattern-engine-optimized.cpp").open("a") as f:
+        f.write("""
+extern "C" bool vcfVerifyRapfiThree(std::array<uint8_t,225>* board,int idx,unsigned mask)
+{
+    ensureInitialized();
+    RecursivePointInfo point;
+    for(int d=0;d<4;++d)if(mask & (1U<<d)){
+        const auto& line=recursiveLineInfoForKey(encodeRenjuBlackDirectionKey(board->data(),idx,d));
+        if(line.openFourMask){
+            point.openFourMasks[d]=line.openFourMask;
+            point.suspectDirectionMask|=uint8_t(1U<<d);
+        }
+    }
+    (*board)[idx]=BLACK;
+    // Boolean-only verification: G's recursive early-failure pruning is safe.
+    const bool result=verifyDoubleThreePlacedMutable(*board,idx,point,0,false).forbidden;
+    (*board)[idx]=EMPTY;
+    return result;
+}
+""")
     objs=[]
     for i,f in enumerate([ROOT/"tests/rapfi-window-benchmark.cpp",
                           *[g/x for x in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")]]):
@@ -168,21 +190,49 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     subprocess.run(["cmake","--build",str(build),"--parallel","2"],check=True)
     shutil.copyfile(build/"pbrain-rapfi",t/"bench-J")
     (t/"bench-J").chmod(0o755)
+    # Rebuild the exact same Rapfi executable, changing only the suspected
+    # double-three branch; retain native recursion on other board sizes.
+    boardcpp=source/"game/board.cpp"
+    s=boardcpp.read_text()
+    s=replace_once(s,'#include "board.h"','#include "board.h"\n#include <array>\nextern "C" bool vcfVerifyRapfiThree(std::array<uint8_t,225>*,int,unsigned);')
+    s=replace_once(s,"    // Check false forbidden point by putting stones recursively.",
+        """    // Q: isolate speculative black moves from all Rapfi caches.
+    if (boardSize == 15) {
+        std::array<uint8_t,225> flat;
+        for(int y=0;y<15;++y)for(int x=0;x<15;++x){
+            Color c=get(Pos(x,y));
+            flat[y*15+x]=c==BLACK?1:c==WHITE?2:0;
+        }
+        // Rapfi RIGHT,DOWN,UP_RIGHT,DOWN_RIGHT vs G RIGHT,DOWN,DOWN_RIGHT,UP_RIGHT.
+        constexpr int map[4]={0,1,3,2};
+        unsigned mask=0;
+        for(int d=0;d<4;++d){
+            const auto pat=fpCell.pattern2x[d].patBlack;
+            if(pat==F3||pat==F3S)mask|=1U<<map[d];
+        }
+        return vcfVerifyRapfiThree(&flat,pos.y()*15+pos.x(),mask);
+    }
+    // Check false forbidden point by putting stones recursively.""")
+    boardcpp.write_text(s)
+    print("BUILD Q Rapfi with G recursive verifier",flush=True)
+    subprocess.run(["cmake","--build",str(build),"--parallel","2"],check=True)
+    shutil.copyfile(build/"pbrain-rapfi",t/"bench-Q")
+    (t/"bench-Q").chmod(0o755)
     def run(v,mode):
         out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
         print(v,mode,"\n"+out,flush=True)
-        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS ","RAPFI_DIFF ","MIXED "))]
+        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS ","RAPFI_DIFF ","MIXED ","THREE ","THREE_CORRECT ","THREE_MISMATCH "))]
     for mode in ("point","black"):
-        pts={v:run(v,mode) for v in ("G","K","L","M","N","O","J")}
-        assert pts["J"][-1]==pts["G"][-1]
+        pts={v:run(v,mode) for v in ("G","K","L","M","N","O","J","Q")}
+        assert pts["J"][-1]==pts["Q"][-1]==pts["G"][-1]
         for v in ("K","L","M","N","O"):
             assert [x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY","MIXED") else x for x in pts[v] if x[0]!="PASS"]==[x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY","MIXED") else x for x in pts["G"] if x[0]!="PASS"]
         assert [x for x in pts["N"] if x[0]=="PASS"]==[x for x in pts["M"] if x[0]=="PASS"]
         assert [x for x in pts["O"] if x[0]=="PASS"]==[x for x in pts["M"] if x[0]=="PASS"]
         for n in ("5","25","55"):
             for v,rows in pts.items():
-                if v=="J":
-                    print("RAPFI_DIFF_SUMMARY",mode,n,next(x[2:] for x in rows if x[0]=="RAPFI_DIFF" and x[1]==n),flush=True)
+                if v in ("J","Q"):
+                    print("RAPFI_DIFF_SUMMARY",mode,n,v,next(x[2:] for x in rows if x[0]=="RAPFI_DIFF" and x[1]==n),flush=True)
                     continue
                 passrow=next(x for x in rows if x[0]=="PASS" and x[1]==n)
                 print("PASS_RATE",mode,n,v,int(passrow[2])/int(passrow[3]),flush=True)
@@ -195,6 +245,10 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
                 print("MIXED_MEDIAN",mode,n,q,med,flush=True)
                 print("MIXED_COUNTS",mode,n,q,counts,flush=True)
         print("CORRECT",mode,pts["G"][-1],flush=True)
+    three={v:run(v,"three") for v in ("J","Q")}
+    for v,rows in three.items():
+        print("THREE_SUMMARY",v,next(x[1:] for x in rows if x[0]=="THREE_CORRECT"),
+              statistics.median(float(x[-1]) for x in rows if x[0]=="THREE"),flush=True)
     hard={v:[] for v in ("G","K","L","M","N","O")}
     for trial in range(15):
         order=("G","K","L","M","N","O")
