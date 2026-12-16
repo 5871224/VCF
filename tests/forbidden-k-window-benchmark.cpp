@@ -1,4 +1,4 @@
-// Native-only G/K/L/M/N benchmark. Include search TU to exercise actual Position.
+// Native-only G/K/L/M/N/O benchmark. Include search TU to exercise actual Position.
 #include "vcf-bitboard-search-v2.cpp"
 #include <random>
 #include <iostream>
@@ -126,6 +126,24 @@ static uint64_t judge(const Position& p,int emptyCount){
     return legal;
 #endif
 }
+// Fixed independent seed so every engine sees identical moves and requests,
+// without changing the six previously benchmarked board corpora.
+struct MixedPlan {int move;std::vector<int> points;};
+static std::vector<MixedPlan> makeMixedPlans(const std::vector<Position>& ps){
+    std::mt19937 orderRng(619832);
+    std::vector<MixedPlan> plans;
+    for(const auto& p:ps){
+        MixedPlan plan{-1,{}};
+        for(int k=0;k<225;++k)if(p.empty(k))plan.points.push_back(k);
+        std::shuffle(plan.points.begin(),plan.points.end(),orderRng);
+        auto it=std::find_if(plan.points.begin(),plan.points.end(),[&](int k){return legalG(p,k);});
+        require(it!=plan.points.end());
+        plan.move=*it;plan.points.erase(it);
+        plans.push_back(std::move(plan));
+    }
+    return plans;
+}
+static constexpr std::array<int,8> mixedSizes{1,2,4,8,16,32,64,0};
 static volatile uint64_t benchSink=0;
 // GCC native benchmark: keep all position writes observable.
 static void observe(const Position& p){asm volatile("" : : "g"(&p) : "memory");}
@@ -146,6 +164,9 @@ int main(int argc,char**argv){
                 auto verify=[&](){
 #ifdef VCF_BENCH_WINDOW_M
                     auto mask=candidatesM(p);
+#ifdef VCF_BENCH_WINDOW_O
+                    require(p.getForbiddenCandidates()==mask);
+#endif
 #ifdef VCF_BENCH_WINDOW_N
                     CandidateMask reference{};
                     for(int id=0;id<WINDOW_TABLE.count;++id){
@@ -179,9 +200,17 @@ int main(int argc,char**argv){
                 const auto activeBefore=p.active;
                 for(int k=0;k<225;++k)if(p.empty(k)){
                     p.play(k,2);
+#ifdef VCF_BENCH_WINDOW_O
+                    require(p.forbiddenCandidatesDirty);
+                    require(p.getForbiddenCandidates()==candidatesM(p));
+#endif
                     auto rebuilt=p;rebuilt.load(p.board.cells.data());
                     require(p.active==rebuilt.active&&candidatesM(p)==candidatesM(rebuilt));
                     p.undo(k);require(p.active==activeBefore);
+#ifdef VCF_BENCH_WINDOW_O
+                    require(p.forbiddenCandidatesDirty);
+                    require(p.getForbiddenCandidates()==candidatesM(p));
+#endif
                     break;
                 }
 #endif
@@ -192,6 +221,7 @@ int main(int argc,char**argv){
             }
             std::cout<<"PASS "<<n<<" "<<eligible<<" "<<total<<"\n";
             const int repeats=3;
+            auto plans=makeMixedPlans(ps);
             // Same corpus and work counts. One warmup of the bulk path.
             for(const auto& p:ps)benchSink+=judge(p,225-n);
             std::vector<int> moveIndices;
@@ -224,7 +254,7 @@ int main(int argc,char**argv){
                 std::cout<<"MOVE_UNDO "<<n<<" "<<ps.size()*repeats<<" "<<
                     std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
 
-                // Search-like point requests, without building a whole-board mask.
+                // Independent per-point calls; O reuses the cached candidate mask.
                 count=0;
                 start=std::chrono::steady_clock::now();
                 for(int r=0;r<repeats;++r)for(const auto& p:ps)
@@ -232,6 +262,24 @@ int main(int argc,char**argv){
                 stop=std::chrono::steady_clock::now();benchSink+=count;
                 std::cout<<"QUERY "<<n<<" "<<ps.size()*repeats*(225-n)<<" "<<count<<" "<<
                     std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+            }
+            // A new board state on every cycle. No initialization in timed region.
+            for(int q:mixedSizes){
+                const int limit=q?q:224-n;
+                for(int trial=0;trial<7;++trial){
+                    uint64_t count=0;
+                    auto start=std::chrono::steady_clock::now();
+                    for(int r=0;r<repeats;++r)for(size_t i=0;i<ps.size();++i){
+                        auto& p=ps[i];const auto& plan=plans[i];
+                        p.play(plan.move,1);
+                        for(int j=0;j<limit;++j)count+=fullLegal(p,plan.points[j],1,2);
+                        p.undo(plan.move);
+                    }
+                    auto stop=std::chrono::steady_clock::now();benchSink+=count;
+                    std::cout<<"MIXED "<<n<<" "<<(q?std::to_string(q):"all")<<" "
+                        <<ps.size()*repeats*limit<<" "<<count<<" "
+                        <<std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+                }
             }
         }
         std::cout<<"CHECKS "<<checks<<"\n";
