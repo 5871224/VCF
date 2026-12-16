@@ -60,6 +60,14 @@ extern "C" void rapfiPlayBlack(void* ptr,int p)
     b.move<RENJU,Board::MoveType::NO_EVAL>(Pos(p%15,p/15));
     if(b.sideToMove()!=BLACK)b.flipSide();
 }
+extern "C" void rapfiMixedPlay(void* ptr,int p)
+{
+    static_cast<Board*>(ptr)->move<RENJU,Board::MoveType::NO_EVAL>(Pos(p%15,p/15));
+}
+extern "C" void rapfiMixedUndo(void* ptr)
+{
+    static_cast<Board*>(ptr)->undo<RENJU,Board::MoveType::NO_EVAL>();
+}
 extern "C" uint64_t rapfiPlayUndo(void* ptr,int p)
 {
     auto& b=*static_cast<Board*>(ptr);
