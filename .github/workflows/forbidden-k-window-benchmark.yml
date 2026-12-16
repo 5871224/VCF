@@ -1,0 +1,27 @@
+name: G K L centered-window forbidden benchmark
+on:
+  push:
+    branches: [benchmark/forbidden-k-window-20261216]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run native benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          lscpu | grep 'Model name'
+          g++ --version
+          python -u tests/run-forbidden-k-window-benchmark.py | tee "$RUNNER_TEMP/k-window-results.txt"
+          cat "$RUNNER_TEMP/k-window-results.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forbidden-k-window-results
+          path: ${{ runner.temp }}/k-window-results.txt
