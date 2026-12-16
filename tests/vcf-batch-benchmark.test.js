@@ -9,12 +9,15 @@ const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 for (const name of ["vcf-batch-run", "vcf-batch-csv", "vcf-batch-select-all", "vcf-batch-folder"]) {
   assert.ok(html.includes('id="' + name + '"'));
 }
-for (const name of ["source", "cloud", "all", "none", "target-folder", "nodes", "depth", "tt", "upload"]) {
+for (const name of ["source", "cloud", "all", "none", "target-folder", "nodes", "depth", "tt", "upload", "folder-refresh"]) {
   assert.ok(!html.includes('id="vcf-batch-' + name + '"'));
   assert.ok(!source.includes('"vcf-batch-' + name + '"'));
 }
 assert.ok(!source.includes("normalizePuzzles") && !source.includes("uploadSelected"));
 assert.ok(source.includes("global.VCFCalculationSettings?.getBenchmarkLimits()"));
+assert.ok(html.includes('<label>測速題目 <select'));
+assert.ok(html.includes('#vcf-batch-status:empty{display:none}'));
+assert.ok(!source.includes("已讀取雲端"));
 const dashboard = fs.readFileSync(path.join(__dirname, "../rapfi/rapfi-bitboard-dashboard.js"), "utf8");
 const limitsStart = dashboard.indexOf("  const calculationMaxDepth = 200;");
 const limitsEnd = dashboard.indexOf("  const packMultiLimits", limitsStart);
@@ -184,8 +187,11 @@ async function verifyLiveFolderSelector() {
     "folder choices include nested cloud folders");
   assert.match(getElementById("vcf-batch-table-body").innerHTML, /GRANDCHILD/,
     "records are displayed after automatic cloud loading");
+  assert.equal(getElementById("vcf-batch-status").textContent, "", "successful loading has no status text");
+  assert.equal(getElementById("vcf-batch-selected").textContent, "選取 3 / 3");
   folder.value = "1";
   folder.dispatch("change");
+  assert.equal(getElementById("vcf-batch-selected").textContent, "選取 2 / 2", "folder changes update selection count immediately");
   const table = () => getElementById("vcf-batch-table-body").innerHTML;
   assert.ok(table().includes("CHILD") && table().includes("GRANDCHILD") && !table().includes("ROOT"),
     "selecting a folder filters cloud records with descendants");
@@ -193,11 +199,13 @@ async function verifyLiveFolderSelector() {
   getElementById("vcf-batch-include-subfolders").dispatch("change");
   assert.ok(table().includes("CHILD") && !table().includes("GRANDCHILD"),
     "unchecking descendant folders keeps only directly contained records");
+  assert.equal(getElementById("vcf-batch-selected").textContent, "選取 1 / 1", "subfolder toggle updates selection count immediately");
+  assert.equal(cloudRequests, 1, "folder filters require no new cloud request");
   const all = getElementById("vcf-batch-select-all");
   assert.equal(all.checked, true);
   all.checked = false;
   all.dispatch("change");
-  assert.equal(getElementById("vcf-batch-selected").textContent, "已選取 0 / 1 份棋譜");
+  assert.equal(getElementById("vcf-batch-selected").textContent, "選取 0 / 1");
   assert.equal(all.checked, false);
   getElementById("vcf-batch-include-subfolders").checked = true;
   getElementById("vcf-batch-include-subfolders").dispatch("change");

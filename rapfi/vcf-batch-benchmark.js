@@ -120,7 +120,6 @@
     $("vcf-batch-stop").disabled = !busy;
     $("vcf-batch-csv").disabled = !results.size;
     $("vcf-batch-versions").disabled = busy;
-    $("vcf-batch-folder-refresh").disabled = busy;
     $("vcf-batch-folder").disabled = busy;
     $("vcf-batch-include-subfolders").disabled = busy;
     const selectAll = $("vcf-batch-select-all");
@@ -129,8 +128,7 @@
     selectAll.disabled = busy || !visible.length;
     for (const checkbox of $("vcf-batch-table-body").querySelectorAll("input[data-batch-id]"))
       checkbox.disabled = busy;
-    $("vcf-batch-selected").textContent = "已選取 " + chosen.length
-      + " / " + visible.length + " 份棋譜";
+    $("vcf-batch-selected").textContent = "選取 " + chosen.length + " / " + visible.length;
   }
   function render() {
     const visible = currentItems();
@@ -163,13 +161,13 @@
     }
     syncControls();
   }
-  function setItems(next, note) {
+  function setItems(next) {
     if (busy) return;
     items = next;
     selected = new Set(items.map(item => item.key));
     results.clear();
     render();
-    setStatus(note);
+    setStatus("");
     $("vcf-batch-progress").value = 0;
     $("vcf-batch-progress").max = Math.max(items.length, 1);
   }
@@ -180,7 +178,7 @@
       title: String(record.title || ""), fileName: String(record.file_name || "棋譜-" + record.id),
       folderId: Number(record.folder_id || 0),
     }));
-    setItems(next, "已讀取雲端 " + next.length + " 份棋譜，請選擇資料夾並勾選測速項目。");
+    setItems(next);
   }
   function loadCloudOnce() {
     if (!cloudLoadPromise) {
@@ -398,7 +396,6 @@
   function action(task) {
     task().catch(error => setStatus(error.message || String(error))).finally(syncControls);
   }
-  $("vcf-batch-folder-refresh").addEventListener("click", () => action(loadCloudOnce));
   $("vcf-batch-folder").addEventListener("change", render);
   $("vcf-batch-include-subfolders").addEventListener("change", render);
   panel.querySelector(".vcf-batch-table thead").addEventListener("click", event => {

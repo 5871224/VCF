@@ -1022,6 +1022,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 .vcf-batch-row input,.vcf-batch-row select{padding:6px;border:1px solid #c6b899;border-radius:6px;background:#fff}
 .vcf-batch-row button{min-height:36px;padding:6px 10px}
 #vcf-batch-status{margin:0;font-size:13px;color:#625a48;overflow-wrap:anywhere}
+#vcf-batch-status:empty{display:none}
 #vcf-batch-progress{width:100%}
 .vcf-batch-table-wrap{max-height:480px;overflow:auto;border:1px solid #ddd2b5;border-radius:8px}
 .vcf-batch-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
@@ -1278,12 +1279,9 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         <section class="vcf-section">
           <h3 class="vcf-section-title">VCF 批次測速</h3>
           <div class="vcf-batch-row">
-            <span id="vcf-batch-selected">已選取 0 份棋譜</span>
-          </div>
-          <div class="vcf-batch-row">
-            <label>測速資料夾 <select id="vcf-batch-folder"><option value="-1">全部資料夾</option><option value="0">根目錄</option></select></label>
+            <label>測速題目 <select id="vcf-batch-folder"><option value="-1">全部資料夾</option><option value="0">根目錄</option></select></label>
             <label><input id="vcf-batch-include-subfolders" type="checkbox" checked>包含子資料夾</label>
-            <button id="vcf-batch-folder-refresh" type="button">重新讀取資料夾</button>
+            <span id="vcf-batch-selected">選取 0 / 0</span>
           </div>
           <div class="vcf-batch-row">
             <label>版本 <select id="vcf-batch-versions"><option value="all">G／L／M 比較</option><option value="G">G（基準）</option><option value="L">L</option><option value="M">M</option></select></label>
@@ -1295,7 +1293,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
             <button id="vcf-batch-stop" type="button" disabled>停止</button>
             <button id="vcf-batch-csv" type="button" disabled>匯出測速 CSV</button>
           </div>
-          <p id="vcf-batch-status" role="status" aria-live="polite">請登入並選擇測速資料夾。</p>
+          <p id="vcf-batch-status" role="status" aria-live="polite"></p>
           <progress id="vcf-batch-progress" value="0" max="1"></progress>
           <p id="vcf-batch-summary" role="status"></p>
           <div class="vcf-batch-table-wrap">
@@ -1468,8 +1466,8 @@ for (const tab of document.querySelectorAll(".vcf-tab")) {
   if (entryName.includes(".")) return;
 
   window.__vcfRootBitboardWorkbench = true;
-  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261216-shared-benchmark"><\/script>');
-  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261216-shared-benchmark"><\/script>');
+  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261216-folder-controls"><\/script>');
+  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261216-folder-controls"><\/script>');
 })();
 </script>
 <script>
@@ -4629,10 +4627,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <!-- VCF 題目產生器：固定載入順序，不再由功能檔動態插入腳本 -->
 <script src="emoji/emoji.js"></script>
 <script src="eval/EvaluatorJScript.js"></script>
-<script src="eval/EvaluatorCore.js?v=20261216-shared-benchmark"></script>
+<script src="eval/EvaluatorCore.js?v=20261216-folder-controls"></script>
 <script src="eval/Evaluator.js"></script>
 <script src="rapfi/vcf-bitboard-generator-compat.js"></script>
-<script src="makevcf-generator-core.js?v=20261216-shared-benchmark"></script>
+<script src="makevcf-generator-core.js?v=20261216-folder-controls"></script>
 <script src="makevcf-generator-base.js"></script>
 <script src="makevcf-generator-layer.js"></script>
 <script src="makevcf-generator-validate.js"></script>
@@ -4646,14 +4644,14 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
-<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261216-shared-benchmark"></script>
+<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261216-folder-controls"></script>
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-layout.js?v=20261216-compact-playback"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261009-cloud2"></script>
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261216-shared-benchmark"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261216-folder-controls"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261216-clear-loaded-marks"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
