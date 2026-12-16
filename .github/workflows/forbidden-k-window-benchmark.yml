@@ -1,4 +1,4 @@
-name: G K L centered-window forbidden benchmark
+name: G K L M J forbidden benchmark
 on:
   push:
     branches: [benchmark/forbidden-k-window-20261216]
@@ -7,12 +7,20 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: dotb1ue/rapfi
+          ref: 1be1551ced57e38d53ed58f6f8b4bdc230
+          path: rapfi-upstream
+          persist-credentials: false
       - name: Run native benchmark
+        env:
+          RAPFI_UPSTREAM: ${{ github.workspace }}/rapfi-upstream
         shell: bash
         run: |
           set -euo pipefail
