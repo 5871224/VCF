@@ -64,14 +64,18 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     def run(v,mode):
         out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
         print(v,mode,"\n"+out,flush=True)
-        return [r.split() for r in out.splitlines() if r.startswith(("POINT ","HARD ","CHECKS "))]
-    pts={v:run(v,"point") for v in ("G","K","L")}
-    for v in ("K","L"):
-        assert [x[:-1] for x in pts[v] if x[0]=="POINT"]==[x[:-1] for x in pts["G"] if x[0]=="POINT"]
-        assert pts[v][-1]==pts["G"][-1]
-    for n in ("5","25","55"):
-        med={v:statistics.median(float(x[-1]) for x in rows if x[0]=="POINT" and x[1]==n) for v,rows in pts.items()}
-        print("POINT_MEDIAN",n,med,flush=True)
+        return [r.split() for r in out.splitlines() if r.startswith(("POINT ","SCAN ","PASS ","HARD ","CHECKS "))]
+    for mode in ("point","black"):
+        pts={v:run(v,mode) for v in ("G","K","L")}
+        for v in ("K","L"):
+            assert [x[:-1] if x[0] in ("POINT","SCAN") else x for x in pts[v]]==[x[:-1] if x[0] in ("POINT","SCAN") else x for x in pts["G"]]
+        for n in ("5","25","55"):
+            passrow=next(x for x in pts["G"] if x[0]=="PASS" and x[1]==n)
+            print("PASS_RATE",mode,n,int(passrow[2])/int(passrow[3]),flush=True)
+            for kind in ("POINT","SCAN"):
+                med={v:statistics.median(float(x[-1]) for x in rows if x[0]==kind and x[1]==n) for v,rows in pts.items()}
+                print(kind+"_MEDIAN",mode,n,med,flush=True)
+        print("CORRECT",mode,pts["G"][-1],flush=True)
     hard={v:[] for v in pts}
     for trial in range(15):
         order=("G","K","L")
