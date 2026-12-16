@@ -253,7 +253,7 @@ bool exactWindowAllowed(const Board &board, const Window &window, int side, int 
         && (window.after == NIL || board.cells[window.after] != side);
 }
 
-uint8_t classifyWindow(uint8_t blackCount, uint8_t whiteCount)
+constexpr uint8_t classifyWindow(uint8_t blackCount, uint8_t whiteCount)
 {
     if (whiteCount == 0) {
         if (blackCount == 3) return BLACK3;
@@ -268,17 +268,40 @@ uint8_t classifyWindow(uint8_t blackCount, uint8_t whiteCount)
     return NO_CATEGORY;
 }
 
+constexpr auto WINDOW_CATEGORY_TABLE = [] {
+    std::array<uint8_t,64> table {};
+    for (unsigned w=0; w<8; ++w)
+        for (unsigned b=0; b<8; ++b)
+            table[b|(w<<3)]=classifyWindow(uint8_t(b),uint8_t(w));
+    return table;
+}();
+
+constexpr auto WINDOW_TRANSITIONS = [] {
+    std::array<std::array<uint32_t,64>,4> table {};
+    constexpr int delta[4]={1,-1,8,-8};
+    for (int op=0;op<4;++op) for (int state=0;state<64;++state) {
+        const int b=state&7,w=state>>3;
+        const bool play=(op&1)==0;
+        const bool black=op<2;
+        if (b+w>5 || (play && b+w==5) || (!play && (black?b:w)==0))
+            continue;
+        const int next=state+delta[op];
+        const uint8_t from=WINDOW_CATEGORY_TABLE[state],to=WINDOW_CATEGORY_TABLE[next];
+        table[op][state]=uint32_t(next | (uint32_t(to)<<8) | (uint32_t(from)<<16) | (uint32_t(from!=to)<<24));
+    }
+    return table;
+}();
+
 struct Position {
     Board board;
-    std::array<uint8_t, WINDOW_COUNT> blackCount {};
-    std::array<uint8_t, WINDOW_COUNT> whiteCount {};
+    // Each window has at most five stones. Three bits per color suffice.
+    std::array<uint8_t, WINDOW_COUNT> packedCount {};
     std::array<uint8_t, WINDOW_COUNT> category {};
     std::array<std::array<uint64_t, WINDOW_BIT_WORDS>, 6> active {};
 
     void clearActive()
     {
-        blackCount.fill(0);
-        whiteCount.fill(0);
+        packedCount.fill(0);
         category.fill(NO_CATEGORY);
         for (auto &bits : active)
             bits.fill(0);
@@ -300,7 +323,20 @@ struct Position {
 
     void refresh(int id)
     {
-        setCategory(id, classifyWindow(blackCount[id], whiteCount[id]));
+        setCategory(id, WINDOW_CATEGORY_TABLE[packedCount[id]]);
+    }
+
+    void applyTransition(int id, const std::array<uint32_t,64> &transitions)
+    {
+        const uint32_t entry=transitions[packedCount[id]];
+        packedCount[id]=uint8_t(entry);
+        if (!(entry>>24)) return;
+        const uint8_t next=uint8_t(entry>>8), previous=uint8_t(entry>>16);
+        const int word=id>>6;
+        const uint64_t bit=uint64_t(1)<<(id&63);
+        if (previous<6) active[previous][word]&=~bit;
+        if (next<6) active[next][word]|=bit;
+        category[id]=next;
     }
 
     void load(const uint8_t *source)

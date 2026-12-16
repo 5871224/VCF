@@ -2,7 +2,9 @@
         candidate.directionScore = candidateDirectionStoneScore(position, candidate.idx, attacker, rule);
     }
 
-    std::stable_sort(candidates.begin(), candidates.end(), [&](const Candidate &a, const Candidate &b) {
+    // Explicit point tie-break is identical to the former ascending point
+    // order followed by stable_sort, without temporary allocation.
+    std::sort(candidates.begin(), candidates.end(), [&](const Candidate &a, const Candidate &b) {
         if (a.immediate != b.immediate)
             return a.immediate > b.immediate;
         const bool aFree = a.defenseCount >= 2;
@@ -11,7 +13,8 @@
             return aFree > bFree;
         if (a.directionScore != b.directionScore)
             return a.directionScore > b.directionScore;
-        return distanceKey(a.idx, center) < distanceKey(b.idx, center);
+        const int da=distanceKey(a.idx, center), db=distanceKey(b.idx, center);
+        return da != db ? da < db : a.idx < b.idx;
     });
 }
 
