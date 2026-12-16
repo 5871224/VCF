@@ -103,9 +103,21 @@ for (const name of ["rapfi/vcf-rapfi-vcf-benchmark.js", "rapfi/vcf-rapfi-vcf-wor
 assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback must support board wheel");
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
-assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261213-no-board-pass")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261213-no-board-pass"),
-  "removing board PASS must invalidate both cached editor scripts");
+assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-new-workspace-title")
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"),
+  "editor updates must invalidate cached scripts");
+// Navigation can be hidden without hiding its restore control.
+has("html", ['id="vcf-show-record-navigation" type="checkbox" checked',
+  'html[data-vcf-record-navigation="0"] #vcf-record-navigation',
+  'view.vcfRecordNavigation = record?.showNavigation === false ? "0" : "1";']);
+assert.ok(files.html.indexOf('id="vcf-show-record-navigation"') <
+  files.html.indexOf('id="vcf-record-navigation"'), "visibility toggle must remain reachable");
+has("recordTools", ["showNavigation: true",
+  "state.showNavigation = state.showNavigation !== false;",
+  "navigationCheckbox.checked = state.showNavigation;",
+  'document.documentElement.dataset.vcfRecordNavigation = state.showNavigation ? "1" : "0";',
+  'navigationCheckbox.addEventListener("change"',
+  "state.showNavigation = navigationCheckbox.checked;"]);
 // A newly deployed checkbox cannot work if the browser reuses an older
 // calculation script, Worker or Wasm. All Bitboard assets share one revision.
 const cacheVersion = asset => {
