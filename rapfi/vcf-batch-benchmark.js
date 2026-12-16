@@ -145,7 +145,7 @@
       }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
-        "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' data-batch-load-title style='appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer'>" + escapeHtml(item.title) + "</button>" +
+        "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' class='vcf-batch-load-button' data-batch-load aria-label='載入棋譜' title='載入棋譜'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 7h18v14H3zM7 7V3h10v4M12 10v7m-3-3 3 3 3-3'/></svg></button>" + escapeHtml(item.title) +
         "</td><td>" + escapeHtml(combined(item,"status")) +
         (entries.filter(r=>!r.error).length>1&&!comparable(entries.filter(r=>!r.error))?"（結果差異）":"") + "</td><td>" +
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
@@ -410,9 +410,9 @@
     render();
   });
   $("vcf-batch-table-body").addEventListener("click", event => {
-    const title = event.target.closest("button[data-batch-load-title]");
-    if (!title) return;
-    const row = title.closest("tr[data-batch-row]");
+    const button = event.target.closest("button[data-batch-load]");
+    if (!button) return;
+    const row = button.closest("tr[data-batch-row]");
     if (!row) return;
     const item = currentItems().find(entry => entry.key === row.dataset.batchRow);
     if (item) action(() => loadRow(item));
