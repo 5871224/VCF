@@ -1,4 +1,4 @@
-name: VCF seven-way optimized forbidden and search benchmark
+name: VCF nine-way optimized forbidden and search benchmark
 on:
   push:
     branches: [benchmark/forbidden-katagomo-20261216]
@@ -31,7 +31,7 @@ jobs:
           for file in forbiddenPoint/ForbiddenPointFinder.h forbiddenPoint/ForbiddenPointFinder.cpp forbiddenPoint/ForbiddenPointFinderBulk.cpp core/global.h core/config.h; do
             curl --fail --silent --show-error --location --retry 3 "$upstream/$file" -o "$RUNNER_TEMP/katagomo/$file"
           done
-      - name: Compile seven variants into one binary
+      - name: Compile nine variants into one binary
         shell: bash
         run: |
           set -euo pipefail
@@ -45,6 +45,7 @@ jobs:
             if [[ "$tag" == Optimized ]]; then dir=optimized; fi
             source="$dir/rapfi/vcf-pattern-engine-optimized.cpp"
             if [[ "$tag" == After ]]; then source=tests/katagomo-vcf-three-bridge.cpp; fi
+            if [[ "$tag" == Optimized ]]; then source=tests/optimized-no-near-bridge.cpp; fi
             g++ -std=c++17 -O3 -DNDEBUG -march=native -I"$dir/rapfi" -c "$source" -o "$RUNNER_TEMP/$tag.o"
             for sym in vcfAnalyzeForbidden vcfAnalyzePoint vcfPatternSelfTest vcfLookupBenchmark vcfAnalyzePointLegacy vcfPatternSelfTestLegacy vcfLookupBenchmarkLegacy; do
               objcopy --redefine-sym "$sym=$sym$tag" "$RUNNER_TEMP/$tag.o"
@@ -104,6 +105,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: forbidden-seven-way-results
+          name: forbidden-nine-way-results
           path: ${{ runner.temp }}/forbidden-results.txt
           if-no-files-found: ignore
