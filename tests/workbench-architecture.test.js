@@ -15,6 +15,11 @@ const files={
 };
 function has(which, tokens) { for(const t of tokens) assert.ok(files[which].includes(t),which+": missing "+t); }
 function lacks(which,tokens) {for(const t of tokens) assert.ok(!files[which].includes(t),which+": obsolete "+t);}
+const quickActionsStart = files.html.indexOf('<section id="bitboard-architecture-panel"');
+assert.ok(quickActionsStart > files.html.indexOf('<header class="vcf-app-header">')
+  && quickActionsStart < files.html.indexOf('<div id="vcf-workspace-mode-slot"'),
+  "quick actions must be at the top, below the header and before workspace mode");
+assert.equal(files.html.match(/id="bitboard-architecture-panel"/g).length, 1);
 has("html",["rapfi/5db-format.js","rapfi/rapfi-workbench-header.js","makevcf-layout.js",
   "rapfi/vcf-static-annotations.js",'accept=".5db,application/octet-stream"']);
 assert.ok(files.html.indexOf("rapfi/5db-format.js")<files.html.indexOf("rapfi/rapfi-workbench-header.js"));
