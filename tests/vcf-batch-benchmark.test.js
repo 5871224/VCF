@@ -30,15 +30,16 @@ millions = 0; exponent = 18;
 assert.deepEqual(win.VCFCalculationSettings.getBenchmarkLimits(), {maxNode:0xffffffff,maxDepth:200,ttExponent:18});
 assert.ok(source.includes('new Worker(asset("rapfi/vcf-bitboard-worker.js"))'), "batch uses independent worker");
 const workerSource = fs.readFileSync(path.join(__dirname, "../rapfi/vcf-bitboard-worker.js"), "utf8");
-assert.match(workerSource,/totalNodeLimit:true, cooperativeStop:false, benchmarkCompact:true/, "batch uses cumulative cap and compact diagnostics");
-assert.ok(source.includes('callWorker("benchmarkBatch"'),"UI sends a batch command");
-assert.ok(!source.includes('callWorker("benchmarkFindVCF"'),"UI does not wait for each search");
+assert.match(source,/totalNodeLimit:true,variant,benchmarkCompact:true/, "each request keeps cumulative cap and compact diagnostics");
+assert.ok(source.includes('await callWorker("benchmarkFindVCF"'),"UI waits for each individual search");
+assert.ok(!source.includes('callWorker("benchmarkBatch"'),"UI does not send batched searches");
+assert.ok(workerSource.includes("param.benchmarkCompact !== true"),"normal diagnostics remain enabled");
 assert.ok(source.includes('const variants = ["G", "L", "M"]'),"batch includes all three variants");
 // Verify the actual balanced-permutation schedule rather than the obsolete single rotation.
 const scheduleStart = source.indexOf("    const orders = chosenVersions.length");
 const scheduleEnd = source.indexOf("    const total=", scheduleStart);
-const rotateStart = source.indexOf("          const offset=index%orders.length");
-const rotateEnd = source.indexOf("          try {", rotateStart);
+const rotateStart = source.indexOf("        const offset=index%orders.length");
+const rotateEnd = source.indexOf("        let arr, side, loadError;", rotateStart);
 assert.ok(scheduleStart >= 0 && scheduleEnd > scheduleStart && rotateStart >= 0 && rotateEnd > rotateStart);
 const schedule = new Function("chosenVersions", "index",
   source.slice(scheduleStart, scheduleEnd) + source.slice(rotateStart, rotateEnd) + "return order;");

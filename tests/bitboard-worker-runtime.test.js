@@ -33,10 +33,6 @@ let nextId = 1;
 async function call(type, data, onProgress) {
   const id = nextId++;
   const response = new Promise(resolve => callbacks.set(id, message => {
-    if (message.progress === "benchmarkItem" || message.progress === "benchmarkWarmup") {
-      onProgress?.(message, id);
-      return;
-    }
     if (message.progress === "paused") {
       onProgress?.(message.result, id);
       return;
@@ -88,25 +84,24 @@ function normalized(result) {
   if(JSON.stringify(normalized(await call("findVCF",benchmarkRequest)))!==JSON.stringify(originalBenchmark))
     throw new Error("benchmark variant did not restore G");
 
-  if (!initialized.benchmarkBatch) throw new Error("batch capability missing");
+  if (!initialized.benchmarkCompact) throw new Error("compact benchmark capability missing");
   for (const distanceLimited of [false,true]) {
     const settings={rules:2,maxDepth:15,maxNode:250000,ttExponent:20,distanceLimited};
-    const expected=await call("benchmarkFindVCF",{...settings,arr:freeBoard,color:1,variant:"G",totalNodeLimit:true});
-    const messages=[];
-    const reply=await call("benchmarkBatch",{settings,versions:["G"],warmed:true,
-      items:[{index:0,arr:freeBoard,color:1,order:["G"]},{index:1,arr:freeBoard,color:1,order:["G"]}]},
-      message=>messages.push(message));
-    if (!reply.warmed || messages.length!==2) throw new Error("batch did not stream each completed row");
-    for (const message of messages) {
-      const sample=message.samples[0];
-      if (sample.error || sample.nodes!==expected.nodeCount || sample.maxPly!==expected.maxPly ||
-          sample.status!==(expected.vcfCount>0?"找到 VCF":expected.aborted?"達節點上限":"指定範圍內未找到") ||
-          sample.wallMs<0 || "searchDiagnostics" in sample)
-        throw new Error("compact batch result mismatch: "+JSON.stringify(sample));
+    for (const variant of ["G","L","M"]) {
+      const params={...settings,arr:freeBoard,color:1,variant,totalNodeLimit:true};
+      const expected=await call("benchmarkFindVCF",params);
+      const compact=await call("benchmarkFindVCF",{...params,benchmarkCompact:true});
+      if (!expected.searchDiagnostics || "searchDiagnostics" in compact ||
+          compact.nodeCount!==expected.nodeCount || compact.maxPly!==expected.maxPly ||
+          compact.vcfCount!==expected.vcfCount || compact.aborted!==expected.aborted ||
+          JSON.stringify(compact.winMoves)!==JSON.stringify(expected.winMoves) ||
+          JSON.stringify((compact.searchAttempts||[]).map(x=>[x.name,x.nodes,x.found]))!==
+          JSON.stringify((expected.searchAttempts||[]).map(x=>[x.name,x.nodes,x.found])))
+        throw new Error("compact individual benchmark result mismatch: "+variant);
     }
   }
   if (JSON.stringify(normalized(await call("findVCF",benchmarkRequest)))!==JSON.stringify(originalBenchmark))
-    throw new Error("batch did not restore G and normal diagnostics");
+    throw new Error("compact benchmark did not restore G and normal diagnostics");
 
   if (JSON.stringify(implicitFree) !== JSON.stringify(explicitFree)) {
     throw new Error("Worker current rule does not preserve free-rule value 0");

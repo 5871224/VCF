@@ -1012,7 +1012,7 @@ async function init(url, runSmokeCheck = true) {
       searchV2SelfTest: "ci-only",
       optimizedV3: Boolean(api.findModeV3),
       benchmarkVariants: api.setForbiddenBenchmarkVariant ? ["G", "L", "M"] : [],
-      benchmarkBatch: Boolean(api.setForbiddenBenchmarkVariant),
+      benchmarkCompact: Boolean(api.setForbiddenBenchmarkVariant),
     };
   })();
   return readyPromise;
@@ -1066,56 +1066,6 @@ self.onmessage = event => {
   requestChain = requestChain.then(() => handleRequest(id, type, data));
 };
 
-async function benchmarkBatch(id, data) {
-  const versions = data.versions;
-  if (!Array.isArray(versions) || !versions.length || versions.some(v=>!["G","L","M"].includes(v)))
-    throw new Error("測速版本不支援");
-  const run = async (item, variant, warmup = false) => {
-    const started = performance.now();
-    try {
-      if (item.error) throw new Error(item.error);
-      const code = {G:0,L:1,M:2}[variant];
-      if (!api.setForbiddenBenchmarkVariant || api.setForbiddenBenchmarkVariant(code) !== 1)
-        throw new Error("測速引擎版本不支援");
-      const info = await findVCF({
-        ...data.settings, arr:item.arr, color:item.color, mode:"single", maxVCF:1,
-        maxNode:warmup ? Math.min(data.settings.maxNode,1000000) : data.settings.maxNode,
-        totalNodeLimit:true, cooperativeStop:false, benchmarkCompact:true,
-      });
-      const attempts = info.searchAttempts || [];
-      const last = attempts.find(x=>x.found) || attempts.at(-1);
-      const hit = info.vcfCount > 0;
-      return {
-        variant, status:hit?"找到 VCF":info.aborted?"達節點上限":"指定範圍內未找到",
-        phase:last?.name||"完整 DFS", ms:Number(info.elapsedMs||0),
-        nodes:Number(info.nodeCount||0), maxPly:Number(info.maxPly||0),
-        route:hit?(info.winMoves?.[0]||[]).map(k=>"ABCDEFGHJKLMNOP"[k%15]+(15-Math.floor(k/15))).join(" "):"",
-        wallMs:performance.now()-started,
-      };
-    } catch (error) {
-      return {variant,status:"錯誤："+(error.message||error),phase:"",ms:0,
-        nodes:0,maxPly:0,route:"",wallMs:performance.now()-started,error:true};
-    } finally {
-      api.setForbiddenBenchmarkVariant?.(0);
-    }
-  };
-  let warmed = Boolean(data.warmed);
-  for (const item of data.items) {
-    if (!warmed && !item.error) {
-      for (const variant of versions) {
-        self.postMessage({id,progress:"benchmarkWarmup",variant});
-        const result = await run(item,variant,true);
-        if (result.error) throw new Error(result.status);
-      }
-      warmed = true;
-    }
-    const samples = [];
-    for (const variant of item.order) samples.push(await run(item,variant));
-    self.postMessage({id,progress:"benchmarkItem",index:item.index,samples});
-  }
-  return {warmed};
-}
-
 async function handleRequest(id, type, data) {
   try {
     if (type === "init") {
@@ -1129,7 +1079,6 @@ async function handleRequest(id, type, data) {
         currentRules = normalizeRules(data?.rules);
         result = true;
         break;
-      case "benchmarkBatch": result = await benchmarkBatch(id, data); break;
       case "benchmarkFindVCF": {
         const variant = {G: 0, L: 1, M: 2}[data?.variant];
         if (!Number.isInteger(variant) || !api.setForbiddenBenchmarkVariant ||
