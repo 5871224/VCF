@@ -5,46 +5,26 @@ const path = require("node:path");
 const FiveDB = require("../rapfi/5db-format.js");
 const source = fs.readFileSync(path.join(__dirname, "../rapfi/vcf-batch-benchmark.js"), "utf8");
 
-const start = source.indexOf("  const COLS = ");
-const end = source.indexOf("  function currentItems()", start);
-assert.ok(start > 0 && end > start, "pure batch puzzle converter must be identifiable");
-const { normalizePuzzles, puzzleToDocument } = new Function(
-  "global", source.slice(start, end) + "\nreturn { normalizePuzzles, puzzleToDocument };"
-)({ FiveDB });
-
-const sourcePuzzle = {
-  no: 1, title: "花火", section: "一般案", author: "坂田吾朗",
-  first: "黑先", black: ["K12", "P15"], white: ["A1", "H8"], moves: 21,
-};
-const items = normalizePuzzles({ puzzles: [sourcePuzzle] });
-assert.equal(items.length, 1);
-assert.equal(items[0].fileName, "夢幻の構想-001");
-assert.equal(items[0].answerMoves, 21);
-const supplements = normalizePuzzles({ puzzles: [{ ...sourcePuzzle, no: "S1" }, { ...sourcePuzzle, no: "S30" }] });
-assert.deepEqual(supplements.map(p => p.fileName), ["夢幻の構想-S01", "夢幻の構想-S30"]);
-assert.equal(supplements[0].doc.title, "第 S01 題｜花火｜一般案｜坂田吾朗");
-const doc = items[0].doc;
-assert.equal(doc.title, "第 001 題｜花火｜一般案｜坂田吾朗");
-assert.equal(doc.mode, "puzzle");
-assert.equal(doc.phase, "setup");
-assert.equal(doc.board[3 * 15 + 9], 1, "K12 coordinates respect 15-bottom notation");
-assert.equal(doc.board[14], 1, "P15 is top right");
-assert.equal(doc.board[14 * 15], 2, "A1 is bottom left");
-assert.equal(doc.board[7 * 15 + 7], 2, "H8 is center");
-assert.deepEqual(doc.currentPath, []);
-assert.equal(doc.root.children.length, 0, "reference answer must never be preloaded");
-const restored = FiveDB.decode(FiveDB.encode(doc));
-assert.deepEqual(restored, doc, "5DB binary must roundtrip title, board and side");
-const whiteDoc = puzzleToDocument({ ...sourcePuzzle, no: 2, title: null, first: "白先" });
-assert.equal(whiteDoc.nextSide, 2);
-assert.match(whiteDoc.title, /無題/);
-assert.throws(() => normalizePuzzles({ puzzles: [sourcePuzzle, sourcePuzzle] }), /重複/);
-assert.throws(() => puzzleToDocument({ ...sourcePuzzle, white: ["K12"] }), /重複落點/);
-assert.throws(() => puzzleToDocument({ ...sourcePuzzle, black: ["I8"] }), /座標不合法/);
-assert.throws(() => normalizePuzzles({ puzzles: Array(1001).fill(sourcePuzzle) }), /1000/);
-for (const name of ["vcf-batch-run", "vcf-batch-upload", "vcf-batch-cloud", "vcf-batch-csv"]) {
-  assert.ok(fs.readFileSync(path.join(__dirname, "../index.html"), "utf8").includes('id="' + name + '"'));
+const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+for (const name of ["vcf-batch-run", "vcf-batch-csv", "vcf-batch-select-all", "vcf-batch-folder"]) {
+  assert.ok(html.includes('id="' + name + '"'));
 }
+for (const name of ["source", "cloud", "all", "none", "target-folder", "nodes", "depth", "tt", "upload"]) {
+  assert.ok(!html.includes('id="vcf-batch-' + name + '"'));
+  assert.ok(!source.includes('"vcf-batch-' + name + '"'));
+}
+assert.ok(!source.includes("normalizePuzzles") && !source.includes("uploadSelected"));
+assert.ok(source.includes("global.VCFCalculationSettings?.getBenchmarkLimits()"));
+const dashboard = fs.readFileSync(path.join(__dirname, "../rapfi/rapfi-bitboard-dashboard.js"), "utf8");
+const limitsStart = dashboard.indexOf("  const calculationMaxDepth = 200;");
+const limitsEnd = dashboard.indexOf("  const packMultiLimits", limitsStart);
+assert.ok(limitsStart >= 0 && limitsEnd > limitsStart);
+let millions = 15, exponent = 21;
+const win = {};
+new Function("window", "selectedNodeMillions", "selectedSingleTtExponent", dashboard.slice(limitsStart, limitsEnd))(win, () => millions, () => exponent);
+assert.deepEqual(win.VCFCalculationSettings.getBenchmarkLimits(), {maxNode:15000000,maxDepth:200,ttExponent:21});
+millions = 0; exponent = 18;
+assert.deepEqual(win.VCFCalculationSettings.getBenchmarkLimits(), {maxNode:0xffffffff,maxDepth:200,ttExponent:18});
 assert.ok(source.includes('new Worker(asset("rapfi/vcf-bitboard-worker.js"))'), "batch uses independent worker");
 assert.match(source,/\.\.\.settings,\s*totalNodeLimit:\s*true,\s*variant/, "each benchmark variant uses the cumulative node cap");
 assert.ok(source.includes('callWorker("benchmarkFindVCF"'),"only the batch worker selects variants");
@@ -67,7 +47,7 @@ for (let i = 0; i < 6; i++) {
       assert.equal(groups.filter(g => g[slot] === v).length, 2);
 }
 assert.deepEqual(schedule(["G"], 0), ["G"]);
-assert.ok(source.includes("cloud.saveDocument(item.doc, item.fileName, destination)"), "cloud imports private 5DB");
+assert.ok(!source.includes("cloud.saveDocument"), "benchmark never writes to the cloud");
 assert.ok(source.includes("descending = !descending"), "repeated table-heading clicks toggle sort order");
 assert.ok(source.includes("index + 1"), "folder-selected rows show sequential ordinals");
 const benchmarkHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
@@ -96,10 +76,9 @@ assert.ok(filterEnd > filterStart, "folder and sorting functions are in the batc
 const inputs = {
   "vcf-batch-folder": {value: "1"},
   "vcf-batch-include-subfolders": {checked: true},
-  "vcf-batch-filter": {value: ""},
 };
 const filter = new Function("$", "global", source.slice(filterStart, filterEnd) + "\n" +
-  "return { setData(data,folders){items=data;cloudFolders=folders;sourceKind='cloud';}," +
+  "return { setData(data,folders){items=data;cloudFolders=folders;}," +
   "setSort(field,reverse){sortField=field;descending=reverse;}," +
   "currentItems };"
 )(id => inputs[id], {FiveDB});
@@ -127,7 +106,7 @@ assert.equal(filter.currentItems().length, 4, "root includes all descendants whe
 inputs["vcf-batch-include-subfolders"].checked = false;
 assert.deepEqual(filter.currentItems().map(x=>x.fileName), ["D"], "root without descendants");
 
-console.log("Private batch JSON->5DB conversion, side, title, coordinates and isolated benchmark passed");
+console.log("Cloud-only batch, shared limits and isolated benchmark passed");
 
 async function verifyLiveFolderSelector() {
   const vm = require("node:vm");
@@ -191,7 +170,6 @@ async function verifyLiveFolderSelector() {
   };
   const context = { window: global, document, console };
   getElementById("vcf-batch-folder").value = "-1";
-  getElementById("vcf-batch-target-folder").value = "0";
   getElementById("vcf-batch-include-subfolders").checked = true;
   vm.runInNewContext(source, context, { filename: "vcf-batch-benchmark.js" });
   const folder = getElementById("vcf-batch-folder");
@@ -215,6 +193,21 @@ async function verifyLiveFolderSelector() {
   getElementById("vcf-batch-include-subfolders").dispatch("change");
   assert.ok(table().includes("CHILD") && !table().includes("GRANDCHILD"),
     "unchecking descendant folders keeps only directly contained records");
+  const all = getElementById("vcf-batch-select-all");
+  assert.equal(all.checked, true);
+  all.checked = false;
+  all.dispatch("change");
+  assert.equal(getElementById("vcf-batch-selected").textContent, "已選取 0 / 1 份棋譜");
+  assert.equal(all.checked, false);
+  getElementById("vcf-batch-include-subfolders").checked = true;
+  getElementById("vcf-batch-include-subfolders").dispatch("change");
+  assert.equal(all.indeterminate, true, "other folder selection remains");
+  all.checked = true;
+  all.dispatch("change");
+  assert.equal(all.checked, true);
+  assert.equal(all.indeterminate, false);
+  getElementById("vcf-batch-include-subfolders").checked = false;
+  getElementById("vcf-batch-include-subfolders").dispatch("change");
   const body = getElementById("vcf-batch-table-body");
   const row = { dataset: { batchRow: "cloud:11" } };
   let tabClicks = 0;
