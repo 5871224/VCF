@@ -220,7 +220,7 @@ async function verifyLiveFolderSelector() {
   let tabClicks = 0;
   getElementById("vcf-tab-calculation").addEventListener("click", () => { tabClicks++; });
   const checkedBefore = getElementById("vcf-batch-selected").textContent;
-  body.dispatch("click", { closest: selector => selector === "input[type=checkbox]" ? {} : row });
+  body.dispatch("click", { closest: selector => selector === "input[type=checkbox]" ? {} : null });
   await flush();
   assert.deepEqual(loadedIds, [], "checkbox clicks do not load records");
   body.dispatch("click", { closest: selector => selector === "tr[data-batch-row]" ? row : null });
