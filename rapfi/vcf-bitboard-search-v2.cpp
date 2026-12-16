@@ -402,7 +402,7 @@ static int candidateHotPathSelfTest()
         }
         Position p; p.load(board.data());
         for (int rule:{FREESTYLE,STANDARD,RENJU}) for (int side:{BLACK,WHITE}) {
-            for (int forced:{NIL,int(rng%BOARD_CELLS),CENTER}) {
+            for (int forced:{int(NIL),int(rng%BOARD_CELLS),CENTER}) {
                 const int center=int((rng+trial)%BOARD_CELLS);
                 scanCandidatesReference(p,side,rule,forced,center,referenceScratch,expected);
                 scanCandidates(p,side,rule,forced,center,scratch,actual);
