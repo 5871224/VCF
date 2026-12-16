@@ -9,11 +9,8 @@
   let items = [], selected = new Set(), busy = false, stopped = false, worker = null, workerId = 0;
   let pending = new Map();
   const results = new Map();
-  const variants = ["A", "G", "L", "M"];
-  const selectedVariants = () => {
-    const value=$("vcf-batch-versions").value;
-    return value==="all"?variants:value==="glm"?["G","L","M"]:variants.includes(value)?[value]:["A","G"];
-  };
+  const variants = ["G", "L", "M"];
+  const selectedVariants = () => $("vcf-batch-versions").value === "all" ? variants : [$("vcf-batch-versions").value];
   const resultFor = (item, version) => results.get(item.key)?.[version];
   const firstResult = item => variants.map(v => resultFor(item, v)).find(Boolean);
   const comparable = entries => entries.length > 0 && entries.every(r => !r.error &&
@@ -212,14 +209,11 @@
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
         escapeHtml(combined(item,"nodes")) + "</td></tr>";
     }).join("");
-    const compared=selectedVariants();
-    const complete=visible.filter(item=>compared.every(v=>resultFor(item,v)) &&
-      comparable(compared.map(v=>resultFor(item,v))));
-    const totals=Object.fromEntries(compared.map(v=>[v,complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0)]));
+    const complete=visible.filter(item=>variants.every(v=>resultFor(item,v)) &&
+      comparable(variants.map(v=>resultFor(item,v))));
     $("vcf-batch-summary").textContent=complete.length?
-      (compared.length>1?compared.join("／")+" 結果一致 ":"完成 ")+complete.length+" 題；總耗時(ms)："+
-      compared.map(v=>v+" "+totals[v].toFixed(3)).join("／")+
-      (totals.A>0&&totals.G>0?"；G 相對 A："+(totals.A/totals.G).toFixed(2)+" 倍":""):"";
+      "三版結果一致 "+complete.length+" 題；總耗時(ms)："+
+      variants.map(v=>v+" "+complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0).toFixed(3)).join("／"):"";
     for (const head of panel.querySelectorAll("th[data-sort]")) {
       const active = head.dataset.sort === sortField;
       head.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
@@ -500,7 +494,6 @@
     else action(loadCloudOnce);
   });
   $("vcf-batch-include-subfolders").addEventListener("change", render);
-  $("vcf-batch-versions").addEventListener("change", render);
   panel.querySelector(".vcf-batch-table thead").addEventListener("click", event => {
     const header = event.target.closest("th[data-sort]");
     if (!header) return;

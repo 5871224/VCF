@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/vcf-bitboard-engine
-          key: bd1-vcf-bitboard-engine-v4-${{ runner.os }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('rapfi/vcf-pattern-engine.cpp', 'rapfi/vcf-pattern-engine-optimized.cpp', 'rapfi/vcf-forbidden-api.h', 'rapfi/vcf-pattern-engine-benchmark-a.cpp', 'rapfi/vcf-bitboard-engine.cpp', 'rapfi/vcf-bitboard-search-v2.cpp', 'rapfi/vcf-bitboard-search-*.inc', 'rapfi/vcf-bitboard-legacy-extra.cpp') }}
+          key: bd1-vcf-bitboard-engine-v4-${{ runner.os }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('rapfi/vcf-pattern-engine.cpp', 'rapfi/vcf-pattern-engine-optimized.cpp', 'rapfi/vcf-forbidden-api.h', 'rapfi/vcf-bitboard-engine.cpp', 'rapfi/vcf-bitboard-search-v2.cpp', 'rapfi/vcf-bitboard-search-*.inc', 'rapfi/vcf-bitboard-legacy-extra.cpp') }}
 
       - name: Restore Emscripten SDK cache
         if: steps.version.outputs.needs_sync == 'true'
@@ -172,7 +172,6 @@ jobs:
           mkdir -p .cache/vcf-bitboard-engine
           sources=(
             rapfi/vcf-pattern-engine-optimized.cpp
-            rapfi/vcf-pattern-engine-benchmark-a.cpp
             rapfi/vcf-bitboard-engine.cpp
             rapfi/vcf-bitboard-search-v2.cpp
             rapfi/vcf-bitboard-legacy-extra.cpp
