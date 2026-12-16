@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const FiveDB = require("../rapfi/5db-format.js");
+const Legacy = require("../rapfi/vcf-legacy-record-formats.js");
+const layoutScript = fs.readFileSync("makevcf-layout.js", "utf8");
 const script = fs.readFileSync("rapfi/rapfi-workbench-header.js", "utf8");
 function createWorkbench(savedDisk = null) {
   const disk = savedDisk || new Map(), routes = new Map();
@@ -94,6 +96,35 @@ function createWorkbench(savedDisk = null) {
   assert.equal(clean.root.children[0].children[1].text, "分支注釋");
   assert.equal(legacy.root.text, "@BTXT@00A\b根盤面注釋", "loading does not mutate original file");
   assert.equal(await next.import5DBDocument(FiveDB.decode(bytes)), true);
+  // Exercise the actual local import entry point, codec and workbench together.
+  const importStart = layoutScript.indexOf("  async function loadRecordBytes(");
+  const importEnd = layoutScript.indexOf("  async function loadRecordFile(", importStart);
+  assert.ok(importStart >= 0 && importEnd > importStart);
+  const imported = createWorkbench();
+  await new Promise(setImmediate);
+  imported.win.VCFLegacyRecordFormats = Legacy;
+  const loadRecord = vm.runInNewContext(layoutScript.slice(importStart, importEnd) + "\nloadRecordBytes", {
+    window: imported.win, reportRecordImport() {},
+  });
+  const annotated = {
+    width:15,height:15,mode:"record",nextSide:1,board:Array(225).fill(0),title:"",currentPath:[],
+    root:{move:-1,stone:0,text:"",marks:[{type:"text",x:7,y:7,text:"B",color:1}],children:[
+      {move:112,stone:1,text:"",marks:[{type:"text",x:8,y:7,text:"C",color:2}],children:[
+        {move:113,stone:2,text:"",marks:[],children:[]}
+      ]}
+    ]}
+  };
+  for (const format of ["db","lib"]) {
+    imported.win.VCFWorkbenchRecord.startWorkspace("record");
+    imported.win.VCFStaticAnnotations.setMark({type:"text",x:0,y:0,text:"X",color:0});
+    await loadRecord(Legacy.encode(annotated,format), "test."+format);
+    assert.equal(imported.win.VCFStaticAnnotations.list().map(m=>m.text).join(""),"B");
+    assert.equal(imported.win.VCFWorkbenchRecord.navigateStep(1),true);
+    assert.equal(imported.win.VCFStaticAnnotations.list().map(m=>m.text).join(""),"C");
+    assert.equal(imported.win.VCFStaticAnnotations.count(),2,"previous record marks must not leak");
+  }
+  await loadRecord(FiveDB.encode(annotated),"test.5db");
+  assert.equal(imported.win.VCFStaticAnnotations.count(),0,"5DB retains existing clear policy");
   const restore = createWorkbench();
   await new Promise(setImmediate);
   assert.equal(await restore.win.VCFWorkbenchRecord.import5DBDocument(FiveDB.decode(bytes), {preserveMarks:true}),true);

@@ -220,7 +220,8 @@
     const format = String(fileName || "").match(/\.(5db|db|lib)$/i)?.[1].toLowerCase();
     if (!format) throw new Error("只接受 5DB、DB、LIB 棋譜");
     const doc = format === "5db" ? window.FiveDB.decode(rawBytes) : window.VCFLegacyRecordFormats.decode(rawBytes, format);
-    const loaded = await window.VCFWorkbenchRecord?.import5DBDocument?.(doc);
+    // Legacy files supply their own supported labels; replace, rather than clear, those labels.
+    const loaded = await window.VCFWorkbenchRecord?.import5DBDocument?.(doc, { preserveMarks: format !== "5db" });
     if (!loaded) throw new Error("5DB 棋譜無法載入工作台");
     const info = window.FiveDB.validate(doc);
     reportRecordImport(format.toUpperCase() + (format === "5db" ? "" : " → 5DB"), fileName, info.nodeCount, doc.currentPath.length);

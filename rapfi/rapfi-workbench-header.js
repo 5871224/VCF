@@ -587,7 +587,7 @@
         suspendPersistence = true;
         try {
           fiveDBDoc = JSON.parse(JSON.stringify(source));
-          // Explicit record imports start with a clean annotation layer. Only local draft restoration retains marks.
+          // Default 5DB imports clear annotations; legacy file imports and draft restoration may retain the incoming document's marks.
           if (!preserveMarks) {
             const pending = [fiveDBDoc.root];
             while (pending.length) {

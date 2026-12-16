@@ -50,7 +50,7 @@ has("header",["let fiveDBDoc = null","let fiveDBPath = []","const replay5DBPath 
   'global.FiveDB.encode(doc)','"record-transform"','"5db-import"',
   'downloadBytes(bytes, format + "-" + timestampName() + "." + format)',"global.VCFLegacyRecordFormats.encode(documentData, format, rule)"]);
 has("layout",['async function loadRecordBytes(rawBytes, fileName = "棋譜.5db")',
-  "window.FiveDB.decode(rawBytes)","import5DBDocument?.(doc)",
+  "window.FiveDB.decode(rawBytes)",'import5DBDocument?.(doc, { preserveMarks: format !== "5db" })',
   'return loadRecordBytes(bytes, file.name || "棋譜.5db");',"只接受 5DB、DB、LIB 棋譜","window.VCFLegacyRecordFormats.decode(rawBytes, format)"]);
 lacks("layout",["window.VCFWorkbenchRecord?.importYXDB?.(",
   "window.VCFWorkbenchRecord?.importRoutes?.(", "function parseYXDB(", "function parseRenLib(", "function decompressLZ4Frame("]);
@@ -96,7 +96,7 @@ assert.ok(files.html.indexOf("棋盤操作") < files.html.indexOf('<h3 class="vc
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') > files.html.indexOf('id="btn-multi-vcf"'), "playback must follow multi VCF");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') < files.html.indexOf('id="btn-block-vcf"'), "playback belongs inside multi VCF");
 
-has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261216-record-formats"]);
+has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261216-import-labels"]);
 lacks("html", ['id="vcf-calculation-badge"', 'id="vcf-calculation-navigation-state"', 'class="vcf-calculation-navigation-heading"', 'btn-import-camera-live', 'live-camera', 'LiveCamera', '手機拍照1']);
 has("html", ['id="btn-import-camera">手機拍照', 'btnImportCamera.addEventListener("click", () => openCameraPreview());', 'function captureCameraPreview()']);
 lacks("layout", ['getElementById("vcf-calculation-badge")', 'getElementById("vcf-calculation-navigation-state")']);
@@ -132,7 +132,7 @@ for (const name of ["rapfi/vcf-rapfi-vcf-benchmark.js", "rapfi/vcf-rapfi-vcf-wor
 assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback must support board wheel");
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
-assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-record-formats")
+assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-import-labels")
   && files.html.includes("rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
