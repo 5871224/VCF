@@ -30,6 +30,21 @@ extern "C" bool rapfiCheck(void* ptr,int p)
     return static_cast<Board*>(ptr)->checkForbiddenPoint(Pos(p%15,p/15));
 }
 
+// Same root gate as Rapfi's actual checkForbiddenPoint: count only calls
+// that would enter the recursive branch, not simple overlines/double fours.
+extern "C" bool rapfiSuspectThree(void* ptr,int p)
+{
+    const auto& b=*static_cast<Board*>(ptr);
+    const auto& c=b.cell(Pos(p%15,p/15));
+    if(c.piece!=EMPTY||c.pattern4[BLACK]!=FORBID)return false;
+    int fours=0;
+    for(int d=0;d<4;++d){
+        auto pat=c.pattern2x[d].patBlack;
+        if(pat==OL)return false;
+        if((pat==B4||pat==F4)&&++fours>=2)return false;
+    }
+    return true;
+}
 static uint64_t mix(uint64_t h,uint64_t v){return (h^v)*1099511628211ull;}
 
 extern "C" uint64_t rapfiFingerprint(void* ptr,const uint8_t* flat)
