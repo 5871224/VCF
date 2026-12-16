@@ -48,8 +48,7 @@ for (const name of ["vcf-batch-run", "vcf-batch-upload", "vcf-batch-cloud", "vcf
 assert.ok(source.includes('new Worker(asset("rapfi/vcf-bitboard-worker.js"))'), "batch uses independent worker");
 assert.match(source,/\.\.\.settings,\s*totalNodeLimit:\s*true,\s*variant/, "each benchmark variant uses the cumulative node cap");
 assert.ok(source.includes('callWorker("benchmarkFindVCF"'),"only the batch worker selects variants");
-assert.ok(source.includes('const variants = ["A", "G", "L", "M"]'),"batch includes original A and all optimized variants");
-assert.ok(source.includes('["A","G"]'),"default comparison includes A and G");
+assert.ok(source.includes('const variants = ["G", "L", "M"]'),"batch includes all three variants");
 assert.ok(source.includes('const offset=index%chosenVersions.length'),"rotate version order");
 assert.ok(source.includes("cloud.saveDocument(item.doc, item.fileName, destination)"), "cloud imports private 5DB");
 assert.ok(source.includes("descending = !descending"), "repeated table-heading clicks toggle sort order");

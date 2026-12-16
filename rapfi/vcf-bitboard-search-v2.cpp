@@ -264,23 +264,7 @@ static int distanceSearchV1SelfTest()
 
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSetForbiddenBenchmarkVariant(int variant)
 {
-    if (variant < 0 || variant > 3) return 0;
-    // Warm the selected lookup tables outside timed searches.
-    if (variant==3) {
-        static const bool warmed=[] {
-            std::array<uint8_t,BOARD_CELLS> board {};
-            ForbiddenExportResult result {};
-            return vcfAnalyzeForbiddenA(board.data(),CENTER,RENJU,0,&result)!=0;
-        }();
-        if (!warmed) return 0;
-    } else {
-        static const bool warmed=[] {
-            std::array<uint8_t,BOARD_CELLS> board {};
-            ForbiddenExportResult result {};
-            return vcfAnalyzeForbidden(board.data(),CENTER,RENJU,0,&result)!=0;
-        }();
-        if (!warmed) return 0;
-    }
+    if (variant < 0 || variant > 2) return 0;
     forbiddenBenchmarkVariant=variant;
     return 1;
 }
@@ -299,7 +283,7 @@ static int forbiddenBenchmarkSelfTest()
         Position p;p.load(board.data());
         for (int idx=0;idx<BOARD_CELLS;++idx) if (p.empty(idx)) {
             forbiddenBenchmarkVariant=0;const bool expected=fullLegal(p,idx,BLACK,RENJU);
-            for (int variant:{1,2,3}) {
+            for (int variant:{1,2}) {
                 forbiddenBenchmarkVariant=variant;
                 if (fullLegal(p,idx,BLACK,RENJU)!=expected) return 1;
             }
@@ -313,7 +297,7 @@ static int forbiddenBenchmarkSelfTest()
     uint16_t baseLen=0;SearchStats baseStats {};
     forbiddenBenchmarkVariant=0;
     int expected=vcfBbFindDistanceV1(board.data(),BLACK,RENJU,0,2,15,100000,baseline.data(),&baseLen,MAX_ROUTE_PLY,&baseStats);
-    for (int variant:{1,2,3}) {
+    for (int variant:{1,2}) {
         forbiddenBenchmarkVariant=variant;
         std::array<uint8_t,MAX_ROUTE_PLY> moves {};
         uint16_t len=0;SearchStats stats {};
