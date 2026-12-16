@@ -72,6 +72,10 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
         return false;
     if (rule != RENJU || side != BLACK)
         return true;
+    if (forbiddenBenchmarkVariant == 3) {
+        ForbiddenExportResult result {};
+        return vcfAnalyzeForbiddenA(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;
+    }
     if (forbiddenBenchmarkVariant == 1) {
         // L: four centered windows, edge fallback to G.
         if (idx%15>=2 && idx%15<=12 && idx/15>=2 && idx/15<=12) {

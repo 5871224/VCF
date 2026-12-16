@@ -1008,7 +1008,7 @@ async function init(url, runSmokeCheck = true) {
       selfTestMode: runSmokeCheck ? "smoke" : "skipped",
       searchV2SelfTest: "ci-only",
       optimizedV3: Boolean(api.findModeV3),
-      benchmarkVariants: api.setForbiddenBenchmarkVariant ? ["G", "L", "M"] : [],
+      benchmarkVariants: api.setForbiddenBenchmarkVariant ? ["A", "G", "L", "M"] : [],
     };
   })();
   return readyPromise;
@@ -1076,7 +1076,7 @@ async function handleRequest(id, type, data) {
         result = true;
         break;
       case "benchmarkFindVCF": {
-        const variant = {G: 0, L: 1, M: 2}[data?.variant];
+        const variant = {G: 0, L: 1, M: 2, A: 3}[data?.variant];
         if (!Number.isInteger(variant) || !api.setForbiddenBenchmarkVariant ||
             api.setForbiddenBenchmarkVariant(variant) !== 1)
           throw new Error("測速引擎版本不支援");

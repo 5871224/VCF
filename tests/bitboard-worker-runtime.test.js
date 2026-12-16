@@ -61,7 +61,7 @@ function normalized(result) {
   if (initialized.selfTest !== 0 || initialized.selfTestMode !== "smoke") {
     throw new Error(`unexpected runtime smoke result: ${JSON.stringify(initialized)}`);
   }
-  if (JSON.stringify(initialized.benchmarkVariants) !== JSON.stringify(["G","L","M"]))
+  if (JSON.stringify(initialized.benchmarkVariants) !== JSON.stringify(["A","G","L","M"]))
     throw new Error("benchmark capability handshake failed");
   if (initialized.searchV2SelfTest !== "ci-only") {
     throw new Error("full search self-test is not CI-only");
@@ -76,7 +76,7 @@ function normalized(result) {
   // Dedicated benchmark RPC must match normal G and restore it after each call.
   const benchmarkRequest={...request,rules:2,mode:"single",maxVCF:1,distanceLimited:false};
   const originalBenchmark=normalized(await call("findVCF",benchmarkRequest));
-  for(const variant of ["G","L","M"]){
+  for(const variant of ["A","G","L","M"]){
     const result=normalized(await call("benchmarkFindVCF",{...benchmarkRequest,variant}));
     if(JSON.stringify(result)!==JSON.stringify(originalBenchmark))
       throw new Error("benchmark variant result mismatch: "+variant);
