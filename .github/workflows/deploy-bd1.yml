@@ -327,10 +327,11 @@ jobs:
 
           check_file() {
             rel="$1"
+            query="${2:-sync_verify=$VCF_SHA}"
             remote="$(mktemp)"
             curl -k -fLsS --retry 3 \
               -H 'Cache-Control: no-cache' \
-              "https://www.renju.org.tw/BD1/$rel?sync_verify=$VCF_SHA" \
+              "https://www.renju.org.tw/BD1/$rel?$query" \
               -o "$remote"
             local_sha="$(sha256sum "_site/$rel" | awk '{print $1}')"
             remote_sha="$(sha256sum "$remote" | awk '{print $1}')"
@@ -345,6 +346,13 @@ jobs:
           check_file rapfi/engine/vcf-bitboard-engine.js
           check_file rapfi/engine/vcf-bitboard-engine.wasm
           check_file rapfi/vcf-5db-cloud.js
+          check_file rapfi/vcf-batch-benchmark.js
+          # Verify the exact versioned URLs used by real browsers as well.
+          asset_rev="$(grep -oE 'vcf-bitboard-main\.js\?v=[A-Za-z0-9._-]+' _site/index.html | head -n1 | cut -d= -f2)"
+          test -n "$asset_rev"
+          for rel in rapfi/vcf-bitboard-main.js rapfi/vcf-batch-benchmark.js rapfi/vcf-bitboard-worker.js rapfi/engine/vcf-bitboard-engine.js rapfi/engine/vcf-bitboard-engine.wasm; do
+            check_file "$rel" "v=$asset_rev"
+          done
 
           # Removed artifacts must be absent from the public site, not merely
           # absent from the newly uploaded allowlist.

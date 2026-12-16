@@ -61,6 +61,8 @@ function normalized(result) {
   if (initialized.selfTest !== 0 || initialized.selfTestMode !== "smoke") {
     throw new Error(`unexpected runtime smoke result: ${JSON.stringify(initialized)}`);
   }
+  if (JSON.stringify(initialized.benchmarkVariants) !== JSON.stringify(["G","L","M"]))
+    throw new Error("benchmark capability handshake failed");
   if (initialized.searchV2SelfTest !== "ci-only") {
     throw new Error("full search self-test is not CI-only");
   }

@@ -54,6 +54,16 @@ assert.ok(source.includes("cloud.saveDocument(item.doc, item.fileName, destinati
 assert.ok(source.includes("descending = !descending"), "repeated table-heading clicks toggle sort order");
 assert.ok(source.includes("index + 1"), "folder-selected rows show sequential ordinals");
 const benchmarkHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const versionedScripts = ["vcf-bitboard-main.js","vcf-bitboard-engine.js","vcf-batch-benchmark.js"];
+const revisions = versionedScripts.map(name => {
+  const marker = name + "?v=";
+  const index = benchmarkHtml.indexOf(marker);
+  assert.ok(index >= 0, name + " must have a resource version");
+  return benchmarkHtml.slice(index + marker.length).split('"')[0];
+});
+assert.ok(revisions.every(v => v && v === revisions[0]), "benchmark UI, bridge and engine share a single revision");
+assert.ok(source.includes("initialized?.benchmarkVariants?.includes(v)"), "reject stale Worker/Wasm before running any puzzle");
+assert.ok(source.includes("new URL(batchScriptURL || document.baseURI"), "worker assets use the exact batch UI revision");
 assert.ok(!benchmarkHtml.includes('id="vcf-batch-filter"'), "batch UI has no unused search field");
 assert.ok(!source.includes("vcf-batch-filter"), "batch logic never reads or binds an obsolete search input");
 assert.ok(source.includes('$("vcf-batch-folder").disabled = busy;'),

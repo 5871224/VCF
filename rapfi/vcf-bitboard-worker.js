@@ -1008,6 +1008,7 @@ async function init(url, runSmokeCheck = true) {
       selfTestMode: runSmokeCheck ? "smoke" : "skipped",
       searchV2SelfTest: "ci-only",
       optimizedV3: Boolean(api.findModeV3),
+      benchmarkVariants: api.setForbiddenBenchmarkVariant ? ["G", "L", "M"] : [],
     };
   })();
   return readyPromise;

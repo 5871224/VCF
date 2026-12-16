@@ -1,6 +1,7 @@
 "use strict";
 (function initVCFBatchBenchmark(global) {
   const panel = document.getElementById("vcf-tab-panel-benchmark");
+  const batchScriptURL = document.currentScript?.src || "";
   if (!panel) return;
   const $ = id => document.getElementById(id);
   const COLS = "ABCDEFGHJKLMNOP";
@@ -204,7 +205,7 @@
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
         "</td><td>" + escapeHtml(item.fileName) + "</td><td>" + escapeHtml(item.title) +
         "</td><td>" + escapeHtml(combined(item,"status")) +
-        (entries.length>1&&!comparable(entries)?"（結果差異）":"") + "</td><td>" +
+        (entries.filter(r=>!r.error).length>1&&!comparable(entries.filter(r=>!r.error))?"（結果差異）":"") + "</td><td>" +
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
         escapeHtml(combined(item,"nodes")) + "</td></tr>";
     }).join("");
@@ -355,8 +356,11 @@
     });
   }
   async function openWorker() {
-    const src = document.querySelector('script[src*="vcf-bitboard-main.js"]')?.src || document.baseURI;
-    const rev = new URL(src, document.baseURI).searchParams.get("v");
+    // Use the revision of this exact UI script, not a separately cached bridge.
+    const rev = new URL(batchScriptURL || document.baseURI, document.baseURI).searchParams.get("v");
+    const bridge = document.querySelector('script[src*="vcf-bitboard-main.js"]')?.src;
+    if (!rev || !bridge || new URL(bridge, document.baseURI).searchParams.get("v") !== rev)
+      throw new Error("測速資源版本不一致，請重新整理網頁");
     const asset = path => {
       const url = new URL(path, document.baseURI);
       if (rev) url.searchParams.set("v", rev);
@@ -368,7 +372,9 @@
       pending.clear();
       closeWorker();
     };
-    await callWorker("init", { moduleURL: asset("rapfi/engine/vcf-bitboard-engine.js"), runSmokeCheck: false });
+    const initialized = await callWorker("init", { moduleURL: asset("rapfi/engine/vcf-bitboard-engine.js"), runSmokeCheck: false });
+    if (!variants.every(v => initialized?.benchmarkVariants?.includes(v)))
+      throw new Error("測速引擎版本不相容，請重新整理網頁");
   }
   async function runSelected() {
     const queue = currentItems().filter(item => selected.has(item.key));
