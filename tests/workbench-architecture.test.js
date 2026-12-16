@@ -93,6 +93,33 @@ lacks("deploy",["https://587.renju.org.tw/"]);
 assert.ok(files.html.indexOf("棋盤操作") < files.html.indexOf('<h3 class="vcf-section-title">分析'), "board controls must appear first");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') > files.html.indexOf('id="btn-multi-vcf"'), "playback must follow multi VCF");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') < files.html.indexOf('id="btn-block-vcf"'), "playback belongs inside multi VCF");
+
+has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261216-compact-playback"]);
+lacks("html", ['id="vcf-calculation-badge"', 'id="vcf-calculation-navigation-state"', 'class="vcf-calculation-navigation-heading"', 'btn-import-camera-live', 'live-camera', 'LiveCamera', '手機拍照1']);
+has("html", ['id="btn-import-camera">手機拍照', 'btnImportCamera.addEventListener("click", () => openCameraPreview());', 'function captureCameraPreview()']);
+lacks("layout", ['getElementById("vcf-calculation-badge")', 'getElementById("vcf-calculation-navigation-state")']);
+// Execute the actual playback visibility and option synchronization function.
+const playbackStart = files.layout.indexOf("  function syncCalculationNavigation() {");
+const playbackEnd = files.layout.indexOf("  function renderCalculationDisplay(", playbackStart);
+assert.ok(playbackStart >= 0 && playbackEnd > playbackStart);
+const playback = {groups: [], groupIndex: 0, ply: 0};
+const panel = {hidden: true, classList: {toggle() {}}};
+const groupSelect = {options: [], replaceChildren() { this.options = []; }, appendChild(option) { this.options.push(option); }};
+const syncPlayback = new Function("calculationDisplay", "currentCalculationRoute", "calculationNavigation", "calcGroupSelect", "calcPrevGroupButton", "calcNextGroupButton", "calcPrevStepButton", "calcNextStepButton", "document", files.layout.slice(playbackStart, playbackEnd) + "\nreturn syncCalculationNavigation;")(
+  playback, () => playback.groups[playback.groupIndex] || [], panel, groupSelect, {}, {}, {}, {}, {createElement() { return {}; }});
+syncPlayback();
+assert.equal(panel.hidden, true);
+playback.groups = [[1, 2, 3], [4]];
+syncPlayback();
+assert.equal(panel.hidden, false);
+assert.deepEqual(groupSelect.options.map(o => o.textContent), ["共 2 組｜第 1 組（3 手）", "共 2 組｜第 2 組（1 手）"]);
+playback.groups = [[1], [2, 3]];
+syncPlayback();
+assert.equal(groupSelect.options[0].textContent, "共 2 組｜第 1 組（1 手）");
+playback.groups = [];
+syncPlayback();
+assert.equal(panel.hidden, true);
+
 lacks("html", ['id="btn-rapfi-vcf-benchmark"', "vcf-rapfi-vcf-benchmark.js", "Rapfi VCF 計算"]);
 lacks("builder", ["vcf-rapfi-vcf-worker.js", "vcf-rapfi-vcf-benchmark.js", "rapfi-vcf-standalone"]);
 lacks("deploy", ["rapfi-vcf-cache", "Build standalone Rapfi VCF benchmark", "RapfiVCFStandaloneModule", "_rapfiStandaloneVCF", "test -s _site/rapfi/vcf-rapfi-vcf"]);
