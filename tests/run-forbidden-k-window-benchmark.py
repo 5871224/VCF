@@ -6,7 +6,7 @@ def replace_once(s,a,b):
     return s.replace(a,b)
 with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
     t=pathlib.Path(tmp)
-    for variant in ("G","K","L","M","N"):
+    for variant in ("G","K","L","M","N","O"):
         d=t/variant
         shutil.copytree(ROOT/"rapfi",d,ignore=shutil.ignore_patterns("*.wasm","*.js","*.mjs"))
         p=d/"vcf-bitboard-search-fast-part1.inc"
@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
             s=replace_once(s,"    WindowTable()\n    {","    WindowTable()\n    {\n        for(auto& ids:centered) ids.fill(WINDOW_COUNT);")
             s=replace_once(s,"                    const int bx =","                    centered[window.points[2]][direction] = uint16_t(count);\n                    const int bx =")
             p.write_text(s)
-        if variant=="N":
+        if variant in ("N","O"):
             # Preserve category numbers for all existing search logic.
             s=replace_once(s,"    WHITE5 = 5,","    WHITE5 = 5,\n    BLACK2 = 6,")
             s=replace_once(s,"        if (blackCount == 3)","        if (blackCount == 2) return BLACK2;\n        if (blackCount == 3)")
@@ -38,10 +38,47 @@ with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
                         entries[n-1].mask |= uint64_t(1) << (count & 63);
                         const int slot = byPointCount[idx]++;""")
             p.write_text(s)
+        if variant=="O":
+            # Same active categories as N. Precompute immutable window masks once.
+            s=replace_once(s,"    std::array<Window, WINDOW_COUNT> windows {};","    std::array<Window, WINDOW_COUNT> windows {};\n    std::array<std::array<uint64_t,BIT_WORDS>,WINDOW_COUNT> candidateMasks {};")
+            s=replace_once(s,"                        window.points[i] = uint8_t(idx);","                        window.points[i] = uint8_t(idx);\n                        candidateMasks[count][idx>>6] |= uint64_t(1) << (idx&63);")
+            s=replace_once(s,"    void clearActive()","""    mutable std::array<uint64_t,BIT_WORDS> forbiddenCandidates {};
+    mutable bool forbiddenCandidatesDirty = true;
+
+    std::array<uint64_t,BIT_WORDS> buildForbiddenCandidates() const
+    {
+        std::array<uint64_t,BIT_WORDS> mask {};
+        for(int word=0;word<WINDOW_BIT_WORDS;++word){
+            uint64_t bits=active[BLACK2][word]|active[BLACK3][word]|active[BLACK4][word];
+            while(bits){
+                int id=word*64+ctz64(bits);
+                for(int w=0;w<BIT_WORDS;++w) mask[w]|=WINDOW_TABLE.candidateMasks[id][w];
+                bits&=bits-1;
+            }
+        }
+        for(int w=0;w<BIT_WORDS;++w)mask[w]&=~(board.black[w]|board.white[w]);
+        return mask;
+    }
+    const std::array<uint64_t,BIT_WORDS>& getForbiddenCandidates() const
+    {
+        if(forbiddenCandidatesDirty){
+            forbiddenCandidates=buildForbiddenCandidates();
+            forbiddenCandidatesDirty=false;
+        }
+        return forbiddenCandidates;
+    }
+
+    void clearActive()""")
+            s=replace_once(s,"        blackCount.fill(0);","        forbiddenCandidatesDirty=true;\n        blackCount.fill(0);")
+            p.write_text(s)
         # All call sites have Position available; G still uses the original body.
         for p in d.glob("vcf-bitboard-search-*.inc"):
             s=p.read_text().replace("fullLegal(position.board,","fullLegal(position,").replace("fullLegal(original.board,","fullLegal(original,")
             if p.name=="vcf-bitboard-search-fast-part2.inc":
+                if variant=="O":
+                    s=replace_once(s,"            refresh(id);\n        }\n    }\n\n    bool empty","            refresh(id);\n        }\n        getForbiddenCandidates();\n    }\n\n    bool empty")
+                    s=replace_once(s,"        board.play(idx, side);","        forbiddenCandidatesDirty=true;\n        board.play(idx, side);")
+                    s=replace_once(s,"        board.undo(idx);","        board.undo(idx);\n        forbiddenCandidatesDirty=true;")
                 s=replace_once(s,"bool fullLegal(const Board &board, int idx, int side, int rule)\n{","bool fullLegal(const Position &position, int idx, int side, int rule)\n{\n    const Board& board=position.board;")
                 if variant!="G":
                     old="    ForbiddenExportResult result {};\n    return vcfAnalyzeForbidden(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;"
@@ -75,9 +112,14 @@ with tempfile.TemporaryDirectory(prefix="vcf-k-window-") as tmp:
             return vcfAnalyzeForbiddenPrechecked(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;
     }
     return true;"""
+                    if variant=="O":
+                        new="""    const auto& mask=position.getForbiddenCandidates();
+    if(!(mask[idx>>6] & (uint64_t(1) << (idx&63))))return true;
+    ForbiddenExportResult result {};
+    return vcfAnalyzeForbiddenPrechecked(board.cells.data(),idx,rule,0,&result)!=0&&!result.forbidden;"""
                     s=replace_once(s,old,new)
             p.write_text(s)
-        if variant in ("L","M","N"):
+        if variant in ("L","M","N","O"):
             p=d/"vcf-forbidden-api.h"
             with p.open("a") as f:f.write('\nextern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t*,int,int,int,ForbiddenExportResult*);\n')
             p=d/"vcf-pattern-engine-optimized.cpp"
@@ -97,8 +139,9 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
         exe=t/("bench-"+variant)
         print("BUILD",variant,flush=True)
         subprocess.run(["g++","-std=c++17","-O3","-DNDEBUG","-march=native","-I"+str(d),
-            *(["-DVCF_BENCH_WINDOW_M"] if variant in ("M","N") else []),
-            *(["-DVCF_BENCH_WINDOW_N"] if variant=="N" else []),
+            *(["-DVCF_BENCH_WINDOW_M"] if variant in ("M","N","O") else []),
+            *(["-DVCF_BENCH_WINDOW_N"] if variant in ("N","O") else []),
+            *(["-DVCF_BENCH_WINDOW_O"] if variant=="O" else []),
             str(ROOT/"tests/forbidden-k-window-benchmark.cpp"),
             *[str(d/f) for f in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")],
             "-o",str(exe)],check=True)
@@ -128,13 +171,14 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     def run(v,mode):
         out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
         print(v,mode,"\n"+out,flush=True)
-        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS ","RAPFI_DIFF "))]
+        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS ","RAPFI_DIFF ","MIXED "))]
     for mode in ("point","black"):
-        pts={v:run(v,mode) for v in ("G","K","L","M","N","J")}
+        pts={v:run(v,mode) for v in ("G","K","L","M","N","O","J")}
         assert pts["J"][-1]==pts["G"][-1]
-        for v in ("K","L","M","N"):
-            assert [x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts[v] if x[0]!="PASS"]==[x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts["G"] if x[0]!="PASS"]
+        for v in ("K","L","M","N","O"):
+            assert [x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY","MIXED") else x for x in pts[v] if x[0]!="PASS"]==[x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY","MIXED") else x for x in pts["G"] if x[0]!="PASS"]
         assert [x for x in pts["N"] if x[0]=="PASS"]==[x for x in pts["M"] if x[0]=="PASS"]
+        assert [x for x in pts["O"] if x[0]=="PASS"]==[x for x in pts["M"] if x[0]=="PASS"]
         for n in ("5","25","55"):
             for v,rows in pts.items():
                 if v=="J":
@@ -145,10 +189,15 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
             for kind in ("INIT","JUDGE","MOVE_UNDO","QUERY"):
                 med={v:statistics.median(float(x[-1]) for x in rows if x[0]==kind and x[1]==n) for v,rows in pts.items()}
                 print(kind+"_MEDIAN",mode,n,med,flush=True)
+            for q in ("1","2","4","8","16","32","64","all"):
+                med={v:statistics.median(float(x[-1]) for x in rows if x[0]=="MIXED" and x[1]==n and x[2]==q) for v,rows in pts.items()}
+                counts={v:sorted(set(int(x[-2]) for x in rows if x[0]=="MIXED" and x[1]==n and x[2]==q)) for v,rows in pts.items()}
+                print("MIXED_MEDIAN",mode,n,q,med,flush=True)
+                print("MIXED_COUNTS",mode,n,q,counts,flush=True)
         print("CORRECT",mode,pts["G"][-1],flush=True)
-    hard={v:[] for v in ("G","K","L","M","N")}
+    hard={v:[] for v in ("G","K","L","M","N","O")}
     for trial in range(15):
-        order=("G","K","L","M","N")
+        order=("G","K","L","M","N","O")
         for v in order[trial%len(order):]+order[:trial%len(order)]:
             hard[v].append(run(v,"hard"))
     base=[r[:-1] for r in hard["G"][0]]
