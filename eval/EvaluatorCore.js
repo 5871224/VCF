@@ -94,11 +94,9 @@ let cBoardSize = 15;
 
 if ("loadEvaluatorWebassembly" in self) {
 	loadEvaluatorWebassembly.call(this);
-	console.warn("loadEvaluatorWebassembly");
 }
 else if ("loadEvaluatorJScript" in self) {
 	loadEvaluatorJScript.call(this);
-	console.warn("loadEvaluatorJScript");
 }
 else throw new Error(`"loadEvaluatorWebassembly" && "loadEvaluatorJScript" not found`)
 

@@ -350,8 +350,16 @@ jobs:
           # Verify the exact versioned URLs used by real browsers as well.
           asset_rev="$(grep -oE 'vcf-bitboard-main\.js\?v=[A-Za-z0-9._-]+' _site/index.html | head -n1 | cut -d= -f2)"
           test -n "$asset_rev"
-          for rel in rapfi/vcf-bitboard-main.js rapfi/vcf-batch-benchmark.js rapfi/vcf-bitboard-worker.js rapfi/engine/vcf-bitboard-engine.js rapfi/engine/vcf-bitboard-engine.wasm; do
+          for rel in makevcf-generator-core.js eval/EvaluatorCore.js rapfi/vcf-bitboard-main.js rapfi/vcf-batch-benchmark.js rapfi/vcf-bitboard-worker.js rapfi/engine/vcf-bitboard-engine.js rapfi/engine/vcf-bitboard-engine.wasm; do
             check_file "$rel" "v=$asset_rev"
+          done
+          # Check actual browser response types, not only file bytes.
+          for query in "" "?v=$asset_rev"; do
+            for rel in rapfi/engine/vcf-bitboard-engine.wasm rapfi/engine/vcf-pattern-engine.wasm rapfi/engine/rapfi-single-simd128.wasm; do
+              mime="$(curl -k -fLsS -H 'Cache-Control: no-cache' -o /dev/null -w '%{content_type}' "https://www.renju.org.tw/BD1/$rel$query")"
+              echo "$rel$query Content-Type: $mime"
+              test "${mime%%;*}" = application/wasm
+            done
           done
 
           # Removed artifacts must be absent from the public site, not merely

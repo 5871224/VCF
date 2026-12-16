@@ -53,6 +53,7 @@ const context = {
   },
   document: {
     baseURI: "https://example.test/VCF/",
+    currentScript: { src: "https://example.test/VCF/makevcf-generator-core.js?v=test-revision" },
     getElementById(id) { return id === "vcf-multi-pruning" ? pruningSelect : null; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
@@ -74,11 +75,11 @@ vm.runInContext(source, context, { filename: "makevcf-generator-core.js" });
   if (engine.backend !== "bitboard-generator-worker") {
     throw new Error(`unexpected generator backend: ${engine.backend}`);
   }
-  if (!engine.worker || !engine.worker.url.endsWith("/rapfi/vcf-bitboard-worker.js")) {
+  if (!engine.worker || !engine.worker.url.endsWith("/rapfi/vcf-bitboard-worker.js?v=test-revision")) {
     throw new Error(`unexpected worker URL: ${engine.worker && engine.worker.url}`);
   }
   const initCall = calls.find(call => call.type === "init");
-  if (!initCall?.data?.moduleURL?.endsWith("/rapfi/engine/vcf-bitboard-engine.js")) {
+  if (!initCall?.data?.moduleURL?.endsWith("/rapfi/engine/vcf-bitboard-engine.js?v=test-revision")) {
     throw new Error(`unexpected module URL: ${initCall?.data?.moduleURL}`);
   }
 
