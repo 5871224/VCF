@@ -2183,13 +2183,24 @@ document.getElementById("btn-continue").addEventListener("click", () => {
   else setStatus("尚未搜索過，請先點計算");
 });
 
-document.getElementById("btn-clear-vcf").addEventListener("click", () => {
+function clearVCFAnalysisState() {
   window._clearVCF();
   window._clearAnalysis();
   lastVCFMoves = null;
   resetVcfGroups();
   document.getElementById("btn-block-vcf").disabled = true;
+}
+
+document.getElementById("btn-clear-vcf").addEventListener("click", () => {
+  clearVCFAnalysisState();
   setStatus("路線與分析已清除");
+});
+
+window.addEventListener("vcf-workspace-mode-changed", event => {
+  if (event.detail?.source === "5db-import") {
+    lastParam = null;
+    clearVCFAnalysisState();
+  }
 });
 
 document.getElementById("btn-clear").addEventListener("click", () => {
@@ -5036,7 +5047,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/vcf-static-annotations.js?v=20261009-cloud2"></script>
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261216-p6"></script>
-<script src="rapfi/rapfi-workbench-header.js?v=20261216-new-workspace-title"></script>
+<script src="rapfi/rapfi-workbench-header.js?v=20261216-clear-loaded-marks"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>

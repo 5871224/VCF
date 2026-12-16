@@ -593,6 +593,12 @@
             while (pending.length) {
               const node = pending.pop();
               node.marks = [];
+              // Older records can also embed board labels in the comment field.
+              // Preserve the comment following the marker separator.
+              if (typeof node.text === "string" && node.text.startsWith("@BTXT@")) {
+                const separator = node.text.indexOf("\b");
+                node.text = separator < 0 ? "" : node.text.slice(separator + 1);
+              }
               for (const child of node.children) pending.push(child);
             }
           }

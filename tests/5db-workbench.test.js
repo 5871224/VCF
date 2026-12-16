@@ -83,6 +83,17 @@ function createWorkbench(savedDisk = null) {
     assert.equal(node.marks.length,0,"all branches must be cleared");
     pending.push(...node.children);
   }
+  const legacy = JSON.parse(JSON.stringify(saved));
+  legacy.root.text = "@BTXT@00A\b根盤面注釋";
+  legacy.root.children[0].text = "@BTXT@12B";
+  legacy.root.children[0].children[1].text = "@BTXT@34C\b分支注釋";
+  assert.equal(await next.import5DBDocument(legacy), true);
+  const clean = next.export5DBDocument();
+  assert.equal(clean.root.text, "根盤面注釋");
+  assert.equal(clean.root.children[0].text, "");
+  assert.equal(clean.root.children[0].children[1].text, "分支注釋");
+  assert.equal(legacy.root.text, "@BTXT@00A\b根盤面注釋", "loading does not mutate original file");
+  assert.equal(await next.import5DBDocument(FiveDB.decode(bytes)), true);
   const restore = createWorkbench();
   await new Promise(setImmediate);
   assert.equal(await restore.win.VCFWorkbenchRecord.import5DBDocument(FiveDB.decode(bytes), {preserveMarks:true}),true);
