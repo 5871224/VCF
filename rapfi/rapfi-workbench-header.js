@@ -903,21 +903,25 @@
     if (!panel) return false;
     const exportButton = panel.querySelector("#bb-export-file");
     const exportStatus = panel.querySelector("#bb-export-status");
+    const exportFormat = panel.querySelector("#bb-export-format");
     const syncExportMode = () => {
       const workspace = global.VCFWorkbenchRecord?.workspace?.() || {};
-      exportButton.textContent = "匯出 5DB";
+      exportButton.textContent = "匯出 " + (exportFormat?.value || "5db").toUpperCase();
       exportButton.disabled = !workspace.mode;
     };
+    exportFormat?.addEventListener("change", syncExportMode);
     exportButton.addEventListener("click", () => {
       exportButton.disabled = true;
-      exportStatus.textContent = "正在建立 5DB……";
+      const format = exportFormat?.value || "5db";
+      exportStatus.textContent = "正在建立 " + format.toUpperCase() + "……";
       try {
         const documentData = global.VCFWorkbenchRecord.export5DBDocument();
-        const bytes = global.FiveDB.encode(documentData);
-        downloadBytes(bytes, "5db-" + timestampName() + ".5db");
-        exportStatus.textContent = "已匯出 5DB 1.0（" + bytes.length.toLocaleString() + " bytes）";
+        const rule = Number(document.querySelector('input[name="rules"]:checked')?.value ?? 2);
+        const bytes = format === "5db" ? global.FiveDB.encode(documentData) : global.VCFLegacyRecordFormats.encode(documentData, format, rule);
+        downloadBytes(bytes, format + "-" + timestampName() + "." + format);
+        exportStatus.textContent = "已匯出 " + format.toUpperCase() + "（" + bytes.length.toLocaleString() + " bytes）";
       } catch (error) {
-        console.error("匯出 5DB 失敗", error);
+        console.error("匯出棋譜失敗", error);
         exportStatus.textContent = error?.message || String(error);
       } finally {
         syncExportMode();

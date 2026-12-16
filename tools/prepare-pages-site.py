@@ -43,6 +43,7 @@ RAPFI_FILES = [
     "rapfi-workbench-header.js",
     "vcf-record-tools.js",
     "5db-format.js",
+    "vcf-legacy-record-formats.js",
     "vcf-static-annotations.js",
 ]
 

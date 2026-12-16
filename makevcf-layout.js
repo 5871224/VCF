@@ -217,15 +217,14 @@
   }
 
   async function loadRecordBytes(rawBytes, fileName = "棋譜.5db") {
-    if (!/\.5db$/i.test(String(fileName || ""))) {
-      throw new Error("只接受 5DB 1.0（.5db），不支援舊版棋譜格式");
-    }
-    const doc = window.FiveDB.decode(rawBytes);
+    const format = String(fileName || "").match(/\.(5db|db|lib)$/i)?.[1].toLowerCase();
+    if (!format) throw new Error("只接受 5DB、DB、LIB 棋譜");
+    const doc = format === "5db" ? window.FiveDB.decode(rawBytes) : window.VCFLegacyRecordFormats.decode(rawBytes, format);
     const loaded = await window.VCFWorkbenchRecord?.import5DBDocument?.(doc);
     if (!loaded) throw new Error("5DB 棋譜無法載入工作台");
     const info = window.FiveDB.validate(doc);
-    reportRecordImport("5DB", fileName, info.nodeCount, doc.currentPath.length);
-    return { format: "5DB", nodeCount: info.nodeCount, currentPly: doc.currentPath.length };
+    reportRecordImport(format.toUpperCase() + (format === "5db" ? "" : " → 5DB"), fileName, info.nodeCount, doc.currentPath.length);
+    return { format: format.toUpperCase(), nodeCount: info.nodeCount, currentPly: doc.currentPath.length };
   }
 
   async function loadRecordFile(file) {
