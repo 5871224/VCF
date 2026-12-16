@@ -30,13 +30,13 @@ static bool legalG(const Position& p,int idx,int side=1,int rule=2){
     ForbiddenExportResult r{};
     return vcfAnalyzeForbidden(p.board.cells.data(),idx,rule,0,&r)&&!r.forbidden;
 }
-static TestBoard generate(int n){
+static TestBoard generate(int n,bool blackOnly){
     TestBoard b{};Position p;p.load(b.data());
     for(int i=0;i<n;++i){
-        int side=i%2+1; bool ok=false;
+        int side=blackOnly?1:i%2+1; bool ok=false;
         for(int j=0;j<5000;++j){
             int k=rng()%225;
-            if(!legalG(p,k,side))continue;
+            if(!p.empty(k)||(!blackOnly&&!legalG(p,k,side)))continue;
             // Exclude five-or-longer positions.
             bool five=false;
             for(int d=0;d<4;++d){int count=1;
@@ -60,11 +60,12 @@ int main(int argc,char**argv){
     // Warm pattern tables outside timed loops.
     TestBoard zero{}; Position warm;warm.load(zero.data());legalG(warm,112);
     const std::string mode=argc>1?argv[1]:"point";
-    if(mode=="point"){
+    if(mode=="point"||mode=="black"){
+        const bool blackOnly=mode=="black";
         uint64_t checks=0;
         for(int n:{5,25,55}){
             std::vector<Position> ps(1500);
-            for(auto& p:ps){auto b=generate(n);p.load(b.data());}
+            for(auto& p:ps){auto b=generate(n,blackOnly);p.load(b.data());}
             for(auto& p:ps){
                 const auto orig=p.board.cells;
                 const auto counts=p.blackCount;
@@ -78,6 +79,16 @@ int main(int argc,char**argv){
                 require(p.board.cells==orig&&p.blackCount==counts);
                 verify();
             }
+            uint64_t eligible=0, total=0;
+            for(const auto& p:ps)for(int k=0;k<225;++k)if(p.empty(k)){
+                unsigned nearby=0;
+                for(int d=0;d<4;++d)for(int z:{-2,-1,1,2}){
+                    int x=k%15+z*DX[d],y=k/15+z*DY[d];
+                    if(x>=0&&x<15&&y>=0&&y<15&&p.board.cells[y*15+x]==1)++nearby;
+                }
+                eligible+=nearby>=2;++total;
+            }
+            std::cout<<"PASS "<<n<<" "<<eligible<<" "<<total<<"\n";
             const int repeats=3;
             for(int trial=0;trial<7;++trial){
                 uint64_t count=0, calls=0;
@@ -88,6 +99,17 @@ int main(int argc,char**argv){
                     }
                 auto stop=std::chrono::steady_clock::now();benchSink+=count;
                 std::cout<<"POINT "<<n<<" "<<calls<<" "<<count<<" "<<
+                    std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+            }
+            for(int trial=0;trial<7;++trial){
+                uint64_t count=0;
+                auto start=std::chrono::steady_clock::now();
+                for(int r=0;r<repeats;++r)for(const auto& saved:ps){
+                    Position p;p.load(saved.board.cells.data());
+                    for(int k=0;k<225;++k)if(p.empty(k))count+=fullLegal(p,k,1,2);
+                }
+                auto stop=std::chrono::steady_clock::now();benchSink+=count;
+                std::cout<<"SCAN "<<n<<" "<<ps.size()*repeats<<" "<<count<<" "<<
                     std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
             }
         }
