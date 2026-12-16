@@ -73,8 +73,8 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     # Build the pinned release using its own CMake target; only protocol
     # main is replaced. Both engine families use O3/native, without LTO.
     upstream=pathlib.Path(os.environ["RAPFI_UPSTREAM"]).resolve()
-    source=t/"rapfi-release"
-    shutil.copytree(upstream/"Rapfi",source)
+    shutil.copytree(upstream,t/"rapfi-release",ignore=shutil.ignore_patterns(".git"))
+    source=t/"rapfi-release"/"Rapfi"
     shutil.copyfile(ROOT/"tests/rapfi-window-benchmark-bridge.cpp",source/"main.cpp")
     g=t/"G"
     objs=[]
