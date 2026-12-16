@@ -15,22 +15,7 @@
 #undef vcfLookupBenchmark
 #undef vcfPatternSelfTest
 
-#pragma pack(push, 1)
-struct ForbiddenExportResult {
-    uint8_t forbidden;
-    uint8_t forbiddenType;
-    uint8_t realThreeDirections;
-    uint8_t reserved;
-};
-#pragma pack(pop)
-
-static_assert(sizeof(ForbiddenExportResult) == 4, "ForbiddenExportResult must remain a 4-byte ABI");
-
-extern "C" int vcfAnalyzeForbidden(const uint8_t *board,
-                                     int idx,
-                                     int rule,
-                                     int method,
-                                     ForbiddenExportResult *out);
+#include "vcf-forbidden-api.h"
 extern "C" int vcfAnalyzePoint(const uint8_t *board,
                                 int idx,
                                 int side,
@@ -101,30 +86,135 @@ int offsetFromVariableBit(int bit)
     return bit < MAX_HALF ? bit - MAX_HALF : bit - MAX_HALF + 1;
 }
 
-uint32_t encodeRenjuBlackDirectionKey(const uint8_t *board, int idx, int direction)
+// Geometry is constant for a 15x15 board. A key uses the contiguous
+// in-board variable slots and a precomputed contribution from wall slots.
+// No coordinates, bounds checks, Line construction or relative-color
+// branches inside the hot direction loop.
+constexpr std::array<uint16_t, 10> FAST_POW3 {
+    1, 3, 9, 27, 81, 243, 729, 2187, 6561, 19683
+};
+struct DirectionKeyGeometry {
+    std::array<uint8_t, 10> indices {};
+    uint16_t blockedKey = 0;
+    uint8_t begin = 10;
+    uint8_t end = 0;
+};
+
+template<int Half>
+constexpr auto makeDirectionKeyGeometry()
 {
-    const int x0 = idx % BOARD_SIZE;
-    const int y0 = idx / BOARD_SIZE;
-    uint32_t key = 0;
-    int bit = 0;
+    std::array<std::array<DirectionKeyGeometry, 4>, BOARD_CELLS> result {};
+    for (int idx = 0; idx < BOARD_CELLS; ++idx)
+        for (int direction = 0; direction < 4; ++direction) {
+            auto &g = result[idx][direction];
+            for (int bit = 0; bit < Half * 2; ++bit) {
+                const int offset = bit < Half ? bit - Half : bit - Half + 1;
+                const int x = idx % BOARD_SIZE + DX[direction] * offset;
+                const int y = idx / BOARD_SIZE + DY[direction] * offset;
+                if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) {
+                    g.indices[bit] = uint8_t(y * BOARD_SIZE + x);
+                    if (g.begin > bit)
+                        g.begin = uint8_t(bit);
+                    g.end = uint8_t(bit + 1);
+                }
+                else
+                    g.blockedKey += uint16_t(2 * FAST_POW3[bit]);
+            }
+        }
+    return result;
+}
 
-    for (int offset = -MAX_HALF; offset <= MAX_HALF; offset++) {
-        if (offset == 0)
-            continue;
+template<int Half>
+constexpr auto DIRECTION_KEY_GEOMETRY = makeDirectionKeyGeometry<Half>();
 
-        const int x = x0 + DX[direction] * offset;
-        const int y = y0 + DY[direction] * offset;
-        uint8_t cell = WHITE;
-        if (inBoard(x, y))
-            cell = board[y * BOARD_SIZE + x];
+template<uint8_t Side>
+inline unsigned fastDigit(uint8_t cell)
+{
+    if constexpr (Side == BLACK)
+        return cell > BLACK ? 2U : unsigned(cell);
+    return cell == EMPTY ? 0U : cell == WHITE ? 1U : 2U;
+}
 
-        if (cell == BLACK)
-            key += POW3[bit];
-        else if (cell != EMPTY)
-            key += POW3[bit] * 2;
-        bit++;
+template<int Half, uint8_t Side>
+uint32_t encodeDirectionKeyFast(const uint8_t *board, int idx, int direction)
+{
+    const auto &g = DIRECTION_KEY_GEOMETRY<Half>[idx][direction];
+    uint32_t key = g.blockedKey;
+    // Interior slots form a fixed-size loop that the compiler can unroll.
+    if (g.begin == 0 && g.end == Half * 2) {
+        for (int bit = 0; bit < Half * 2; ++bit)
+            key += fastDigit<Side>(board[g.indices[bit]]) * FAST_POW3[bit];
+    }
+    else {
+        for (int bit = g.begin; bit < g.end; ++bit)
+            key += fastDigit<Side>(board[g.indices[bit]]) * FAST_POW3[bit];
     }
     return key;
+}
+
+uint32_t encodeRenjuBlackDirectionKey(const uint8_t *board, int idx, int direction)
+{
+    return encodeDirectionKeyFast<5, BLACK>(board, idx, direction);
+}
+
+constexpr uint8_t ROOT_PATTERN_MASK = 0x0f;
+constexpr uint8_t ROOT_OVERLINE = 0x10;
+constexpr uint8_t ROOT_SAME_LINE_DOUBLE_FOUR = 0x20;
+
+// Only Renju black OL conflates two distinct patterns. Resolve that
+// ambiguity once per key, rather than calling countLine at every point.
+const std::array<uint8_t, TERNARY_KEY_COUNT>& renjuBlackRootTable()
+{
+    static const auto table = [] {
+        std::array<uint8_t, TERNARY_KEY_COUNT> result {};
+        const ModeTables &mode = MODES[modeIndex(RENJU, BLACK)];
+        for (uint32_t key = 0; key < TERNARY_KEY_COUNT; ++key) {
+            uint8_t value = mode.ternaryTable[key];
+            if (value == OL) {
+                const Line line = decodeTernaryLine(key, mode.variableCells);
+                value |= countLine(line).realLen >= 6
+                    ? ROOT_OVERLINE : ROOT_SAME_LINE_DOUBLE_FOUR;
+            }
+            result[key] = value;
+        }
+        return result;
+    }();
+    return table;
+}
+
+using DirectionKeys = std::array<uint32_t, 4>;
+
+template<int Half, uint8_t Side>
+PointResult classifyPointFastImpl(const uint8_t *board, int idx, int rule,
+                                 DirectionKeys *keys)
+{
+    PointResult point;
+    const bool renjuBlack = rule == RENJU && Side == BLACK;
+    const uint8_t *table = renjuBlack ? renjuBlackRootTable().data()
+        : MODES[modeIndex(rule, Side)].ternaryTable.data();
+    for (int d = 0; d < 4; ++d) {
+        const uint32_t key = encodeDirectionKeyFast<Half, Side>(board, idx, d);
+        if (keys)
+            (*keys)[d] = key;
+        const uint8_t value = table[key];
+        point.directions[d] = value & ROOT_PATTERN_MASK;
+        if ((value & ROOT_OVERLINE) || (rule == STANDARD && value == OL))
+            point.actualOverlineMask |= uint8_t(1U << d);
+        if (value & ROOT_SAME_LINE_DOUBLE_FOUR)
+            point.sameLineDoubleFourMask |= uint8_t(1U << d);
+    }
+    point.pattern4 = combinePattern4(point.directions, rule, Side);
+    return point;
+}
+
+PointResult classifyPointFast(const uint8_t *board, int idx, int side, int rule,
+                              DirectionKeys *keys = nullptr)
+{
+    if (side == BLACK)
+        return rule == FREESTYLE ? classifyPointFastImpl<4, BLACK>(board, idx, rule, keys)
+                                 : classifyPointFastImpl<5, BLACK>(board, idx, rule, keys);
+    return rule == FREESTYLE ? classifyPointFastImpl<4, WHITE>(board, idx, rule, keys)
+                             : classifyPointFastImpl<5, WHITE>(board, idx, rule, keys);
 }
 
 const RecursiveLineInfo &recursiveLineInfoForKey(uint32_t key)
@@ -293,7 +383,8 @@ RecursiveDoubleThreeResult verifyDoubleThreePlacedMutable(
 
 ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board,
                                          int idx,
-                                         const PointResult &analysis)
+                                         const PointResult &analysis,
+                                         const DirectionKeys *keys = nullptr)
 {
     board[idx] = BLACK;
 
@@ -303,7 +394,9 @@ ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board
         if (pattern != F3 && pattern != F3S)
             continue;
 
-        const RecursiveLineInfo &line = recursiveLineInfo(board.data(), idx, direction);
+        const RecursiveLineInfo &line = keys
+            ? recursiveLineInfoForKey((*keys)[direction])
+            : recursiveLineInfo(board.data(), idx, direction);
         if (line.openFourMask) {
             point.openFourMasks[direction] = line.openFourMask;
             point.suspectDirectionMask |= uint8_t(1U << direction);
@@ -319,16 +412,94 @@ ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board
     return {false, FORBID_FAKE, verified.realThreeDirections};
 }
 
+// Precompute the valid 16 positions (four directions, +/-1 and +/-2).
+// Fewer than two nearby black stones cannot make any forbidden pattern,
+// or an exact five, so the complete forbidden-result ABI is preserved.
+struct NearbyBlackPoints {
+    std::array<uint8_t, 16> indices {};
+    uint8_t count = 0;
+};
+
+constexpr auto makeNearbyBlackTable()
+{
+    std::array<NearbyBlackPoints, BOARD_CELLS> table {};
+    for (int idx = 0; idx < BOARD_CELLS; ++idx) {
+        auto &points = table[idx];
+        for (int distance = 1; distance <= 2; ++distance)
+            for (int direction = 0; direction < 4; ++direction)
+                for (int sign : {-1, 1}) {
+                    const int x = idx % BOARD_SIZE + sign * distance * DX[direction];
+                    const int y = idx / BOARD_SIZE + sign * distance * DY[direction];
+                    if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE)
+                        points.indices[points.count++] = uint8_t(y * BOARD_SIZE + x);
+                }
+    }
+    return table;
+}
+
+constexpr auto NEARBY_BLACK_POINTS = makeNearbyBlackTable();
+
+bool hasTwoNearbyBlack(const uint8_t *board, int idx)
+{
+    const auto &points = NEARBY_BLACK_POINTS[idx];
+    unsigned count = 0;
+    for (unsigned i = 0; i < points.count; ++i)
+        if (board[points.indices[i]] == BLACK && ++count == 2)
+            return true;
+    return false;
+}
+
+// The pure forbidden path does not need a complete combined pattern.
+// Preserve the exact exported type/count and rule priority: five first,
+// then actual overline, double four, then true/false double three.
+ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx)
+{
+    const auto &table = renjuBlackRootTable();
+    DirectionKeys keys {};
+    PointResult point;
+    uint8_t flags = 0;
+    unsigned fours = 0, threes = 0;
+    for (int d = 0; d < 4; ++d) {
+        const uint32_t key = encodeRenjuBlackDirectionKey(board, idx, d);
+        keys[d] = key;
+        const uint8_t value = table[key];
+        const uint8_t pattern = value & ROOT_PATTERN_MASK;
+        if (pattern == F5)
+            return {false, FORBID_LEGAL_FIVE, 0};
+        flags |= value;
+        fours += pattern == B4 || pattern == F4;
+        threes += pattern == F3 || pattern == F3S;
+        point.directions[d] = pattern;
+    }
+    if (flags & ROOT_OVERLINE)
+        return {true, FORBID_OVERLINE, 0};
+    if ((flags & ROOT_SAME_LINE_DOUBLE_FOUR) || fours >= 2)
+        return {true, FORBID_DOUBLE_FOUR, 0};
+    if (threes < 2)
+        return {false, FORBID_LEGAL, 0};
+    std::array<uint8_t, BOARD_CELLS> copy;
+    std::copy_n(board, BOARD_CELLS, copy.begin());
+    return verifyDoubleThreeMutable(copy, idx, point, &keys);
+}
+
 ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
                                      int idx,
                                      int rule,
                                      int method,
-                                     const PointResult *knownAnalysis = nullptr)
+                                     const PointResult *knownAnalysis = nullptr,
+                                     const DirectionKeys *knownKeys = nullptr)
 {
     if (rule != RENJU)
         return {false, FORBID_NOT_APPLICABLE, 0};
     if (idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
         return {false, FORBID_OCCUPIED, 0};
+
+    // A caller requesting full pattern information already has the four
+    // directions; do not add redundant work to that path.
+    if (!knownAnalysis && !hasTwoNearbyBlack(board, idx))
+        return {false, FORBID_LEGAL, 0};
+    if (!knownAnalysis && method == TERNARY_MAINTAINED)
+        return analyzeRenjuBlackForbidden(board, idx);
 
     const PointResult analysis = knownAnalysis
         ? *knownAnalysis
@@ -338,9 +509,9 @@ ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
     if (resolveSimpleForbidden(analysis, simple))
         return simple;
 
-    std::array<uint8_t, BOARD_CELLS> boardCopy {};
+    std::array<uint8_t, BOARD_CELLS> boardCopy;
     std::copy_n(board, BOARD_CELLS, boardCopy.begin());
-    return verifyDoubleThreeMutable(boardCopy, idx, analysis);
+    return verifyDoubleThreeMutable(boardCopy, idx, analysis, knownKeys);
 }
 
 bool equalExportOptimized(const ExportResult &a, const ExportResult &b)
@@ -458,10 +629,90 @@ int optimizedSelfTestInternal()
         || board != before)
         return 7;
 
+    // Check all board locations, including corners and edges, with zero or
+    // one nearby black stone and additional distant black/white stones.
+    // Compare every exported result field against full point classification.
+    for (int idx = 0; idx < BOARD_CELLS; ++idx) {
+        const auto &near = NEARBY_BLACK_POINTS[idx];
+        for (int one = -1; one < near.count; ++one) {
+            board.fill(EMPTY);
+            for (int q = 0; q < BOARD_CELLS; ++q)
+                board[q] = (q * 17 + idx * 13) % 7 == 0 ? BLACK
+                    : (q * 11 + idx) % 5 == 0 ? WHITE : EMPTY;
+            board[idx] = EMPTY;
+            for (unsigned n = 0; n < near.count; ++n)
+                board[near.indices[n]] = (n % 3 == 0 ? WHITE : EMPTY);
+            if (one >= 0)
+                board[near.indices[one]] = BLACK;
+            const auto original = board;
+            for (int method = TERNARY_MAINTAINED; method <= BINARY_TABLE; ++method) {
+                ForbiddenExportResult fast {};
+                ExportResult full {};
+                if (!vcfAnalyzeForbidden(board.data(), idx, RENJU, method, &fast)
+                    || !vcfAnalyzePoint(board.data(), idx, BLACK, RENJU, method, &full)
+                    || fast.forbidden || fast.forbidden != full.forbidden
+                    || fast.forbiddenType != full.forbiddenType
+                    || fast.realThreeDirections != full.realThreeDirections
+                    || fast.reserved != 0 || board != original)
+                    return 8;
+            }
+        }
+    }
+
+    // Independent exhaustive line-key check against the canonical classifier.
+    const auto &root = renjuBlackRootTable();
+    for (uint32_t key = 0; key < TERNARY_KEY_COUNT; ++key) {
+        const auto &mode = MODES[modeIndex(RENJU, BLACK)];
+        const Line line = decodeTernaryLine(key, mode.variableCells);
+        const auto pattern = mode.ternaryTable[key];
+        const bool over = countLine(line).realLen >= 6;
+        if ((root[key] & ROOT_PATTERN_MASK) != pattern
+            || bool(root[key] & ROOT_OVERLINE) != over
+            || bool(root[key] & ROOT_SAME_LINE_DOUBLE_FOUR) != (pattern == OL && !over))
+            return 9;
+    }
+    // Cross-check every method-0 rule/side, including arbitrary occupied
+    // points, board edges and corners, against the unchanged canonical path.
+    for (int trial = 0; trial < 1800; ++trial) {
+        for (auto &cell : board) {
+            state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+            cell = uint8_t(state % (trial % 3 == 0 ? 7 : 3));
+            if (cell > WHITE) cell = EMPTY;
+        }
+        const int idx = trial % BOARD_CELLS;
+        if (trial % 3 != 0) board[idx] = EMPTY;
+        const auto before = board;
+        for (int rule = FREESTYLE; rule <= RENJU; ++rule)
+            for (int side : {BLACK, WHITE}) {
+                ExportResult legacy {}, fast {};
+                if (!vcfAnalyzePointLegacy(board.data(), idx, side, rule, 0, &legacy)
+                    || !vcfAnalyzePoint(board.data(), idx, side, rule, 0, &fast)
+                    || !equalExportOptimized(legacy, fast))
+                    return 10;
+                if (side == BLACK && rule == RENJU) {
+                    ForbiddenExportResult actual {};
+                    if (!vcfAnalyzeForbidden(board.data(), idx, rule, 0, &actual)
+                        || actual.forbidden != legacy.forbidden
+                        || actual.forbiddenType != legacy.forbiddenType
+                        || actual.realThreeDirections != legacy.realThreeDirections)
+                        return 11;
+                }
+            }
+        if (board != before)
+            return 12;
+    }
     return 0;
 }
 
 } // namespace
+
+extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx)
+{
+    if (!board || idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
+        return -1;
+    ensureInitialized();
+    return analyzeRenjuBlackForbidden(board, idx).forbidden ? 1 : 0;
+}
 
 extern "C" VCF_KEEPALIVE int vcfAnalyzeForbidden(const uint8_t *board,
                                                    int idx,
@@ -497,9 +748,14 @@ extern "C" VCF_KEEPALIVE int vcfAnalyzePoint(const uint8_t *board,
         || method < TERNARY_MAINTAINED || method > BINARY_TABLE)
         return 0;
 
-    const PointResult point = classifyPoint(board, idx, side, rule, method);
+    const bool useFast = method == TERNARY_MAINTAINED;
+    DirectionKeys keys;
+    const bool keepKeys = useFast && rule == RENJU && side == BLACK;
+    const PointResult point = useFast
+        ? classifyPointFast(board, idx, side, rule, keepKeys ? &keys : nullptr)
+        : classifyPoint(board, idx, side, rule, method);
     const ForbiddenResult forbidden = side == BLACK
-        ? analyzeForbiddenFast(board, idx, rule, method, &point)
+        ? analyzeForbiddenFast(board, idx, rule, method, &point, keepKeys ? &keys : nullptr)
         : ForbiddenResult {false, FORBID_NOT_APPLICABLE, 0};
 
     *out = ExportResult {};

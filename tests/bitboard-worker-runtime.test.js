@@ -71,6 +71,17 @@ function normalized(result) {
   const request = { arr: freeBoard, color: 1, maxVCF: 4, mode: "multi", maxDepth: 15, maxNode: 250000 };
   const implicitFree = normalized(await call("findVCF", request));
   const explicitFree = normalized(await call("findVCF", { ...request, rules: 0 }));
+  // Dedicated benchmark RPC must match normal G and restore it after each call.
+  const benchmarkRequest={...request,rules:2,mode:"single",maxVCF:1,distanceLimited:false};
+  const originalBenchmark=normalized(await call("findVCF",benchmarkRequest));
+  for(const variant of ["G","L","M"]){
+    const result=normalized(await call("benchmarkFindVCF",{...benchmarkRequest,variant}));
+    if(JSON.stringify(result)!==JSON.stringify(originalBenchmark))
+      throw new Error("benchmark variant result mismatch: "+variant);
+  }
+  if(JSON.stringify(normalized(await call("findVCF",benchmarkRequest)))!==JSON.stringify(originalBenchmark))
+    throw new Error("benchmark variant did not restore G");
+
   if (JSON.stringify(implicitFree) !== JSON.stringify(explicitFree)) {
     throw new Error("Worker current rule does not preserve free-rule value 0");
   }

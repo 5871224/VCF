@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "vcf-forbidden-api.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -768,8 +769,9 @@ extern "C" VCF_BB_KEEPALIVE int vcfBbLegacyIsFoul(const uint8_t *board, int idx,
         return 0;
     BitBoardState position;
     position.load(board);
-    const MoveAnalysis analysis = analyzePoint(position, idx, BLACK, rule);
-    return analysis.valid && analysis.value.forbidden ? 1 : 0;
+    ForbiddenExportResult result {};
+    return vcfAnalyzeForbidden(position.cells.data(), idx, rule, 0, &result) != 0
+        && result.forbidden ? 1 : 0;
 }
 
 extern "C" VCF_BB_KEEPALIVE int vcfBbSelfTest()

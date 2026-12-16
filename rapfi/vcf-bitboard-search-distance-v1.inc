@@ -90,7 +90,7 @@ struct DistanceSearchRunnerV1 {
             bool childWin = false;
             if (!terminalWin && candidate.defenseCount == 1) {
                 const int defense = candidate.defenses[0];
-                if (!fullLegal(position.board, defense, defender, rule))
+                if (!fullLegal(position, defense, defender, rule))
                     terminalWin = true;
                 else if (ply + 2 <= ctx->maxDepth) {
                     position.play(defense, defender);

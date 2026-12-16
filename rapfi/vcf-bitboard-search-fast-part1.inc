@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "vcf-forbidden-api.h"
 
 #if defined(_MSC_VER)
 #include <intrin.h>
@@ -197,10 +198,12 @@ struct WindowTable {
     std::array<Window, WINDOW_COUNT> windows {};
     std::array<std::array<uint16_t, MAX_WINDOWS_PER_POINT>, BOARD_CELLS> byPoint {};
     std::array<uint8_t, BOARD_CELLS> byPointCount {};
+    std::array<std::array<uint16_t,4>,BOARD_CELLS> centered {};
     int count = 0;
 
     WindowTable()
     {
+        for(auto& ids:centered) ids.fill(WINDOW_COUNT);
         for (int direction = 0; direction < 4; direction++) {
             for (int y = 0; y < BOARD_SIZE; y++) {
                 for (int x = 0; x < BOARD_SIZE; x++) {
@@ -214,6 +217,7 @@ struct WindowTable {
                         const int idx = (y + DY[direction] * i) * BOARD_SIZE + x + DX[direction] * i;
                         window.points[i] = uint8_t(idx);
                     }
+                    centered[window.points[2]][direction] = uint16_t(count);
                     const int bx = x - DX[direction];
                     const int by = y - DY[direction];
                     const int ax = endX + DX[direction];

@@ -6,6 +6,8 @@ on:
     paths:
       - 'makevcf-generator-*.js'
       - 'rapfi/vcf-pattern-engine.cpp'
+      - 'rapfi/vcf-pattern-engine-optimized.cpp'
+      - 'rapfi/vcf-forbidden-api.h'
       - 'rapfi/vcf-bitboard-engine.cpp'
       - 'rapfi/vcf-bitboard-search-v2.cpp'
       - 'rapfi/vcf-bitboard-search-*.inc'
@@ -37,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          g++ rapfi/vcf-pattern-engine.cpp \
+          g++ rapfi/vcf-pattern-engine-optimized.cpp \
               rapfi/vcf-bitboard-engine.cpp \
               rapfi/vcf-bitboard-search-v2.cpp \
               rapfi/vcf-bitboard-legacy-extra.cpp \
@@ -91,7 +93,7 @@ jobs:
           source .build/emsdk/emsdk_env.sh
           rm -rf /tmp/vcf-wasm-test
           mkdir -p /tmp/vcf-wasm-test
-          em++ rapfi/vcf-pattern-engine.cpp \
+          em++ rapfi/vcf-pattern-engine-optimized.cpp \
                rapfi/vcf-bitboard-engine.cpp \
                rapfi/vcf-bitboard-search-v2.cpp \
                rapfi/vcf-bitboard-legacy-extra.cpp \
@@ -104,7 +106,7 @@ jobs:
                -s FILESYSTEM=0 \
                -s ALLOW_MEMORY_GROWTH=1 \
                -s ASYNCIFY=1 -s ASYNCIFY_STACK_SIZE=1048576 \
-               -s "EXPORTED_FUNCTIONS=['_vcfBbFind','_vcfBbFindMode','_vcfBbFindModeV3','_vcfBbFindDistanceV1','_vcfBbGetSingleSearchDiagnostics','_vcfBbSetSingleTTExponent','_vcfBbFindShortestOne','_vcfBbValidateRoute','_vcfBbRouteDefense','_vcfBbScanPoints','_vcfBbScanPointsMode','_vcfBbScanPointsModeV3','_vcfBbLegacyGetLevelPoint','_vcfBbLegacyTestLineFour','_vcfBbLegacyGetBlockFourPoint','_vcfBbLegacyIsFoul','_vcfBbLegacyGetLevelPointCompat','_vcfBbLegacyTestLineFourCompat','_vcfBbSelfTest','_vcfBbSearchV2SelfTest','_malloc','_free']" \
+               -s "EXPORTED_FUNCTIONS=['_vcfBbFind','_vcfBbFindMode','_vcfBbFindModeV3','_vcfBbFindDistanceV1','_vcfBbGetSingleSearchDiagnostics','_vcfBbSetSingleTTExponent','_vcfBbSetForbiddenBenchmarkVariant','_vcfBbFindShortestOne','_vcfBbValidateRoute','_vcfBbRouteDefense','_vcfBbScanPoints','_vcfBbScanPointsMode','_vcfBbScanPointsModeV3','_vcfBbLegacyGetLevelPoint','_vcfBbLegacyTestLineFour','_vcfBbLegacyGetBlockFourPoint','_vcfBbLegacyIsFoul','_vcfBbLegacyGetLevelPointCompat','_vcfBbLegacyTestLineFourCompat','_vcfBbSelfTest','_vcfBbSearchV2SelfTest','_malloc','_free']" \
                -s "EXPORTED_RUNTIME_METHODS=['cwrap']" \
                -o /tmp/vcf-wasm-test/vcf-bitboard-engine.js
 

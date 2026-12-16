@@ -262,8 +262,56 @@ static int distanceSearchV1SelfTest()
     return 0;
 }
 
+extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSetForbiddenBenchmarkVariant(int variant)
+{
+    if (variant < 0 || variant > 2) return 0;
+    forbiddenBenchmarkVariant=variant;
+    return 1;
+}
+
+static int forbiddenBenchmarkSelfTest()
+{
+    struct Reset { ~Reset() { forbiddenBenchmarkVariant=0; } } reset;
+    uint32_t rng=20261216;
+    for (int trial=0;trial<180;++trial) {
+        std::array<uint8_t, BOARD_CELLS> board {};
+        for (int i=0;i<BOARD_CELLS;++i) {
+            rng^=rng<<13; rng^=rng>>17; rng^=rng<<5;
+            const unsigned v=rng%17;
+            board[i]=v<2?BLACK:v==2&&trial%2?WHITE:EMPTY;
+        }
+        Position p;p.load(board.data());
+        for (int idx=0;idx<BOARD_CELLS;++idx) if (p.empty(idx)) {
+            forbiddenBenchmarkVariant=0;const bool expected=fullLegal(p,idx,BLACK,RENJU);
+            for (int variant:{1,2}) {
+                forbiddenBenchmarkVariant=variant;
+                if (fullLegal(p,idx,BLACK,RENJU)!=expected) return 1;
+            }
+        }
+        if (p.board.cells!=board) return 2;
+    }
+    // Same search, route and nodes on a nontrivial fixed board.
+    std::array<uint8_t,BOARD_CELLS> board {};
+    for (int k:{7*15+6,7*15+7,7*15+8,6*15+9,8*15+9}) board[k]=BLACK;
+    std::array<uint8_t,MAX_ROUTE_PLY> baseline {};
+    uint16_t baseLen=0;SearchStats baseStats {};
+    forbiddenBenchmarkVariant=0;
+    int expected=vcfBbFindDistanceV1(board.data(),BLACK,RENJU,0,2,15,100000,baseline.data(),&baseLen,MAX_ROUTE_PLY,&baseStats);
+    for (int variant:{1,2}) {
+        forbiddenBenchmarkVariant=variant;
+        std::array<uint8_t,MAX_ROUTE_PLY> moves {};
+        uint16_t len=0;SearchStats stats {};
+        int found=vcfBbFindDistanceV1(board.data(),BLACK,RENJU,0,2,15,100000,moves.data(),&len,MAX_ROUTE_PLY,&stats);
+        if (found!=expected || len!=baseLen || stats.nodes!=baseStats.nodes ||
+            stats.aborted!=baseStats.aborted || !std::equal(moves.begin(),moves.begin()+len,baseline.begin())) return 3;
+    }
+    return 0;
+}
+
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
+    const int benchmarkResult=forbiddenBenchmarkSelfTest();
+    if (benchmarkResult) return 400+benchmarkResult;
     const int distanceResult = distanceSearchV1SelfTest();
     if (distanceResult != 0)
         return 300 + distanceResult;

@@ -171,7 +171,7 @@ bool routeValidOld(Position position, int attacker, int rule, const std::vector<
         if (selected.defenseCount != 1 || ply + 1 >= route.size())
             return false;
         const int defense = route[ply + 1];
-        if (defense != selected.defenses[0] || !fullLegal(position.board, defense, defender, rule))
+        if (defense != selected.defenses[0] || !fullLegal(position, defense, defender, rule))
             return false;
         position.play(defense, defender);
         lastDefense = defense;
@@ -293,7 +293,7 @@ struct SearchRunner {
             bool childWin = false;
             if (!terminalWin && candidate.defenseCount == 1) {
                 const int defense = candidate.defenses[0];
-                if (!fullLegal(position.board, defense, defender, rule)) {
+                if (!fullLegal(position, defense, defender, rule)) {
                     terminalWin = true;
                 }
                 else if (ply + 2 <= ctx->maxDepth) {
