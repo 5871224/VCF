@@ -8,6 +8,20 @@
   let items = [], selected = new Set(), busy = false, stopped = false, worker = null, workerId = 0;
   let pending = new Map();
   const results = new Map();
+  const variants = ["G", "L", "M"];
+  const selectedVariants = () => $("vcf-batch-versions").value === "all" ? variants : [$("vcf-batch-versions").value];
+  const resultFor = (item, version) => results.get(item.key)?.[version];
+  const firstResult = item => variants.map(v => resultFor(item, v)).find(Boolean);
+  const comparable = entries => entries.length > 0 && entries.every(r => !r.error &&
+    r.status === entries[0].status && r.phase === entries[0].phase &&
+    r.nodes === entries[0].nodes && r.route === entries[0].route);
+  function combined(item, field) {
+    const entries=variants.map(v=>[v,resultFor(item,v)]).filter(([,r])=>r);
+    if (!entries.length) return "";
+    const format = value => field === "nodes" ? Number(value).toLocaleString("en-US") : String(value ?? "");
+    if (entries.every(([,r])=>r[field]===entries[0][1][field])) return format(entries[0][1][field]);
+    return entries.map(([v,r])=>v+"："+format(r[field])).join("／");
+  }
   let cloudFolders = [];
   let sourceKind = "local";
   let cloudLoadPromise = null;
@@ -101,16 +115,16 @@
       return true;
     }).sort((a, b) => {
       const av = sortField === "order" ? items.indexOf(a) : sortField === "folder" ? a.folderId
-        : sortField === "status" ? (results.get(a.key)?.status || "")
-        : sortField === "phase" ? (results.get(a.key)?.phase || "")
-        : sortField === "ms" ? (results.get(a.key)?.ms ?? -1)
-        : sortField === "nodes" ? (results.get(a.key)?.nodes ?? -1)
+        : sortField === "status" ? combined(a, "status")
+        : sortField === "phase" ? combined(a, "phase")
+        : sortField.startsWith("ms") ? (resultFor(a, sortField.slice(2))?.ms ?? -1)
+        : sortField === "nodes" ? (firstResult(a)?.nodes ?? -1)
         : a[sortField] ?? "";
       const bv = sortField === "order" ? items.indexOf(b) : sortField === "folder" ? b.folderId
-        : sortField === "status" ? (results.get(b.key)?.status || "")
-        : sortField === "phase" ? (results.get(b.key)?.phase || "")
-        : sortField === "ms" ? (results.get(b.key)?.ms ?? -1)
-        : sortField === "nodes" ? (results.get(b.key)?.nodes ?? -1)
+        : sortField === "status" ? combined(b, "status")
+        : sortField === "phase" ? combined(b, "phase")
+        : sortField.startsWith("ms") ? (resultFor(b, sortField.slice(2))?.ms ?? -1)
+        : sortField === "nodes" ? (firstResult(b)?.nodes ?? -1)
         : b[sortField] ?? "";
       const comparison = typeof av === "number" && typeof bv === "number"
         ? av - bv : collator.compare(String(av), String(bv));
@@ -166,6 +180,7 @@
     $("vcf-batch-upload").disabled = busy || !chosen.some(item => item.doc);
     $("vcf-batch-stop").disabled = !busy;
     $("vcf-batch-csv").disabled = !results.size;
+    $("vcf-batch-versions").disabled = busy;
     $("vcf-batch-source").disabled = busy;
     $("vcf-batch-cloud").disabled = busy;
     $("vcf-batch-folder-refresh").disabled = busy;
@@ -177,15 +192,27 @@
   function render() {
     const visible = currentItems();
     $("vcf-batch-table-body").innerHTML = visible.map((item, index) => {
-      const result = results.get(item.key);
+      const entries=variants.map(v=>resultFor(item,v)).filter(Boolean);
+      const ranked=comparable(entries)?entries.map(r=>r.ms).sort((a,b)=>a-b):[];
+      const timeCells=variants.map(v=>{
+        const r=resultFor(item,v);
+        const rank=r&&!r.error&&ranked.length>1?ranked.indexOf(r.ms)+1:0;
+        const title=r? [r.status,r.phase,"節點："+r.nodes,"手順："+r.route].join("；"):"";
+        return '<td data-rank="'+rank+'" title="'+escapeHtml(title)+'">'+escapeHtml(r&&!r.error?r.ms.toFixed(3):r?"錯誤":"")+"</td>";
+      }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
         "</td><td>" + escapeHtml(item.fileName) + "</td><td>" + escapeHtml(item.title) +
-        "</td><td>" + escapeHtml(result?.status || "") + "</td><td>" +
-        escapeHtml(result?.phase || "") + "</td><td>" +
-        escapeHtml(result ? result.ms.toFixed(3) : "") + "</td><td>" +
-        escapeHtml(result ? result.nodes.toLocaleString("en-US") : "") + "</td></tr>";
+        "</td><td>" + escapeHtml(combined(item,"status")) +
+        (entries.length>1&&!comparable(entries)?"（結果差異）":"") + "</td><td>" +
+        escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
+        escapeHtml(combined(item,"nodes")) + "</td></tr>";
     }).join("");
+    const complete=visible.filter(item=>variants.every(v=>resultFor(item,v)) &&
+      comparable(variants.map(v=>resultFor(item,v))));
+    $("vcf-batch-summary").textContent=complete.length?
+      "三版結果一致 "+complete.length+" 題；總耗時(ms)："+
+      variants.map(v=>v+" "+complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0).toFixed(3)).join("／"):"";
     for (const head of panel.querySelectorAll("th[data-sort]")) {
       const active = head.dataset.sort === sortField;
       head.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
@@ -357,76 +384,87 @@
         || settings.maxNode < 1 || settings.maxNode > 0x7fffffff
         || !Number.isInteger(settings.maxDepth) || settings.maxDepth < 1 || settings.maxDepth > 224)
       throw new Error("搜尋參數超出允許範圍");
-    busy = true; stopped = false; syncControls();
+    const chosenVersions=selectedVariants();
+    for (const item of queue) results.delete(item.key);
+    busy = true; stopped = false; render();
     let done = 0, found = 0;
-    $("vcf-batch-progress").max = queue.length;
+    const total=queue.length*chosenVersions.length;
+    $("vcf-batch-progress").max = total;
     $("vcf-batch-progress").value = 0;
     try {
       await openWorker();
       await callWorker("setGameRules", { rules: settings.rules });
-      for (const item of queue) {
+      for (const [index,item] of queue.entries()) {
         if (stopped) break;
-        setStatus("正在搜尋 " + (done + 1) + "/" + queue.length + "：" + item.title);
-        const started = performance.now();
+        let position, side, loadError;
         try {
-          const doc = await getDocument(item);
-          // Existing cloud records may be saved on a branch, not only at root.
-          const position = global.FiveDB.preview(doc);
-          let side = doc.nextSide;
+          const doc=await getDocument(item);
+          position=global.FiveDB.preview(doc);
+          side=doc.nextSide;
           if (doc.currentPath.length) {
-            let node = doc.root;
-            for (const childIndex of doc.currentPath) node = node.children[childIndex];
-            side = 3 - node.stone;
+            let node=doc.root;
+            for (const childIndex of doc.currentPath) node=node.children[childIndex];
+            side=3-node.stone;
           }
-          const info = await callWorker("findVCF", {
-            arr: Array.from(position.board, Number), color: side, rules: settings.rules,
-            mode: "single", maxVCF: 1, ...settings, totalNodeLimit: true,
-          });
-          const attempts = info.searchAttempts || [];
-          const last = attempts.find(x => x.found) || attempts.at(-1);
-          const hit = info.vcfCount > 0;
-          results.set(item.key, {
-            status: hit ? "找到 VCF" : info.aborted ? "達節點上限" : "指定範圍內未找到",
-            phase: last?.name || "完整 DFS",
-            ms: Number(info.elapsedMs || 0), wallMs: performance.now() - started,
-            nodes: Number(info.nodeCount || 0), maxPly: Number(info.maxPly || 0),
-            config: { ...settings },
-            route: hit ? (info.winMoves?.[0] || []).map(index =>
-              COLS[index % 15] + (15 - Math.floor(index / 15))).join(" ") : "",
-          });
-          if (hit) found++;
-        } catch (error) {
+        } catch(error) { loadError=error; }
+        // Rotate execution order so warm caches do not always favor one variant.
+        const offset=index%chosenVersions.length;
+        const order=chosenVersions.slice(offset).concat(chosenVersions.slice(0,offset));
+        for (const variant of order) {
           if (stopped) break;
-          results.set(item.key, {
-            status: "錯誤：" + (error.message || error), phase: "", ms: 0,
-            wallMs: performance.now() - started, nodes: 0, maxPly: 0,
-            config: { ...settings }, route: "",
-          });
+          setStatus("正在搜尋 "+(done+1)+"/"+total+"："+item.title+"（"+variant+"）");
+          const started=performance.now();
+          let result;
+          try {
+            if (loadError) throw loadError;
+            const info=await callWorker("benchmarkFindVCF",{
+              arr:Array.from(position.board,Number),color:side,rules:settings.rules,
+              mode:"single",maxVCF:1,...settings,totalNodeLimit:true,variant,
+            });
+            const attempts=info.searchAttempts||[];
+            const last=attempts.find(x=>x.found)||attempts.at(-1);
+            const hit=info.vcfCount>0;
+            result={
+              status:hit?"找到 VCF":info.aborted?"達節點上限":"指定範圍內未找到",
+              phase:last?.name||"完整 DFS",ms:Number(info.elapsedMs||0),
+              wallMs:performance.now()-started,nodes:Number(info.nodeCount||0),
+              maxPly:Number(info.maxPly||0),config:{...settings},variant,
+              route:hit?(info.winMoves?.[0]||[]).map(k=>COLS[k%15]+(15-Math.floor(k/15))).join(" "):"",
+            };
+            if (hit) found++;
+          } catch(error) {
+            if (stopped) break;
+            result={status:"錯誤："+(error.message||error),phase:"",ms:0,
+              wallMs:performance.now()-started,nodes:0,maxPly:0,config:{...settings},variant,route:"",error:true};
+          }
+          results.set(item.key,{...results.get(item.key),[variant]:result});
+          done++;
+          $("vcf-batch-progress").value=done;
+          setStatus("完成 "+done+"/"+total+" 次搜尋；找到 "+found+" 次 VCF。");
+          render();
         }
-        done++;
-        $("vcf-batch-progress").value = done;
-        setStatus("完成 " + done + "/" + queue.length + "；找到 " + found + " 題。");
-        render();
       }
     } finally {
       closeWorker();
       busy = false; syncControls();
       setStatus("測速" + (stopped ? "已停止" : "完成") + "；本次 " + done +
-        " 題，找到 " + found + " 題。可匯出 CSV 或更換參數重新測試。");
+        " 次搜尋，找到 " + found + " 次 VCF。可匯出 CSV 或更換參數重新測試。");
     }
   }
   function exportCsv() {
-    const fields = ["序號", "檔名", "標題", "狀態", "搜尋階段", "引擎耗時(ms)",
+    const fields = ["序號", "檔名", "標題", "版本", "狀態", "搜尋階段", "引擎耗時(ms)",
       "實際耗時(ms)", "節點數", "搜尋深度", "規則", "節點上限",
       "最大深度", "同型表次方", "距離限制", "解答手順"];
     const rows = [fields];
     for (const [index, item] of currentItems().entries()) {
-      const result = results.get(item.key);
-      if (!result) continue;
-      rows.push([index + 1, item.fileName, item.title,
-        result.status, result.phase, result.ms, result.wallMs, result.nodes, result.maxPly,
-        result.config.rules, result.config.maxNode, result.config.maxDepth,
-        result.config.ttExponent, result.config.distanceLimited ? "是" : "否", result.route]);
+      for (const version of variants) {
+        const result=resultFor(item,version);
+        if (!result) continue;
+        rows.push([index+1,item.fileName,item.title,version,
+          result.status,result.phase,result.error?"":result.ms,result.wallMs,result.nodes,result.maxPly,
+          result.config.rules,result.config.maxNode,result.config.maxDepth,
+          result.config.ttExponent,result.config.distanceLimited?"是":"否",result.route]);
+      }
     }
     const csv = "\ufeff" + rows.map(row => row.map(value => '"' +
       String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");

@@ -706,6 +706,14 @@ int optimizedSelfTestInternal()
 
 } // namespace
 
+extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx)
+{
+    if (!board || idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
+        return -1;
+    ensureInitialized();
+    return analyzeRenjuBlackForbidden(board, idx).forbidden ? 1 : 0;
+}
+
 extern "C" VCF_KEEPALIVE int vcfAnalyzeForbidden(const uint8_t *board,
                                                    int idx,
                                                    int rule,

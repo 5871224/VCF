@@ -14,3 +14,6 @@ static_assert(sizeof(ForbiddenExportResult) == 4, "ForbiddenExportResult must re
 
 extern "C" int vcfAnalyzeForbidden(const uint8_t *board, int idx, int rule,
                                    int method, ForbiddenExportResult *out);
+
+// Internal boolean-only path after a proven safe search prefilter. -1 invalid.
+extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx);

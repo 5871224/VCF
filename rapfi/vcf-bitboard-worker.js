@@ -941,6 +941,9 @@ async function init(url, runSmokeCheck = true) {
     api = {
       find: moduleInstance.cwrap("vcfBbFind", "number", Array(10).fill("number")),
       findMode: moduleInstance.cwrap("vcfBbFindMode", "number", Array(12).fill("number")),
+      setForbiddenBenchmarkVariant: moduleInstance._vcfBbSetForbiddenBenchmarkVariant
+        ? moduleInstance.cwrap("vcfBbSetForbiddenBenchmarkVariant", "number", ["number"])
+        : null,
       setSingleTTExponent: moduleInstance._vcfBbSetSingleTTExponent
         ? moduleInstance.cwrap("vcfBbSetSingleTTExponent", "number", ["number"])
         : null,
@@ -1071,6 +1074,18 @@ async function handleRequest(id, type, data) {
         currentRules = normalizeRules(data?.rules);
         result = true;
         break;
+      case "benchmarkFindVCF": {
+        const variant = {G: 0, L: 1, M: 2}[data?.variant];
+        if (!Number.isInteger(variant) || !api.setForbiddenBenchmarkVariant ||
+            api.setForbiddenBenchmarkVariant(variant) !== 1)
+          throw new Error("測速引擎版本不支援");
+        try {
+          result = await findVCF({ ...data, mode: "single", maxVCF: 1, cooperativeStop: false });
+        } finally {
+          api.setForbiddenBenchmarkVariant(0);
+        }
+        break;
+      }
       case "findVCF":
         if (queuedSingleRequests.has(id)) {
           activeSingleRequest = id;

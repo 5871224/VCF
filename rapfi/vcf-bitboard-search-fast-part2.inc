@@ -63,12 +63,35 @@
     }
 };
 
-bool fullLegal(const Board &board, int idx, int side, int rule)
+// Worker-local, G by default. Only the dedicated benchmark RPC changes this.
+int forbiddenBenchmarkVariant = 0;
+bool fullLegal(const Position &position, int idx, int side, int rule)
 {
+    const Board &board=position.board;
     if (!board.empty(idx))
         return false;
     if (rule != RENJU || side != BLACK)
         return true;
+    if (forbiddenBenchmarkVariant == 1) {
+        // L: four centered windows, edge fallback to G.
+        if (idx%15>=2 && idx%15<=12 && idx/15>=2 && idx/15<=12) {
+            unsigned count=0;
+            for (auto id:WINDOW_TABLE.centered[idx]) {
+                count+=position.blackCount[id];
+                if (count>=2)
+                    return vcfIsForbiddenPrechecked(board.cells.data(),idx)==0;
+            }
+            return true;
+        }
+    } else if (forbiddenBenchmarkVariant == 2) {
+        // M: query only the windows containing the requested point.
+        for (int i=0;i<WINDOW_TABLE.byPointCount[idx];++i) {
+            const int id=WINDOW_TABLE.byPoint[idx][i];
+            if (position.whiteCount[id]==0 && position.blackCount[id]>=2)
+                return vcfIsForbiddenPrechecked(board.cells.data(),idx)==0;
+        }
+        return true;
+    }
     ForbiddenExportResult result {};
     return vcfAnalyzeForbidden(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;
 }
@@ -118,7 +141,7 @@ void scanThreatWindow(const Position &position, int id, int side, int rule, Thre
     if (stones != 4 || threat.count >= 2)
         return;
     const int idx = firstEmpty(position.board, window);
-    if (idx < BOARD_CELLS && !threat.contains(idx) && fullLegal(position.board, idx, side, rule))
+    if (idx < BOARD_CELLS && !threat.contains(idx) && fullLegal(position, idx, side, rule))
         threat.add(idx);
 }
 
@@ -164,7 +187,7 @@ std::vector<uint8_t> scanWinningMovesAll(const Position &position, int side, int
         if (!exactWindowAllowed(position.board, window, side, rule))
             return;
         const int idx = firstEmpty(position.board, window);
-        if (idx < BOARD_CELLS && !seen[idx] && fullLegal(position.board, idx, side, rule)) {
+        if (idx < BOARD_CELLS && !seen[idx] && fullLegal(position, idx, side, rule)) {
             seen[idx] = 1;
             moves.push_back(uint8_t(idx));
         }
@@ -288,7 +311,7 @@ void scanCandidates(Position &position,
     std::sort(scratch.touched.begin(), scratch.touched.begin() + touchedCount);
     for (int i = 0; i < touchedCount; i++) {
         const int idx = scratch.touched[i];
-        if (!position.empty(idx) || !fullLegal(position.board, idx, attacker, rule))
+        if (!position.empty(idx) || !fullLegal(position, idx, attacker, rule))
             continue;
         Candidate &candidate = candidates.items[candidates.count++];
         candidate = Candidate {};

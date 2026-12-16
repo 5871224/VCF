@@ -146,7 +146,7 @@ int scanPointsImpl(const uint8_t *board,
 
     int count = 0;
     for (int idx : scan) {
-        if (count >= maxResults || !original.empty(idx) || !fullLegal(original.board, idx, placeColor, rule))
+        if (count >= maxResults || !original.empty(idx) || !fullLegal(original, idx, placeColor, rule))
             continue;
         original.play(idx, placeColor);
         const std::array<uint8_t, BOARD_CELLS> initialBoard = original.board.cells;

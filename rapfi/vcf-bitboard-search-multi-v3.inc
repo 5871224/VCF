@@ -212,7 +212,7 @@ struct MultiSearchRunnerV3 {
             bool childWin = false;
             if (!terminalWin && candidate.defenseCount == 1) {
                 const int defense = candidate.defenses[0];
-                if (!fullLegal(position.board, defense, defender, rule)) {
+                if (!fullLegal(position, defense, defender, rule)) {
                     terminalWin = true;
                 }
                 else if (ply + 2 <= ctx->maxDepth) {
@@ -436,7 +436,7 @@ int scanPointsImplMultiV3(const uint8_t *board,
     int count = 0;
     for (int idx : scan) {
         if (count >= maxResults || !original.empty(idx)
-            || !fullLegal(original.board, idx, placeColor, rule))
+            || !fullLegal(original, idx, placeColor, rule))
             continue;
         original.play(idx, placeColor);
         const std::array<uint8_t, BOARD_CELLS> initialBoard = original.board.cells;
