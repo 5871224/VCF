@@ -203,7 +203,7 @@
       }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
-        "</td><td>" + escapeHtml(item.fileName) + "</td><td>" + escapeHtml(item.title) +
+        "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' data-batch-load-title style='appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer'>" + escapeHtml(item.title) + "</button>" +
         "</td><td>" + escapeHtml(combined(item,"status")) +
         (entries.filter(r=>!r.error).length>1&&!comparable(entries.filter(r=>!r.error))?"（結果差異）":"") + "</td><td>" +
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
@@ -538,8 +538,9 @@
     render();
   });
   $("vcf-batch-table-body").addEventListener("click", event => {
-    if (event.target.closest("input[type=checkbox]")) return;
-    const row = event.target.closest("tr[data-batch-row]");
+    const title = event.target.closest("button[data-batch-load-title]");
+    if (!title) return;
+    const row = title.closest("tr[data-batch-row]");
     if (!row) return;
     const item = currentItems().find(entry => entry.key === row.dataset.batchRow);
     if (item) action(() => loadRow(item));
