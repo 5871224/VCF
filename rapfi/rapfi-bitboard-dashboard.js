@@ -79,6 +79,18 @@
   const pruningName = () => selectedPruning() === "fast" ? "高速剪枝" : "嚴格剪枝";
   const selectedTimeSeconds = () => normalizeLimitInput(multiTimeInput, "vcf_multi_time_seconds", 2097151, 30);
   const selectedNodeMillions = () => normalizeLimitInput(multiNodeInput, "vcf_multi_node_millions", 1023, 20);
+  const calculationMaxDepth = 200;
+  // Batch benchmarks use the same live calculation settings, captured once per run.
+  window.VCFCalculationSettings = {
+    getBenchmarkLimits() {
+      const millions = selectedNodeMillions();
+      return {
+        maxNode: millions > 0 ? millions * 1000000 : 0xffffffff,
+        maxDepth: calculationMaxDepth,
+        ttExponent: selectedSingleTtExponent(),
+      };
+    },
+  };
   const packMultiLimits = (timeSeconds, nodeMillions) => (
     0x80000000 + timeSeconds * 1024 + nodeMillions
   ) >>> 0;
@@ -134,7 +146,7 @@
           mode,
           simplify: options.simplify ?? true,
           pruning: options.pruning || selectedPruning(),
-          maxDepth: Math.max(1, Number(options.maxDepth) || 200),
+          maxDepth: Math.max(1, Number(options.maxDepth) || calculationMaxDepth),
           maxNode: Math.max(1, Number(options.maxNode) || 5000000),
         },
       };
@@ -296,7 +308,7 @@
           cooperativePause: true,
           pauseToken: session.token,
           maxVCF: 1,
-          maxDepth: 200,
+          maxDepth: calculationMaxDepth,
           maxNode: 5000000,
         });
         if (singleSession !== session) return;
@@ -340,7 +352,7 @@
 
   const cName = color === 1 ? "黑" : "白";
   const maxRoutes = 64;
-  const maxDepth = 200;
+  const maxDepth = calculationMaxDepth;
   const maxTimeSeconds = selectedTimeSeconds();
   const maxNodeMillions = selectedNodeMillions();
   const maxNodeCount = maxNodeMillions > 0 ? maxNodeMillions * 1000000 : 0;
@@ -557,7 +569,7 @@ async function runAddSearch(arr, placeColor) {
             arr,
             color,
             placeColor,
-            maxDepth: 200,
+            maxDepth: calculationMaxDepth,
             maxNode,
           })
         : await pool.getLevelPoints({
@@ -566,7 +578,7 @@ async function runAddSearch(arr, placeColor) {
             placeColor,
             searchMode: "single",
             simplify: false,
-            maxDepth: 200,
+            maxDepth: calculationMaxDepth,
             maxNode,
           });
       if (!data) return;

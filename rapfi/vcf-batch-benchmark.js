@@ -5,7 +5,6 @@
   if (!panel) return;
   const $ = id => document.getElementById(id);
   const COLS = "ABCDEFGHJKLMNOP";
-  const DATASET_PREFIX = "夢幻の構想-";
   let items = [], selected = new Set(), busy = false, stopped = false, worker = null, workerId = 0;
   let pending = new Map();
   const results = new Map();
@@ -24,7 +23,6 @@
     return entries.map(([v,r])=>v+"："+format(r[field])).join("／");
   }
   let cloudFolders = [];
-  let sourceKind = "local";
   let cloudLoadPromise = null;
   let loadingRow = false;
   let sortField = "order";
@@ -33,64 +31,8 @@
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  function label(item) {
-    return item.title || "無題";
-  }
   function setStatus(value) {
     $("vcf-batch-status").textContent = value;
-  }
-  function coordIndex(value) {
-    const match = /^([A-HJ-P])(1[0-5]|[1-9])$/.exec(String(value || "").trim().toUpperCase());
-    if (!match) throw new Error("座標不合法：" + value);
-    return (15 - Number(match[2])) * 15 + COLS.indexOf(match[1]);
-  }
-  function puzzleSerial(value) {
-    const raw = String(value ?? "").trim().toUpperCase();
-    if (/^[0-9]+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0)
-      return String(Number(raw)).padStart(3, "0");
-    if (/^S[0-9]+$/.test(raw) && Number.isSafeInteger(Number(raw.slice(1)))
-        && Number(raw.slice(1)) > 0)
-      return "S" + String(Number(raw.slice(1))).padStart(2, "0");
-    throw new Error("題號不合法：" + value);
-  }
-  function puzzleToDocument(p) {
-    const board = Array(225).fill(0);
-    for (const [key, stone] of [["black", 1], ["white", 2]]) {
-      if (!Array.isArray(p[key])) throw new Error("題目 #" + p.no + " 缺少 " + key);
-      for (const at of p[key]) {
-        const idx = coordIndex(at);
-        if (board[idx]) throw new Error("題目 #" + p.no + " 重複落點 " + at);
-        board[idx] = stone;
-      }
-    }
-    if (p.first !== "黑先" && p.first !== "白先") throw new Error("題目 #" + p.no + " 缺少先手");
-    const title = "第 " + puzzleSerial(p.no) + " 題｜" +
-      (p.title || "無題") + "｜" + (p.section || "未分類") + "｜" + (p.author || "作者未記載");
-    return {
-      width: 15, height: 15, mode: "puzzle", phase: "setup",
-      nextSide: p.first === "白先" ? 2 : 1, title, board, currentPath: [],
-      root: { move: -1, stone: 0, text: "《夢幻の構想》 第 " + p.no + " 題；" +
-        p.first + "；原書頁碼：" + (p.page || "不詳") + "。僅供個人學習；不含解答。",
-        marks: [], children: [] },
-    };
-  }
-  function normalizePuzzles(source) {
-    if (!source || !Array.isArray(source.puzzles)) throw new Error("不是預期的題目 JSON（缺少 puzzles）");
-    if (source.puzzles.length > 1000) throw new Error("一次最多處理 1000 題");
-    const seen = new Set();
-    return source.puzzles.map(p => {
-      const serial = puzzleSerial(p.no);
-      if (seen.has(serial)) throw new Error("題號無效或重複：" + p.no);
-      seen.add(serial);
-      const no = /^[0-9]+$/.test(serial) ? Number(serial) : serial;
-      const doc = puzzleToDocument(p);
-      global.FiveDB.validate(doc);
-      return {
-        key: "local:" + no, no, title: doc.title, category: p.section || "",
-        author: p.author || "", first: p.first, answerMoves: p.moves ?? "",
-        cloudId: 0, doc, folderId: 0, fileName: DATASET_PREFIX + serial,
-      };
-    });
   }
   function descendants(folderId, parentId) {
     if (parentId === 0) return true;
@@ -109,7 +51,7 @@
     const chosen = Number($("vcf-batch-folder").value || -1);
     const withChildren = $("vcf-batch-include-subfolders").checked;
     return items.filter(item => {
-      if (sourceKind === "cloud" && chosen >= 0) {
+      if (chosen >= 0) {
         const folder = Number(item.folderId || 0);
         if (folder !== chosen && !(withChildren && descendants(folder, chosen))) return false;
       }
@@ -152,18 +94,16 @@
       }
     };
     walk(0, 1, new Set());
-    for (const [elementId, withAll] of [["vcf-batch-folder", true], ["vcf-batch-target-folder", false]]) {
-      const el = $(elementId), previous = el.value;
-      el.replaceChildren();
-      const entries = withAll ? [{ id: -1, label: "全部資料夾" }, ...options] : options;
-      for (const entry of entries) {
-        const option = document.createElement("option");
-        option.value = String(entry.id);
-        option.textContent = entry.label;
-        el.appendChild(option);
-      }
-      el.value = entries.some(entry => String(entry.id) === previous) ? previous : String(withAll ? -1 : 0);
+    const el = $("vcf-batch-folder"), previous = el.value;
+    el.replaceChildren();
+    const entries = [{ id: -1, label: "全部資料夾" }, ...options];
+    for (const entry of entries) {
+      const option = document.createElement("option");
+      option.value = String(entry.id);
+      option.textContent = entry.label;
+      el.appendChild(option);
     }
+    el.value = entries.some(entry => String(entry.id) === previous) ? previous : "-1";
   }
   async function loadFolders() {
     const cloud = global.VCFCloud5DB;
@@ -171,22 +111,24 @@
     await cloud.authMe();
     const catalog = await cloud.listCatalog();
     updateFolderSelectors(catalog.folders);
-    if (sourceKind === "cloud") render();
     return catalog;
   }
   function syncControls() {
     const visible = currentItems();
     const chosen = visible.filter(item => selected.has(item.key));
     $("vcf-batch-run").disabled = busy || chosen.length === 0;
-    $("vcf-batch-upload").disabled = busy || !chosen.some(item => item.doc);
     $("vcf-batch-stop").disabled = !busy;
     $("vcf-batch-csv").disabled = !results.size;
     $("vcf-batch-versions").disabled = busy;
-    $("vcf-batch-source").disabled = busy;
-    $("vcf-batch-cloud").disabled = busy;
     $("vcf-batch-folder-refresh").disabled = busy;
-    $("vcf-batch-target-folder").disabled = busy || sourceKind !== "local";
     $("vcf-batch-folder").disabled = busy;
+    $("vcf-batch-include-subfolders").disabled = busy;
+    const selectAll = $("vcf-batch-select-all");
+    selectAll.checked = visible.length > 0 && chosen.length === visible.length;
+    selectAll.indeterminate = chosen.length > 0 && chosen.length < visible.length;
+    selectAll.disabled = busy || !visible.length;
+    for (const checkbox of $("vcf-batch-table-body").querySelectorAll("input[data-batch-id]"))
+      checkbox.disabled = busy;
     $("vcf-batch-selected").textContent = "已選取 " + chosen.length
       + " / " + visible.length + " 份棋譜";
   }
@@ -203,7 +145,7 @@
       }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
-        "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' data-batch-load-title style='appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer'>" + escapeHtml(item.title) + "</button>" +
+        "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' class='vcf-batch-load-button' data-batch-load aria-label='載入棋譜' title='載入棋譜'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 7h18v14H3zM7 7V3h10v4M12 10v7m-3-3 3 3 3-3'/></svg></button>" + escapeHtml(item.title) +
         "</td><td>" + escapeHtml(combined(item,"status")) +
         (entries.filter(r=>!r.error).length>1&&!comparable(entries.filter(r=>!r.error))?"（結果差異）":"") + "</td><td>" +
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
@@ -231,23 +173,12 @@
     $("vcf-batch-progress").value = 0;
     $("vcf-batch-progress").max = Math.max(items.length, 1);
   }
-  async function loadJson(file) {
-    if (!file) return;
-    sourceKind = "local";
-    if (file.size > 8 * 1024 * 1024) throw new Error("JSON 檔案超過 8 MB");
-    if (!global.FiveDB) throw new Error("5DB 編碼器未載入");
-    const content = JSON.parse(await file.text());
-    const next = normalizePuzzles(content);
-    setItems(next, "已載入 " + next.length + " 題；請勾選測速或匯入的題目。");
-    try { await loadFolders(); } catch (_) { /* Local testing works without login. */ }
-  }
   async function loadCloud() {
     const catalog = await loadFolders();
-    sourceKind = "cloud";
     const next = catalog.records.map(record => ({
       key: "cloud:" + record.id, cloudId: Number(record.id),
       title: String(record.title || ""), fileName: String(record.file_name || "棋譜-" + record.id),
-      folderId: Number(record.folder_id || 0), doc: null,
+      folderId: Number(record.folder_id || 0),
     }));
     setItems(next, "已讀取雲端 " + next.length + " 份棋譜，請選擇資料夾並勾選測速項目。");
   }
@@ -263,7 +194,6 @@
     if (!busy && !items.length && global.VCFCloud5DB?.listCatalog) action(loadCloudOnce);
   }
   async function getDocument(item) {
-    if (item.doc) return item.doc;
     const cloud = global.VCFCloud5DB;
     if (!cloud?.fetchRecord) throw new Error("雲端讀取功能未就緒");
     const record = await cloud.fetchRecord(item.cloudId);
@@ -276,62 +206,12 @@
     if (loadingRow) return;
     loadingRow = true;
     try {
-      if (item.cloudId) {
-        if (!global.VCFCloud5DB?.load) throw new Error("雲端讀取功能未就緒");
-        await global.VCFCloud5DB.load(item.cloudId);
-      } else {
-        const doc = await getDocument(item);
-        if (!await global.VCFWorkbenchRecord?.import5DBDocument?.(doc))
-          throw new Error("無法將棋譜載入工作台");
-      }
+      if (!global.VCFCloud5DB?.load) throw new Error("雲端讀取功能未就緒");
+      await global.VCFCloud5DB.load(item.cloudId);
       $("vcf-tab-calculation").click();
     } finally {
       loadingRow = false;
     }
-  }
-
-  async function uploadSelected() {
-    const cloud = global.VCFCloud5DB;
-    if (!cloud?.saveDocument) throw new Error("雲端匯入功能未就緒");
-    const queue = currentItems().filter(item => item.doc && selected.has(item.key));
-    if (!queue.length) throw new Error("請先選擇本機 JSON 題目");
-    await cloud.authMe();
-    const existing = await cloud.list();
-    const destination = Number($("vcf-batch-target-folder").value || 0);
-    const names = new Set(existing.filter(r => Number(r.folder_id || 0) === destination)
-      .map(r => String(r.file_name || "")));
-    busy = true; stopped = false; syncControls();
-    let saved = 0, skipped = 0, failed = 0, done = 0;
-    $("vcf-batch-progress").max = queue.length;
-    $("vcf-batch-progress").value = 0;
-    try {
-      for (const item of queue) {
-        if (stopped) break;
-        try {
-          if (names.has(item.fileName)) {
-            skipped++;
-          } else {
-            await cloud.saveDocument(item.doc, item.fileName, destination);
-            names.add(item.fileName);
-            saved++;
-          }
-        } catch (error) {
-          failed++;
-          setStatus("第 " + item.no + " 題上傳失敗：" + (error.message || error));
-          // Authentication, quota or network failures should not produce 389 repeated requests.
-          break;
-        }
-        done++;
-        $("vcf-batch-progress").value = done;
-        setStatus("雲端匯入 " + done + "/" + queue.length + "；新增 " + saved +
-          "、已存在 " + skipped + "、失敗 " + failed + "。");
-      }
-    } finally {
-      busy = false; syncControls();
-    }
-    setStatus("雲端匯入結束：新增 " + saved + "、已存在略過 " + skipped +
-      "、失敗 " + failed + (stopped ? "（已停止）" : "") +
-      "。可再次按匯入繼續，已存在的題號不會重複建立。");
   }
 
   function closeWorker() {
@@ -379,16 +259,17 @@
   async function runSelected() {
     const queue = currentItems().filter(item => selected.has(item.key));
     if (!queue.length) throw new Error("請先選擇題目");
+    const sharedLimits = global.VCFCalculationSettings?.getBenchmarkLimits();
+    if (!sharedLimits) throw new Error("VCF 計算設定尚未載入，請重新整理頁面");
     const settings = {
       rules: Number($("vcf-batch-rules").value),
-      maxNode: Number($("vcf-batch-nodes").value) * 1e6,
-      maxDepth: Number($("vcf-batch-depth").value),
-      ttExponent: Number($("vcf-batch-tt").value),
+      ...sharedLimits,
       distanceLimited: $("vcf-batch-distance").checked,
     };
     if (![0, 1, 2].includes(settings.rules) || !Number.isSafeInteger(settings.maxNode)
-        || settings.maxNode < 1 || settings.maxNode > 0x7fffffff
-        || !Number.isInteger(settings.maxDepth) || settings.maxDepth < 1 || settings.maxDepth > 224)
+        || settings.maxNode < 1 || settings.maxNode > 0xffffffff
+        || !Number.isInteger(settings.maxDepth) || settings.maxDepth < 1 || settings.maxDepth > 224
+        || !Number.isInteger(settings.ttExponent) || settings.ttExponent < 18 || settings.ttExponent > 22)
       throw new Error("搜尋參數超出允許範圍");
     const chosenVersions=selectedVariants();
     for (const item of queue) results.delete(item.key);
@@ -517,17 +398,8 @@
   function action(task) {
     task().catch(error => setStatus(error.message || String(error))).finally(syncControls);
   }
-  $("vcf-batch-source").addEventListener("change", event => {
-    const file = event.target.files?.[0];
-    action(() => loadJson(file));
-    event.target.value = "";
-  });
-  $("vcf-batch-cloud").addEventListener("click", () => action(loadCloudOnce));
-  $("vcf-batch-folder-refresh").addEventListener("click", () => action(loadFolders));
-  $("vcf-batch-folder").addEventListener("change", () => {
-    if (sourceKind === "cloud") render();
-    else action(loadCloudOnce);
-  });
+  $("vcf-batch-folder-refresh").addEventListener("click", () => action(loadCloudOnce));
+  $("vcf-batch-folder").addEventListener("change", render);
   $("vcf-batch-include-subfolders").addEventListener("change", render);
   panel.querySelector(".vcf-batch-table thead").addEventListener("click", event => {
     const header = event.target.closest("th[data-sort]");
@@ -538,28 +410,27 @@
     render();
   });
   $("vcf-batch-table-body").addEventListener("click", event => {
-    const title = event.target.closest("button[data-batch-load-title]");
-    if (!title) return;
-    const row = title.closest("tr[data-batch-row]");
+    const button = event.target.closest("button[data-batch-load]");
+    if (!button) return;
+    const row = button.closest("tr[data-batch-row]");
     if (!row) return;
     const item = currentItems().find(entry => entry.key === row.dataset.batchRow);
     if (item) action(() => loadRow(item));
   });
   $("vcf-batch-table-body").addEventListener("change", event => {
     const key = event.target.dataset.batchId;
-    if (!key) return;
+    if (!key || busy) return;
     event.target.checked ? selected.add(key) : selected.delete(key);
     syncControls();
   });
-  $("vcf-batch-all").addEventListener("click", () => {
-    for (const item of currentItems()) selected.add(item.key);
+  $("vcf-batch-select-all").addEventListener("change", event => {
+    if (busy) return;
+    for (const item of currentItems()) {
+      if (event.target.checked) selected.add(item.key);
+      else selected.delete(item.key);
+    }
     render();
   });
-  $("vcf-batch-none").addEventListener("click", () => {
-    for (const item of currentItems()) selected.delete(item.key);
-    render();
-  });
-  $("vcf-batch-upload").addEventListener("click", () => action(uploadSelected));
   $("vcf-batch-run").addEventListener("click", () => action(runSelected));
   $("vcf-batch-stop").addEventListener("click", () => { stopped = true; closeWorker(); setStatus("正在停止……"); });
   $("vcf-batch-csv").addEventListener("click", exportCsv);
