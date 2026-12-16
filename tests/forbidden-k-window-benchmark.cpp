@@ -1,4 +1,4 @@
-// Native-only G/K/L benchmark. Include search TU to exercise actual Position.
+// Native-only G/K/L/M benchmark. Include search TU to exercise actual Position.
 #include "vcf-bitboard-search-v2.cpp"
 #include <random>
 #include <iostream>
@@ -54,7 +54,70 @@ static TestBoard generate(int n,bool blackOnly){
     }
     return p.board.cells;
 }
+// Static geometry only: no new work during play or undo.
+#ifdef VCF_BENCH_WINDOW_M
+using CandidateMask=std::array<uint64_t,4>;
+static const auto WINDOW_MASKS=[]{
+    std::array<CandidateMask,WINDOW_COUNT> masks{};
+    for(int id=0;id<WINDOW_TABLE.count;++id)
+        for(unsigned idx:WINDOW_TABLE.windows[id].points)
+            masks[id][idx>>6]|=uint64_t(1)<<(idx&63);
+    return masks;
+}();
+static CandidateMask candidatesM(const Position& p){
+    CandidateMask mask{};
+    for(int id=0;id<WINDOW_TABLE.count;++id)
+        if(p.whiteCount[id]==0&&p.blackCount[id]>=2)
+            for(int w=0;w<4;++w)mask[w]|=WINDOW_MASKS[id][w];
+    for(int w=0;w<4;++w)mask[w]&=~(p.board.black[w]|p.board.white[w]);
+    return mask;
+}
+static bool maskContains(const CandidateMask& mask,int idx){
+    return (mask[idx>>6]>>(idx&63))&1;
+}
+static bool preciseLegalM(const Position& p,int idx){
+    ForbiddenExportResult r{};
+    return vcfAnalyzeForbiddenPrechecked(p.board.cells.data(),idx,2,0,&r)&&!r.forbidden;
+}
+#endif
+static bool passes(const Position& p,int k){
+#ifdef VCF_BENCH_WINDOW_M
+    for(int i=0;i<WINDOW_TABLE.byPointCount[k];++i){
+        int id=WINDOW_TABLE.byPoint[k][i];
+        if(p.whiteCount[id]==0&&p.blackCount[id]>=2)return true;
+    }
+    return false;
+#else
+    unsigned nearby=0;
+    for(int d=0;d<4;++d)for(int z:{-2,-1,1,2}){
+        int x=k%15+z*DX[d],y=k/15+z*DY[d];
+        if(x>=0&&x<15&&y>=0&&y<15&&p.board.cells[y*15+x]==1)++nearby;
+    }
+    return nearby>=2;
+#endif
+}
+static uint64_t judge(const Position& p,int emptyCount){
+#ifdef VCF_BENCH_WINDOW_M
+    auto mask=candidatesM(p);
+    uint64_t legal=emptyCount;
+    for(int w=0;w<4;++w){
+        uint64_t bits=mask[w];
+        while(bits){
+            int k=64*w+__builtin_ctzll(bits);
+            legal-=!preciseLegalM(p,k);
+            bits&=bits-1;
+        }
+    }
+    return legal;
+#else
+    uint64_t legal=0;
+    for(int k=0;k<225;++k)if(p.empty(k))legal+=fullLegal(p,k,1,2);
+    return legal;
+#endif
+}
 static volatile uint64_t benchSink=0;
+// GCC native benchmark: keep all position writes observable.
+static void observe(const Position& p){asm volatile("" : : "g"(&p) : "memory");}
 int main(int argc,char**argv){
     require(vcfBbSetSingleTTExponent(18)==1);
     // Warm pattern tables outside timed loops.
@@ -69,9 +132,20 @@ int main(int argc,char**argv){
             for(auto& p:ps){
                 const auto orig=p.board.cells;
                 const auto counts=p.blackCount;
-                auto verify=[&](){for(int k=0;k<225;++k)if(p.empty(k)){
-                    require(fullLegal(p,k,1,2)==legalG(p,k));++checks;
-                }};
+                auto verify=[&](){
+#ifdef VCF_BENCH_WINDOW_M
+                    auto mask=candidatesM(p);
+#endif
+                    for(int k=0;k<225;++k)if(p.empty(k)){
+                        const bool expected=legalG(p,k);
+                        require(fullLegal(p,k,1,2)==expected);
+#ifdef VCF_BENCH_WINDOW_M
+                        require(maskContains(mask,k)==passes(p,k));
+                        require((!maskContains(mask,k)||preciseLegalM(p,k))==expected);
+#endif
+                        ++checks;
+                    }
+                };
                 verify();
                 for(int k=0;k<225;++k)if(p.empty(k)&&legalG(p,k)){
                     p.play(k,1);verify();p.undo(k);break;
@@ -81,35 +155,49 @@ int main(int argc,char**argv){
             }
             uint64_t eligible=0, total=0;
             for(const auto& p:ps)for(int k=0;k<225;++k)if(p.empty(k)){
-                unsigned nearby=0;
-                for(int d=0;d<4;++d)for(int z:{-2,-1,1,2}){
-                    int x=k%15+z*DX[d],y=k/15+z*DY[d];
-                    if(x>=0&&x<15&&y>=0&&y<15&&p.board.cells[y*15+x]==1)++nearby;
-                }
-                eligible+=nearby>=2;++total;
+                eligible+=passes(p,k);++total;
             }
             std::cout<<"PASS "<<n<<" "<<eligible<<" "<<total<<"\n";
             const int repeats=3;
-            for(int trial=0;trial<7;++trial){
-                uint64_t count=0, calls=0;
-                auto start=std::chrono::steady_clock::now();
-                for(int r=0;r<repeats;++r)for(auto& p:ps)
-                    for(int k=0;k<225;++k)if(p.empty(k)){
-                        count+=fullLegal(p,k,1,2);++calls;
-                    }
-                auto stop=std::chrono::steady_clock::now();benchSink+=count;
-                std::cout<<"POINT "<<n<<" "<<calls<<" "<<count<<" "<<
-                    std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+            // Same corpus and work counts. One warmup of the bulk path.
+            for(const auto& p:ps)benchSink+=judge(p,225-n);
+            std::vector<int> moveIndices;
+            for(const auto& p:ps){
+                int k=0;while(!p.empty(k))++k;
+                moveIndices.push_back(k);
             }
             for(int trial=0;trial<7;++trial){
                 uint64_t count=0;
                 auto start=std::chrono::steady_clock::now();
-                for(int r=0;r<repeats;++r)for(const auto& saved:ps){
-                    Position p;p.load(saved.board.cells.data());
-                    for(int k=0;k<225;++k)if(p.empty(k))count+=fullLegal(p,k,1,2);
-                }
+                for(int r=0;r<repeats;++r)for(const auto& p:ps)count+=judge(p,225-n);
                 auto stop=std::chrono::steady_clock::now();benchSink+=count;
-                std::cout<<"SCAN "<<n<<" "<<ps.size()*repeats<<" "<<count<<" "<<
+                std::cout<<"JUDGE "<<n<<" "<<ps.size()*repeats*(225-n)<<" "<<count<<" "<<
+                    std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+
+                start=std::chrono::steady_clock::now();
+                for(int r=0;r<repeats;++r)for(const auto& saved:ps){
+                    Position p;p.load(saved.board.cells.data());observe(p);
+                }
+                stop=std::chrono::steady_clock::now();
+                std::cout<<"INIT "<<n<<" "<<ps.size()*repeats<<" "<<
+                    std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+
+                start=std::chrono::steady_clock::now();
+                for(int r=0;r<repeats;++r)for(size_t i=0;i<ps.size();++i){
+                    auto& p=ps[i];int k=moveIndices[i];
+                    p.play(k,1);observe(p);p.undo(k);observe(p);
+                }
+                stop=std::chrono::steady_clock::now();
+                std::cout<<"MOVE_UNDO "<<n<<" "<<ps.size()*repeats<<" "<<
+                    std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+
+                // Search-like point requests, without building a whole-board mask.
+                count=0;
+                start=std::chrono::steady_clock::now();
+                for(int r=0;r<repeats;++r)for(const auto& p:ps)
+                    for(int k=0;k<225;++k)if(p.empty(k))count+=fullLegal(p,k,1,2);
+                stop=std::chrono::steady_clock::now();benchSink+=count;
+                std::cout<<"QUERY "<<n<<" "<<ps.size()*repeats*(225-n)<<" "<<count<<" "<<
                     std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
             }
         }
