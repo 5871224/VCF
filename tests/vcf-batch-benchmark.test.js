@@ -219,12 +219,14 @@ async function verifyLiveFolderSelector() {
   body.dispatch("click", { closest: selector => selector === "tr[data-batch-row]" ? row : null });
   await flush();
   assert.deepEqual(loadedIds, [], "non-title row clicks do not load records");
-  const title = { closest: selector => selector === "tr[data-batch-row]" ? row : null };
-  body.dispatch("click", { closest: selector => selector === "button[data-batch-load-title]" ? title : null });
+  assert.match(table(), /data-batch-load[^>]*>[\s\S]*?<svg/, "load control contains SVG");
+  assert.ok(!table().includes("data-batch-load-title"), "title is plain text");
+  const button = { closest: selector => selector === "tr[data-batch-row]" ? row : null };
+  body.dispatch("click", { closest: selector => selector === "button[data-batch-load]" ? button : null });
   await flush();
-  assert.deepEqual(loadedIds, [11], "title click loads the record by stable cloud ID");
+  assert.deepEqual(loadedIds, [11], "SVG button loads the record by stable cloud ID");
   assert.equal(tabClicks, 1, "successful load opens calculation tab");
-  assert.equal(getElementById("vcf-batch-selected").textContent, checkedBefore, "title click leaves batch selection unchanged");
+  assert.equal(getElementById("vcf-batch-selected").textContent, checkedBefore, "SVG button leaves batch selection unchanged");
   document.documentElement.dataset.vcfTab = "calculation";
   global.emit("vcf-workbench-tab-changed", { tab: "calculation" });
   document.documentElement.dataset.vcfTab = "benchmark";
