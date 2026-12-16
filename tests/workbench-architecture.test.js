@@ -392,4 +392,37 @@ for(const [hasImage,expectedHidden] of [[false,false],[true,true],[false,false]]
   assert.equal(emptyHint.hidden,expectedHidden,"empty hints on load/reset");
 }
 
+// Exercise the toolbar's actual workflow logic, including first paint.
+const importButtonNames = ["Image", "Camera", "Redetect", "Confirm", "Back", "MoveOrder", "Apply", "Reset"];
+const importButtonIds = ["image", "camera", "redetect", "confirm", "back", "move-order", "apply", "reset"];
+const importButtons = Object.fromEntries(importButtonNames.map(name => [name, {hidden: false, disabled: false}]));
+for (const name of importButtonIds.slice(2)) {
+  const markup = files.html.match(new RegExp('<button id="btn-import-' + name + '"[^>]*>'))?.[0];
+  assert.ok(markup && /\bhidden\b/.test(markup), "unused button must be hidden before script initialization: " + name);
+}
+assert.ok(files.html.includes("repeat(auto-fit,minmax(min(100%,120px),1fr))"), "visible buttons should fill the available width");
+const stagedImport = {mode: "idle", sourceImage: null, boardCorners: []};
+const stagePreview = () => ["boardConfirmed", "recognized", "notationOrder"].includes(stagedImport.mode);
+const stagedSync = new Function("importState", "imageEmptyHintEl", "isPreviewMode", "updateImportView",
+  ...importButtonNames.map(name => "btnImport" + name), buttonBlock + "\nreturn setImportButtons;")(
+  stagedImport, emptyHint, stagePreview, () => {}, ...importButtonNames.map(name => importButtons[name]));
+for (const [mode, corners, visible] of [
+  ["idle", 0, ["Image", "Camera"]],
+  ["imageLoaded", 0, ["Reset"]],
+  ["cornersEditing", 0, ["Redetect", "Reset"]],
+  ["cornersEditing", 4, ["Redetect", "Confirm", "Reset"]],
+  ["boardConfirmed", 4, ["Back", "Reset"]],
+  ["recognized", 4, ["Back", "MoveOrder", "Apply", "Reset"]],
+  ["notationOrder", 4, ["Back", "MoveOrder", "Apply", "Reset"]],
+  ["cornersEditing", 4, ["Redetect", "Confirm", "Reset"]],
+  ["idle", 0, ["Image", "Camera"]],
+]) {
+  stagedImport.mode = mode;
+  stagedImport.sourceImage = mode === "idle" ? null : {};
+  stagedImport.boardCorners = Array(corners).fill({});
+  stagedSync();
+  assert.deepEqual(importButtonNames.filter(name => !importButtons[name].hidden), visible, mode);
+  assert.ok(visible.every(name => !importButtons[name].disabled), mode + " must enable applicable toolbar operations");
+}
+
 console.log("5DB workbench and deployment integration contract passed");
