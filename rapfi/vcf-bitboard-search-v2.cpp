@@ -308,8 +308,214 @@ static int forbiddenBenchmarkSelfTest()
     return 0;
 }
 
+static void scanCandidatesReference(Position &position,
+                    int attacker,
+                    int rule,
+                    int forcedPoint,
+                    int center,
+                    CandidateBuildScratch &scratch,
+                    CandidateList &candidates)
+{
+    scratch.acc.fill(CandidateAcc {});
+    int touchedCount = 0;
+    candidates.count = 0;
+
+    auto touch = [&](int idx) -> CandidateAcc & {
+        if (!scratch.acc[idx].used)
+            scratch.touched[touchedCount++] = uint8_t(idx);
+        scratch.acc[idx].used = true;
+        return scratch.acc[idx];
+    };
+
+    position.forEachCategory(attacker, 4, [&](int id) {
+        const Window &window = WINDOW_TABLE.windows[id];
+        if (!exactWindowAllowed(position.board, window, attacker, rule))
+            return;
+        const int attack = firstEmpty(position.board, window);
+        if (attack >= BOARD_CELLS || (forcedPoint < BOARD_CELLS && attack != forcedPoint))
+            return;
+        touch(attack).immediate = true;
+    });
+
+    position.forEachCategory(attacker, 3, [&](int id) {
+        const Window &window = WINDOW_TABLE.windows[id];
+        if (!exactWindowAllowed(position.board, window, attacker, rule))
+            return;
+        std::array<uint8_t, 2> empties {NIL, NIL};
+        int n = 0;
+        for (uint8_t idx : window.points)
+            if (position.board.cells[idx] == EMPTY && n < 2)
+                empties[n++] = idx;
+        if (n != 2)
+            return;
+        for (int e = 0; e < 2; e++) {
+            const int attack = empties[e];
+            if (forcedPoint < BOARD_CELLS && attack != forcedPoint)
+                continue;
+            touch(attack).addDefense(empties[1 - e]);
+        }
+    });
+
+    std::sort(scratch.touched.begin(), scratch.touched.begin() + touchedCount);
+    for (int i = 0; i < touchedCount; i++) {
+        const int idx = scratch.touched[i];
+        if (!position.empty(idx) || !fullLegal(position, idx, attacker, rule))
+            continue;
+        Candidate &candidate = candidates.items[candidates.count++];
+        candidate = Candidate {};
+        candidate.idx = uint8_t(idx);
+        candidate.immediate = scratch.acc[idx].immediate;
+        candidate.defenseCount = scratch.acc[idx].defenseCount;
+        candidate.defenses = scratch.acc[idx].defenses;
+    }
+
+    for (int i = 0; i < candidates.count; i++) {
+        Candidate &candidate = candidates.items[i];
+        candidate.directionScore = candidateDirectionStoneScore(position, candidate.idx, attacker, rule);
+    }
+
+    std::stable_sort(candidates.begin(), candidates.end(), [&](const Candidate &a, const Candidate &b) {
+        if (a.immediate != b.immediate)
+            return a.immediate > b.immediate;
+        const bool aFree = a.defenseCount >= 2;
+        const bool bFree = b.defenseCount >= 2;
+        if (aFree != bFree)
+            return aFree > bFree;
+        if (a.directionScore != b.directionScore)
+            return a.directionScore > b.directionScore;
+        return distanceKey(a.idx, center) < distanceKey(b.idx, center);
+    });
+}
+
+
+static int candidateHotPathSelfTest()
+{
+    uint32_t rng=0x56334346;
+    CandidateBuildScratch scratch, referenceScratch;
+    CandidateList actual, expected;
+    for (int trial=0;trial<160;++trial) {
+        std::array<uint8_t,BOARD_CELLS> board {};
+        for (auto &cell:board) {
+            rng^=rng<<13; rng^=rng>>17; rng^=rng<<5;
+            const unsigned n=rng%13;
+            cell=n<3?BLACK:n<5?WHITE:EMPTY;
+        }
+        Position p; p.load(board.data());
+        for (int rule:{FREESTYLE,STANDARD,RENJU}) for (int side:{BLACK,WHITE}) {
+            for (int forced:{int(NIL),int(rng%BOARD_CELLS),CENTER}) {
+                const int center=int((rng+trial)%BOARD_CELLS);
+                scanCandidatesReference(p,side,rule,forced,center,referenceScratch,expected);
+                scanCandidates(p,side,rule,forced,center,scratch,actual);
+                if (actual.count!=expected.count) return 1;
+                for(int i=0;i<actual.count;++i) {
+                    const auto &a=actual.items[i],&b=expected.items[i];
+                    if(a.idx!=b.idx||a.defenseCount!=b.defenseCount||a.defenses!=b.defenses||
+                       a.directionScore!=b.directionScore||a.immediate!=b.immediate) return 2;
+                }
+                if(p.board.cells!=board) return 3;
+            }
+            for(int id=0;id<WINDOW_TABLE.count;++id) {
+                const Window &w=WINDOW_TABLE.windows[id];
+                if(p.count(id,side)==4&&p.opponentCount(id,side)==0&&exactWindowAllowed(p.board,w,side,rule)) {
+                    const int idx=firstEmpty(p.board,w);
+                    if(idx>=BOARD_CELLS||!fullLegal(p,idx,side,rule)) return 4;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static uint32_t windowTransitionTestRng=0xa123bc45;
+static uint32_t windowTransitionRandom32() { windowTransitionTestRng^=windowTransitionTestRng<<13; windowTransitionTestRng^=windowTransitionTestRng>>17; windowTransitionTestRng^=windowTransitionTestRng<<5; return windowTransitionTestRng; }
+
+static bool windowTransitionEqualPosition(const Position &a,const Position &b) {
+    if(a.board.cells!=b.board.cells || a.board.black!=b.board.black ||
+       a.board.white!=b.board.white || a.board.hash!=b.board.hash ||
+       a.category!=b.category || a.active!=b.active) return false;
+    for(int id=0;id<WINDOW_COUNT;++id)
+        for(int side:{BLACK,WHITE})
+            if(a.count(id,side)!=b.count(id,side)) return false;
+    return true;
+}
+
+// All 21 possible count states and every legal one-stone transition,
+// exercised on each direction at edge and center windows.
+static int windowTransitionExhaustiveTest() {
+    unsigned cases=0;
+    for(int id=0;id<WINDOW_COUNT;id+=7) {
+        const auto &w=WINDOW_TABLE.windows[id];
+        for(int b=0;b<=5;++b) for(int white=0;b+white<=5;++white) {
+            std::array<uint8_t,BOARD_CELLS> board {};
+            for(int i=0;i<b;++i) board[w.points[i]]=BLACK;
+            for(int i=b;i<b+white;++i) board[w.points[i]]=WHITE;
+            for(int side:{BLACK,WHITE}) for(bool play:{false,true}) {
+                if(play && b+white==5) continue;
+                if(!play && (side==BLACK?b:white)==0) continue;
+                const int idx=play?w.points[b+white]:w.points[side==BLACK?0:b];
+                Position p,reference;
+                p.load(board.data());
+                if(p.category[id]!=classifyWindow(b,white)) return 1;
+                auto expected=board;
+                expected[idx]=play?uint8_t(side):EMPTY;
+                if(play) p.play(idx,side); else p.undo(idx);
+                reference.load(expected.data());
+                if(!windowTransitionEqualPosition(p,reference)) return 2;
+                const int nb=b+(side==BLACK?(play?1:-1):0);
+                const int nw=white+(side==WHITE?(play?1:-1):0);
+                if(p.category[id]!=classifyWindow(nb,nw)) return 3;
+                if(play) p.undo(idx); else p.play(idx,side);
+                reference.load(board.data());
+                if(!windowTransitionEqualPosition(p,reference)) return 4;
+                ++cases;
+            }
+        }
+    }
+    return cases==4920 ? 0 : 5;
+}
+
+
+static int windowTransitionSelfTest()
+{
+    windowTransitionTestRng=0xa123bc45;
+    const int exhaustive=windowTransitionExhaustiveTest();
+    if (exhaustive) return 10+exhaustive;
+    uint64_t transitions=0;
+    // Rebuild after every random mutation, and compare all count arrays,
+    // category bitsets, both board masks, cells and Zobrist hash.
+    for(int trial=0;trial<80;++trial) {
+        std::array<uint8_t,BOARD_CELLS> initial {};
+        for(auto &c:initial) { auto n=windowTransitionRandom32()%12; c=n<2?BLACK:n<4?WHITE:EMPTY; }
+        Position p, reference;
+        p.load(initial.data());
+        std::vector<int> stack;
+        for(int step=0;step<500;++step) {
+            if(!stack.empty() && (windowTransitionRandom32()%3==0)) {
+                p.undo(stack.back());stack.pop_back();
+            } else {
+                int idx=windowTransitionRandom32()%BOARD_CELLS;
+                for(int n=0;n<BOARD_CELLS && !p.empty(idx);++n) idx=(idx+1)%BOARD_CELLS;
+                if(!p.empty(idx)) continue;
+                p.play(idx,1+windowTransitionRandom32()%2);
+                stack.push_back(idx);
+            }
+            reference.load(p.board.cells.data());
+            if(!windowTransitionEqualPosition(p,reference)) return 2;
+            ++transitions;
+        }
+        while(!stack.empty()) {p.undo(stack.back());stack.pop_back();}
+        reference.load(initial.data());
+        if(!windowTransitionEqualPosition(p,reference)) return 3;
+    }
+    return transitions==38052 ? 0 : 4;
+}
+
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
+    const int windowResult=windowTransitionSelfTest();
+    if (windowResult) return 600+windowResult;
+    const int hotPathResult=candidateHotPathSelfTest();
+    if (hotPathResult) return 500+hotPathResult;
     const int benchmarkResult=forbiddenBenchmarkSelfTest();
     if (benchmarkResult) return 400+benchmarkResult;
     const int distanceResult = distanceSearchV1SelfTest();

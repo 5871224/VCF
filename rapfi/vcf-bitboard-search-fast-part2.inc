@@ -1,6 +1,5 @@
             }
-            blackCount[id] = black;
-            whiteCount[id] = white;
+            packedCount[id] = uint8_t(black | (white<<3));
             refresh(id);
         }
     }
@@ -9,40 +8,31 @@
 
     uint8_t count(int id, int side) const
     {
-        return side == BLACK ? blackCount[id] : whiteCount[id];
+        return side == BLACK ? packedCount[id]&7 : packedCount[id]>>3;
     }
 
     uint8_t opponentCount(int id, int side) const
     {
-        return side == BLACK ? whiteCount[id] : blackCount[id];
+        return side == BLACK ? packedCount[id]>>3 : packedCount[id]&7;
     }
 
     void play(int idx, int side)
     {
         board.play(idx, side);
+        const auto &transitions=WINDOW_TRANSITIONS[side==BLACK?0:2];
         const int n = WINDOW_TABLE.byPointCount[idx];
-        for (int i = 0; i < n; i++) {
-            const int id = WINDOW_TABLE.byPoint[idx][i];
-            if (side == BLACK)
-                blackCount[id]++;
-            else
-                whiteCount[id]++;
-            refresh(id);
-        }
+        for (int i = 0; i < n; i++)
+            applyTransition(WINDOW_TABLE.byPoint[idx][i],transitions);
     }
 
     void undo(int idx)
     {
         const int side = board.cells[idx];
+        if (side!=BLACK && side!=WHITE) return;
+        const auto &transitions=WINDOW_TRANSITIONS[side==BLACK?1:3];
         const int n = WINDOW_TABLE.byPointCount[idx];
-        for (int i = 0; i < n; i++) {
-            const int id = WINDOW_TABLE.byPoint[idx][i];
-            if (side == BLACK)
-                blackCount[id]--;
-            else if (side == WHITE)
-                whiteCount[id]--;
-            refresh(id);
-        }
+        for (int i = 0; i < n; i++)
+            applyTransition(WINDOW_TABLE.byPoint[idx][i],transitions);
         board.undo(idx);
     }
 
@@ -77,7 +67,7 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
         if (idx%15>=2 && idx%15<=12 && idx/15>=2 && idx/15<=12) {
             unsigned count=0;
             for (auto id:WINDOW_TABLE.centered[idx]) {
-                count+=position.blackCount[id];
+                count+=position.count(id,BLACK);
                 if (count>=2)
                     return vcfIsForbiddenPrechecked(board.cells.data(),idx)==0;
             }
@@ -87,7 +77,7 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
         // M: query only the windows containing the requested point.
         for (int i=0;i<WINDOW_TABLE.byPointCount[idx];++i) {
             const int id=WINDOW_TABLE.byPoint[idx][i];
-            if (position.whiteCount[id]==0 && position.blackCount[id]>=2)
+            if (position.count(id,WHITE)==0 && position.count(id,BLACK)>=2)
                 return vcfIsForbiddenPrechecked(board.cells.data(),idx)==0;
         }
         return true;
@@ -141,7 +131,9 @@ void scanThreatWindow(const Position &position, int id, int side, int rule, Thre
     if (stones != 4 || threat.count >= 2)
         return;
     const int idx = firstEmpty(position.board, window);
-    if (idx < BOARD_CELLS && !threat.contains(idx) && fullLegal(position, idx, side, rule))
+    // An unobstructed exact-five completion is legal under Renju even
+    // if another direction would otherwise be forbidden.
+    if (idx < BOARD_CELLS && !threat.contains(idx))
         threat.add(idx);
 }
 
@@ -187,7 +179,7 @@ std::vector<uint8_t> scanWinningMovesAll(const Position &position, int side, int
         if (!exactWindowAllowed(position.board, window, side, rule))
             return;
         const int idx = firstEmpty(position.board, window);
-        if (idx < BOARD_CELLS && !seen[idx] && fullLegal(position, idx, side, rule)) {
+        if (idx < BOARD_CELLS && !seen[idx]) {
             seen[idx] = 1;
             moves.push_back(uint8_t(idx));
         }
@@ -268,7 +260,6 @@ void scanCandidates(Position &position,
                     CandidateBuildScratch &scratch,
                     CandidateList &candidates)
 {
-    scratch.acc.fill(CandidateAcc {});
     int touchedCount = 0;
     candidates.count = 0;
 
@@ -279,7 +270,20 @@ void scanCandidates(Position &position,
         return scratch.acc[idx];
     };
 
-    position.forEachCategory(attacker, 4, [&](int id) {
+    // Forced counters can only be played at the one forced intersection.
+    // byPoint preserves the ascending window-id order of active-bit scans.
+    auto forCandidateCategory = [&](int stones, auto &&fn) {
+        if (forcedPoint >= BOARD_CELLS) {
+            position.forEachCategory(attacker, stones, fn);
+            return;
+        }
+        const int categoryIndex=(attacker==BLACK?0:3)+stones-3;
+        for (int i=0;i<WINDOW_TABLE.byPointCount[forcedPoint];++i) {
+            const int id=WINDOW_TABLE.byPoint[forcedPoint][i];
+            if (position.category[id]==categoryIndex) fn(id);
+        }
+    };
+    forCandidateCategory(4, [&](int id) {
         const Window &window = WINDOW_TABLE.windows[id];
         if (!exactWindowAllowed(position.board, window, attacker, rule))
             return;
@@ -289,7 +293,7 @@ void scanCandidates(Position &position,
         touch(attack).immediate = true;
     });
 
-    position.forEachCategory(attacker, 3, [&](int id) {
+    forCandidateCategory(3, [&](int id) {
         const Window &window = WINDOW_TABLE.windows[id];
         if (!exactWindowAllowed(position.board, window, attacker, rule))
             return;
@@ -308,17 +312,19 @@ void scanCandidates(Position &position,
         }
     });
 
-    std::sort(scratch.touched.begin(), scratch.touched.begin() + touchedCount);
     for (int i = 0; i < touchedCount; i++) {
         const int idx = scratch.touched[i];
-        if (!position.empty(idx) || !fullLegal(position, idx, attacker, rule))
+        const CandidateAcc acc = scratch.acc[idx];
+        // Reset only entries used by this scan; no 225-entry clear per node.
+        scratch.acc[idx] = CandidateAcc {};
+        if (!position.empty(idx) || (!acc.immediate && !fullLegal(position, idx, attacker, rule)))
             continue;
         Candidate &candidate = candidates.items[candidates.count++];
         candidate = Candidate {};
         candidate.idx = uint8_t(idx);
-        candidate.immediate = scratch.acc[idx].immediate;
-        candidate.defenseCount = scratch.acc[idx].defenseCount;
-        candidate.defenses = scratch.acc[idx].defenses;
+        candidate.immediate = acc.immediate;
+        candidate.defenseCount = acc.defenseCount;
+        candidate.defenses = acc.defenses;
     }
 
     for (int i = 0; i < candidates.count; i++) {
