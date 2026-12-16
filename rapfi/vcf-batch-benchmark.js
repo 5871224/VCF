@@ -199,7 +199,7 @@
         const r=resultFor(item,v);
         const rank=r&&!r.error&&ranked.length>1?ranked.indexOf(r.ms)+1:0;
         const title=r? [r.status,r.phase,"節點："+r.nodes,"手順："+r.route].join("；"):"";
-        return '<td data-rank="'+rank+'" title="'+escapeHtml(title)+'">'+escapeHtml(r&&!r.error?r.ms.toFixed(3):r?"錯誤":"")+"</td>";
+        return '<td data-rank="'+rank+'" title="'+escapeHtml(title)+'">'+escapeHtml(r&&!r.error?r.ms.toFixed(1):r?"錯誤":"")+"</td>";
       }).join("");
       return "<tr data-batch-row='" + escapeHtml(item.key) + "'><td><input type='checkbox' data-batch-id='" + escapeHtml(item.key) +
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
@@ -213,7 +213,7 @@
       comparable(variants.map(v=>resultFor(item,v))));
     $("vcf-batch-summary").textContent=complete.length?
       "三版結果一致 "+complete.length+" 題；總耗時(ms)："+
-      variants.map(v=>v+" "+complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0).toFixed(3)).join("／"):"";
+      variants.map(v=>v+" "+complete.reduce((sum,item)=>sum+resultFor(item,v).ms,0).toFixed(1)).join("／"):"";
     for (const head of panel.querySelectorAll("th[data-sort]")) {
       const active = head.dataset.sort === sortField;
       head.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
