@@ -797,6 +797,7 @@ html[data-vcf-tab="import"] #vcf-tab-panel-calculation,
 html[data-vcf-tab="benchmark"] #vcf-tab-panel-calculation,
 html:not([data-vcf-calculation-settings="1"]) #vcf-calculation-settings-card,
 html:not([data-vcf-multi-settings="1"]) #vcf-multi-settings-card,
+html[data-vcf-record-navigation="0"] #vcf-record-navigation,
 html[data-vcf-record-title="0"] #vcf-record-title-wrap,
 html[data-vcf-record-comment="0"] .vcf-annotation-card { display: none; }
 #vcf-app-shell [hidden], .vcf-rule-radio-compat, .vcf-compat-host { display: none !important; }
@@ -1121,6 +1122,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         ?? localStorage.getItem(`vcf_show_${kind}_settings`) ?? "0";
     }
     const record = JSON.parse(localStorage.getItem("vcf_record_tools_v1") || "null");
+    view.vcfRecordNavigation = record?.showNavigation === false ? "0" : "1";
     view.vcfRecordTitle = record?.showTitle === false ? "0" : "1";
     view.vcfRecordComment = record?.showComment === false ? "0" : "1";
   } catch (_) {}
@@ -1151,6 +1153,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         <span class="vcf-workspace-mode-badge" data-mode-badge>尚未選擇</span>
         <button type="button" data-new-mode="record">新增打譜</button>
         <button type="button" data-new-mode="puzzle">新增題目</button>
+        <label><input id="vcf-show-record-navigation" type="checkbox" checked aria-controls="vcf-record-navigation"> 棋譜導覽</label>
         <span class="vcf-workspace-format" data-format>請先選擇模式</span>
       </div>
       <div class="vcf-workspace-mode-row vcf-puzzle-controls" data-puzzle-controls hidden>
@@ -5034,7 +5037,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261216-p6"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261216-new-workspace-title"></script>
-<script src="rapfi/vcf-record-tools.js?v=20261213-no-board-pass"></script>
+<script src="rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
 <!-- 根工作台不啟動舊的優化搜尋覆寫 -->
