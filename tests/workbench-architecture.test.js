@@ -103,9 +103,11 @@ for (const name of ["rapfi/vcf-rapfi-vcf-benchmark.js", "rapfi/vcf-rapfi-vcf-wor
 assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback must support board wheel");
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
-assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-new-workspace-title")
+assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-clear-loaded-marks")
   && files.html.includes("rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"),
   "editor updates must invalidate cached scripts");
+has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") clearVCFAnalysisState();']);
+has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);
 // Navigation can be hidden without hiding its restore control.
 has("html", ['id="vcf-show-record-navigation" type="checkbox" checked',
   'html[data-vcf-record-navigation="0"] #vcf-record-navigation',
