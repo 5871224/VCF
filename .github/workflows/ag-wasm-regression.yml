@@ -1,0 +1,69 @@
+name: Compare before/after A on same Wasm runner
+on:
+  push:
+    branches: [benchmark/ag-wasm-regression-20261216]
+permissions:
+  contents: read
+jobs:
+  same-runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: 57cf780291174cee5393e683bfe9e0bf66e6d6a3
+          path: old
+      - uses: actions/checkout@v6
+        with:
+          ref: bb123d8d7df98cef0b64a136e2aabfdf9067b4e4
+          path: new
+      - uses: actions/cache@v4
+        id: emsdk
+        with:
+          path: .build/emsdk
+          key: vcf-emsdk-${{ runner.os }}-3.1.74-v1
+      - if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch 3.1.74 https://github.com/emscripten-core/emsdk.git .build/emsdk
+          .build/emsdk/emsdk install 3.1.74
+          .build/emsdk/emsdk activate 3.1.74
+      - name: Build both exact production revisions
+        shell: bash
+        run: |
+          set -euxo pipefail
+          source .build/emsdk/emsdk_env.sh
+          lscpu | grep 'Model name'
+          for version in old new; do
+            output="$PWD/built/$version"
+            mkdir -p "$output"
+            pushd "$version"
+            extra=()
+            if [[ "$version" == new ]]; then extra=(rapfi/vcf-pattern-engine-benchmark-a.cpp); fi
+            em++ rapfi/vcf-pattern-engine-optimized.cpp \
+                 ${extra[@]} \
+                 rapfi/vcf-bitboard-engine.cpp \
+                 rapfi/vcf-bitboard-search-v2.cpp \
+                 rapfi/vcf-bitboard-legacy-extra.cpp \
+                 -O3 -flto -DNDEBUG -std=c++17 -msimd128 \
+                 --no-entry \
+                 -s WASM=1 \
+                 -s MODULARIZE=1 \
+                 -s EXPORT_NAME=VCFBitboardModule \
+                 -s ENVIRONMENT='web,worker,node' \
+                 -s FILESYSTEM=0 \
+                 -s ALLOW_MEMORY_GROWTH=1 \
+                 -s ASYNCIFY=1 -s ASYNCIFY_STACK_SIZE=1048576 \
+                 -s "EXPORTED_FUNCTIONS=['_vcfBbFind','_vcfBbFindMode','_vcfBbFindModeV3','_vcfBbFindDistanceV1','_vcfBbGetSingleSearchDiagnostics','_vcfBbSetSingleTTExponent','_vcfBbSetForbiddenBenchmarkVariant','_vcfBbFindShortestOne','_vcfBbValidateRoute','_vcfBbRouteDefense','_vcfBbScanPoints','_vcfBbScanPointsMode','_vcfBbScanPointsModeV3','_vcfBbLegacyGetLevelPoint','_vcfBbLegacyTestLineFour','_vcfBbLegacyGetBlockFourPoint','_vcfBbLegacyIsFoul','_vcfBbLegacyGetLevelPointCompat','_vcfBbLegacyTestLineFourCompat','_vcfBbSelfTest','_vcfBbSearchV2SelfTest','_malloc','_free']" \
+                 -s "EXPORTED_RUNTIME_METHODS=['cwrap']" \
+                 -o "$output/vcf-bitboard-engine.js"
+            popd
+          done
+          ls -l built/*/*.wasm
+      - name: Compare matched searches
+        run: node tests/ag-wasm-regression.js | tee "$RUNNER_TEMP/ag-regression.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ag-regression
+          path: ${{ runner.temp }}/ag-regression.txt
