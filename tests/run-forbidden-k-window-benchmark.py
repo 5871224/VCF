@@ -65,28 +65,55 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
 """)
         exe=t/("bench-"+variant)
         print("BUILD",variant,flush=True)
-        subprocess.run(["g++","-std=c++17","-O3","-flto","-DNDEBUG","-march=native","-I"+str(d),
+        subprocess.run(["g++","-std=c++17","-O3","-DNDEBUG","-march=native","-I"+str(d),
             *(["-DVCF_BENCH_WINDOW_M"] if variant=="M" else []),
             str(ROOT/"tests/forbidden-k-window-benchmark.cpp"),
             *[str(d/f) for f in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")],
             "-o",str(exe)],check=True)
+    # Build the pinned release using its own CMake target; only protocol
+    # main is replaced. Both engine families use O3/native, without LTO.
+    upstream=pathlib.Path(os.environ["RAPFI_UPSTREAM"]).resolve()
+    source=t/"rapfi-release"
+    shutil.copytree(upstream/"Rapfi",source)
+    shutil.copyfile(ROOT/"tests/rapfi-window-benchmark-bridge.cpp",source/"main.cpp")
+    g=t/"G"
+    objs=[]
+    for i,f in enumerate([ROOT/"tests/rapfi-window-benchmark.cpp",
+                          *[g/x for x in ("vcf-pattern-engine-optimized.cpp","vcf-bitboard-engine.cpp","vcf-bitboard-legacy-extra.cpp")]]):
+        obj=t/f"rapfi-bridge-{i}.o"
+        subprocess.run(["g++","-std=c++17","-O3","-DNDEBUG","-march=native","-I"+str(g),
+                        "-c",str(f),"-o",str(obj)],check=True)
+        objs.append(obj)
+    with (source/"CMakeLists.txt").open("a") as f:
+        f.write("\ntarget_compile_options(rapfi PRIVATE -O3 -march=native)\n")
+        f.write("target_link_libraries(rapfi PRIVATE "+" ".join('"'+str(o)+'"' for o in objs)+")\n")
+    build=t/"rapfi-build"
+    subprocess.run(["cmake","-S",str(source),"-B",str(build),"-DCMAKE_BUILD_TYPE=Release",
+                    "-DNO_COMMAND_MODULES=ON","-DENABLE_LTO=OFF","-DCMAKE_CXX_COMPILER=g++"],check=True)
+    subprocess.run(["cmake","--build",str(build),"--parallel","2"],check=True)
+    shutil.copyfile(build/"pbrain-rapfi",t/"bench-J")
+    (t/"bench-J").chmod(0o755)
     def run(v,mode):
         out=subprocess.check_output([str(t/("bench-"+v)),mode],text=True)
         print(v,mode,"\n"+out,flush=True)
-        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS "))]
+        return [r.split() for r in out.splitlines() if r.startswith(("JUDGE ","INIT ","MOVE_UNDO ","QUERY ","PASS ","HARD ","CHECKS ","RAPFI_DIFF "))]
     for mode in ("point","black"):
-        pts={v:run(v,mode) for v in ("G","K","L","M")}
+        pts={v:run(v,mode) for v in ("G","K","L","M","J")}
+        assert pts["J"][-1]==pts["G"][-1]
         for v in ("K","L","M"):
             assert [x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts[v] if x[0]!="PASS"]==[x[:-1] if x[0] in ("JUDGE","INIT","MOVE_UNDO","QUERY") else x for x in pts["G"] if x[0]!="PASS"]
         for n in ("5","25","55"):
             for v,rows in pts.items():
+                if v=="J":
+                    print("RAPFI_DIFF_SUMMARY",mode,n,next(x[2:] for x in rows if x[0]=="RAPFI_DIFF" and x[1]==n),flush=True)
+                    continue
                 passrow=next(x for x in rows if x[0]=="PASS" and x[1]==n)
                 print("PASS_RATE",mode,n,v,int(passrow[2])/int(passrow[3]),flush=True)
             for kind in ("INIT","JUDGE","MOVE_UNDO","QUERY"):
                 med={v:statistics.median(float(x[-1]) for x in rows if x[0]==kind and x[1]==n) for v,rows in pts.items()}
                 print(kind+"_MEDIAN",mode,n,med,flush=True)
         print("CORRECT",mode,pts["G"][-1],flush=True)
-    hard={v:[] for v in pts}
+    hard={v:[] for v in ("G","K","L","M")}
     for trial in range(15):
         order=("G","K","L","M")
         for v in order[trial%len(order):]+order[:trial%len(order)]:
@@ -97,4 +124,4 @@ extern "C" int vcfAnalyzeForbiddenPrechecked(const uint8_t* board,int idx,int ru
     for i,row in enumerate(base):
         med={v:statistics.median(float(run[i][-1]) for run in runs) for v,runs in hard.items()}
         print("HARD_MEDIAN",row,med,flush=True)
-    print("ALL_RESULTS_IDENTICAL",pts["G"][-1],flush=True)
+    print("VCF_RESULTS_IDENTICAL",pts["G"][-1],flush=True)
