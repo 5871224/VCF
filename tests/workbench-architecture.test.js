@@ -106,7 +106,7 @@ assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer mu
 assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261216-clear-loaded-marks")
   && files.html.includes("rapfi/vcf-record-tools.js?v=20261216-navigation-visibility"),
   "editor updates must invalidate cached scripts");
-has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") clearVCFAnalysisState();']);
+has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
 has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);
 // Navigation can be hidden without hiding its restore control.
 has("html", ['id="vcf-show-record-navigation" type="checkbox" checked',
