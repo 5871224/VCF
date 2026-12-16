@@ -657,14 +657,14 @@ body {
 #generator-panel .gen-legend{justify-content:flex-start!important;padding:8px 10px;border-radius:8px;background:#faf7ef}
 #generator-panel .gen-note{margin-top:0!important;padding:9px 10px;border-left:3px solid #c9b46f;border-radius:6px;background:#fbf7ea;text-align:left!important}
 #import-panel>.vcf-card-heading{display:none}
-#import-panel #import-toolbar{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important;width:100%;margin:0 0 9px!important}
+#import-panel #import-toolbar{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px!important;width:100%;margin:0 0 9px!important}
 #import-panel #import-status{margin:0 0 10px!important}
 #import-status:empty,#vcf-image-order-status:empty{display:none}
 #import-panel .canvas-card{width:100%;max-width:none;min-width:0;margin:0;padding:10px;border-radius:9px;box-shadow:none}
 @media(max-width:920px){.vcf-top-grid{grid-template-columns:1fr}.vcf-workspace{width:100%}}
-@media(max-width:700px){.vcf-cols-4,#generator-panel .gen-actions,#import-panel #import-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#generator-panel .gen-controls{grid-template-columns:1fr}}
+@media(max-width:700px){.vcf-cols-4,#generator-panel .gen-actions{grid-template-columns:repeat(2,minmax(0,1fr))}#generator-panel .gen-controls{grid-template-columns:1fr}}
 @media(max-width:520px){.vcf-tabs{gap:4px;padding:4px}#vcf-app-shell .vcf-tab{min-height:40px;padding:7px 4px;font-size:12px}.vcf-cols-3{grid-template-columns:1fr}.vcf-inline,.vcf-settings-grid{align-items:stretch}.vcf-inline>label,.vcf-settings-grid>label{flex:1 1 150px}}
-@media(max-width:360px){.vcf-tabs,.vcf-actions,.vcf-cols-2,.vcf-cols-4,#generator-panel .gen-actions,#import-panel #import-toolbar{grid-template-columns:1fr}}
+@media(max-width:360px){.vcf-tabs,.vcf-actions,.vcf-cols-2,.vcf-cols-4,#generator-panel .gen-actions{grid-template-columns:1fr}}
 
 #bitboard-architecture-panel.bb-quick-actions{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;padding:0;border:0;background:transparent;box-shadow:none}
 #bitboard-architecture-panel.bb-quick-actions .bb-lab-link,
@@ -1359,12 +1359,12 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 <div id="import-toolbar">
     <button id="btn-import-image">匯入圖片</button>
     <button id="btn-import-camera">手機拍照</button>
-    <button id="btn-import-redetect" disabled>重新偵測棋盤</button>
-    <button id="btn-import-confirm" disabled>確認棋盤區域</button>
+    <button id="btn-import-redetect" hidden disabled>重新偵測棋盤</button>
+    <button id="btn-import-confirm" hidden disabled>確認棋盤區域</button>
     <button id="btn-import-back" hidden>返回調整棋盤</button>
-    <button id="btn-import-move-order" type="button" title="先完成黑白子辨識後，才能加入手順" disabled>加上手順</button>
+    <button id="btn-import-move-order" type="button" title="先完成黑白子辨識後，才能加入手順" hidden disabled>加上手順</button>
     <button id="btn-import-apply" hidden>套用到棋盤</button>
-    <button id="btn-import-reset" disabled>重設匯入</button>
+    <button id="btn-import-reset" hidden disabled>重設匯入</button>
   </div>
   <div id="import-status" role="status" aria-live="polite"></div>
   <div id="vcf-image-order-panel" hidden>
@@ -2327,6 +2327,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   const btnImportRedetect = document.getElementById("btn-import-redetect");
   const btnImportConfirm = document.getElementById("btn-import-confirm");
   const btnImportBack = document.getElementById("btn-import-back");
+  const btnImportMoveOrder = document.getElementById("btn-import-move-order");
   const btnImportApply = document.getElementById("btn-import-apply");
   const btnImportReset = document.getElementById("btn-import-reset");
 
@@ -2411,17 +2412,26 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   function setImportButtons() {
     const hasImage = !!importState.sourceImage;
     imageEmptyHintEl.hidden = hasImage;
+    const adjusting = hasImage && importState.mode === "cornersEditing";
     const hasCorners = importState.boardCorners.length === 4;
-    const preview = isPreviewMode();
-    btnImportRedetect.hidden = preview;
-    btnImportConfirm.hidden = preview;
+    const preview = hasImage && isPreviewMode();
+    const canEditResult = hasImage && (importState.mode === "recognized" || importState.mode === "notationOrder");
+
+    btnImportImage.hidden = hasImage;
+    btnImportCamera.hidden = hasImage;
+    btnImportRedetect.hidden = !adjusting;
+    btnImportConfirm.hidden = !adjusting || !hasCorners;
     btnImportBack.hidden = !preview;
-    btnImportApply.hidden = !preview;
-    btnImportRedetect.disabled = !hasImage || preview;
-    btnImportReset.disabled = !hasImage;
-    btnImportConfirm.disabled = !hasCorners || preview;
+    btnImportMoveOrder.hidden = !canEditResult;
+    btnImportApply.hidden = !canEditResult;
+    btnImportReset.hidden = !hasImage;
+
+    btnImportRedetect.disabled = !adjusting;
+    btnImportConfirm.disabled = !adjusting || !hasCorners;
     btnImportBack.disabled = !preview;
-    btnImportApply.disabled = !preview;
+    btnImportMoveOrder.disabled = !canEditResult;
+    btnImportApply.disabled = !canEditResult;
+    btnImportReset.disabled = !hasImage;
     updateImportView();
   }
 
@@ -2684,7 +2694,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
         img.onerror = reject;
         img.src = url;
       });
-      importState.sourceImage = await normalizeImage(img);
+      const normalizedImage = await normalizeImage(img);
+      closeImportModeChoice();
+      window.VCFImageMoveOrder?.reset?.();
+      importState.sourceImage = normalizedImage;
       resetImageView();
       importState.mode = "imageLoaded";
       importState.boardCorners = [];
@@ -3454,7 +3467,9 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
       setImportStatus("目前圖片框內可見的圖片太少，請調整縮放位置後重新偵測。", true);
       return;
     }
+    const sourceImage = importState.sourceImage;
     const cvAvailable = await ensureCvReady();
+    if (importState.sourceImage !== sourceImage) return;
     if (!cvAvailable) {
       setDefaultCorners(imageRegion);
       setImportStatus("OpenCV.js 不可用，已在目前畫面範圍提供手動棋盤框。");
@@ -4372,7 +4387,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   }
 
   function applyRecognizedBoard() {
-    if (importState.mode === "notationOrder") return;
+    if (importState.mode !== "recognized") return;
     const applied = window.VCFWorkbenchRecord?.replacePosition?.(importState.recognizedBoard, {
       sideToMove: detectNextColor(importState.recognizedBoard),
       source: "image-import",
