@@ -423,8 +423,7 @@ body {
   opacity: 1;
 }
 
-.vcf-record-navigation-heading,
-.vcf-calculation-navigation-heading {
+.vcf-record-navigation-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -434,24 +433,17 @@ body {
   font-size: 13px;
 }
 
-.vcf-record-navigation-heading span,
-.vcf-calculation-navigation-heading > span {
+.vcf-record-navigation-heading span {
   color: var(--vcf-muted);
   font-size: 12px;
   text-align: right;
-}
-
-.vcf-calculation-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .vcf-calculation-group-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 0;
+  margin: 0 0 8px;
   color: #6f592c;
   font-size: 12px;
   font-weight: 700;
@@ -468,23 +460,6 @@ body {
   color: #4f3b17;
   font: inherit;
   font-weight: 600;
-}
-
-.vcf-calculation-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #dedad0;
-  color: #6f685a;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.vcf-calculation-navigation.is-active .vcf-calculation-badge {
-  background: #d29a2e;
-  color: #fff;
 }
 
 .vcf-record-navigation-actions,
@@ -674,8 +649,8 @@ body {
   #vcf-app-shell button { min-height: 40px; padding: 7px 6px; font-size: 13px; }
   #vcf-app-shell #import-canvases { grid-template-columns: 1fr; }
   #vcf-app-shell #status { margin-top: 9px; }
-  .vcf-record-navigation-heading, .vcf-calculation-navigation-heading { align-items: flex-start; flex-direction: column; }
-  .vcf-record-navigation-heading span, .vcf-calculation-navigation-heading > span { text-align: left; }
+  .vcf-record-navigation-heading { align-items: flex-start; flex-direction: column; }
+  .vcf-record-navigation-heading span { text-align: left; }
   .vcf-record-navigation-actions, .vcf-calculation-navigation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1319,12 +1294,8 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 <label class="vcf-option-check" title="同一盤面若有直接連五或活四勝法，只保留全部終局候選，不再搜尋其他死四延伸；快速與嚴格剪枝都適用。"><input id="vcf-stop-after-open-four" type="checkbox">活四不搜後續</label>
 <label id="vcf-same-type-trim-live-four-label" title="勾選：最後以活四取勝時，同型比較只取到活四前一手；未勾選：把活四落子也納入同型比較。"><input id="vcf-same-type-trim-live-four" type="checkbox" checked>同型-活四取前一手</label>
 </div></div>
-      <section id="vcf-calculation-navigation" class="vcf-calculation-navigation">
-        <div class="vcf-calculation-navigation-heading">
-          <div class="vcf-calculation-title-row"><strong>展示計算</strong><span id="vcf-calculation-badge" class="vcf-calculation-badge">尚無結果</span></div>
-          <span id="vcf-calculation-navigation-state">執行「多組 VCF」後，可在此逐組、逐手展示；不會改動原棋譜。</span>
-        </div>
-        <div class="vcf-calculation-group-row"><span>計算路線</span><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
+      <section id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden>
+        <div class="vcf-calculation-group-row"><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
         <div id="vcf-calculation-navigation-actions" class="vcf-calculation-navigation-actions">
           <button id="btn-vcf-calc-group-prev" type="button" disabled>上一組</button>
           <button id="btn-vcf-calc-group-next" type="button" disabled>下一組</button>
@@ -5043,7 +5014,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
-<script src="makevcf-layout.js?v=20261105-workbench2"></script>
+<script src="makevcf-layout.js?v=20261216-compact-playback"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261009-cloud2"></script>
 <script src="rapfi/5db-format.js?v=20261024-cloudpreview1"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261216-p6"></script>
