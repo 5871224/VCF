@@ -49,7 +49,24 @@ assert.ok(source.includes('new Worker(asset("rapfi/vcf-bitboard-worker.js"))'), 
 assert.match(source,/\.\.\.settings,\s*totalNodeLimit:\s*true,\s*variant/, "each benchmark variant uses the cumulative node cap");
 assert.ok(source.includes('callWorker("benchmarkFindVCF"'),"only the batch worker selects variants");
 assert.ok(source.includes('const variants = ["G", "L", "M"]'),"batch includes all three variants");
-assert.ok(source.includes('const offset=index%chosenVersions.length'),"rotate version order");
+// Verify the actual balanced-permutation schedule rather than the obsolete single rotation.
+const scheduleStart = source.indexOf("    const orders = chosenVersions.length");
+const scheduleEnd = source.indexOf("    const total=", scheduleStart);
+const rotateStart = source.indexOf("        const offset=index%orders.length");
+const rotateEnd = source.indexOf("        for (const variant of order)", rotateStart);
+assert.ok(scheduleStart >= 0 && scheduleEnd > scheduleStart && rotateStart >= 0 && rotateEnd > rotateStart);
+const schedule = new Function("chosenVersions", "index",
+  source.slice(scheduleStart, scheduleEnd) + source.slice(rotateStart, rotateEnd) + "return order;");
+for (let i = 0; i < 6; i++) {
+  const order = schedule(["G", "L", "M"], i);
+  assert.equal(order.length, 18);
+  const groups = Array.from({length: 6}, (_, j) => order.slice(j*3,j*3+3).join(""));
+  assert.equal(new Set(groups).size, 6, "all six permutations appear exactly once");
+  for (const v of ["G","L","M"])
+    for (let slot = 0; slot < 3; slot++)
+      assert.equal(groups.filter(g => g[slot] === v).length, 2);
+}
+assert.deepEqual(schedule(["G"], 0), ["G"]);
 assert.ok(source.includes("cloud.saveDocument(item.doc, item.fileName, destination)"), "cloud imports private 5DB");
 assert.ok(source.includes("descending = !descending"), "repeated table-heading clicks toggle sort order");
 assert.ok(source.includes("index + 1"), "folder-selected rows show sequential ordinals");
@@ -208,9 +225,13 @@ async function verifyLiveFolderSelector() {
   assert.deepEqual(loadedIds, [], "checkbox clicks do not load records");
   body.dispatch("click", { closest: selector => selector === "tr[data-batch-row]" ? row : null });
   await flush();
-  assert.deepEqual(loadedIds, [11], "row click loads the record by stable cloud ID");
+  assert.deepEqual(loadedIds, [], "non-title row clicks do not load records");
+  const title = { closest: selector => selector === "tr[data-batch-row]" ? row : null };
+  body.dispatch("click", { closest: selector => selector === "button[data-batch-load-title]" ? title : null });
+  await flush();
+  assert.deepEqual(loadedIds, [11], "title click loads the record by stable cloud ID");
   assert.equal(tabClicks, 1, "successful load opens calculation tab");
-  assert.equal(getElementById("vcf-batch-selected").textContent, checkedBefore, "row click leaves batch selection unchanged");
+  assert.equal(getElementById("vcf-batch-selected").textContent, checkedBefore, "title click leaves batch selection unchanged");
   document.documentElement.dataset.vcfTab = "calculation";
   global.emit("vcf-workbench-tab-changed", { tab: "calculation" });
   document.documentElement.dataset.vcfTab = "benchmark";
