@@ -20,6 +20,7 @@
     editMode: true,
     markerMode: false,
     showNumbers: false,
+    showNavigation: true,
     showTitle: true,
     showComment: true,
     reduceNumbers: 0,
@@ -39,6 +40,7 @@
       if (savedVersion < SETTINGS_VERSION) state.editMode = true;
       state.markerMode = Boolean(state.markerMode && state.editMode);
       state.showNumbers = Boolean(state.showNumbers);
+      state.showNavigation = state.showNavigation !== false;
       state.showTitle = state.showTitle !== false;
       state.showComment = state.showComment !== false;
     }
@@ -73,6 +75,7 @@
   const deleteBranchButton = document.getElementById("btn-record-delete-branch");
   const numbersButton = document.getElementById("btn-record-numbers");
   const settingsButton = document.getElementById("btn-record-settings");
+  const navigationCheckbox = document.getElementById("vcf-show-record-navigation");
   const titleToggleButton = document.getElementById("btn-record-title-toggle");
   const commentToggleButton = document.getElementById("btn-record-comment-toggle");
   const flipButton = document.getElementById("btn-record-flip");
@@ -331,6 +334,8 @@
     const markerControlsVisible = state.editMode && state.markerMode;
     markerTools.hidden = !markerControlsVisible;
     markerInput.disabled = !markerControlsVisible;
+    navigationCheckbox.checked = state.showNavigation;
+    document.documentElement.dataset.vcfRecordNavigation = state.showNavigation ? "1" : "0";
     document.documentElement.dataset.vcfRecordTitle = state.showTitle ? "1" : "0";
     document.documentElement.dataset.vcfRecordComment = state.showComment ? "1" : "0";
     const forbidden = document.getElementById("show-forbidden");
@@ -581,6 +586,12 @@
 
   numbersButton.addEventListener("click", () => {
     state.showNumbers = !state.showNumbers;
+    persistSettings();
+    syncUI();
+  });
+
+  navigationCheckbox.addEventListener("change", () => {
+    state.showNavigation = navigationCheckbox.checked;
     persistSettings();
     syncUI();
   });
