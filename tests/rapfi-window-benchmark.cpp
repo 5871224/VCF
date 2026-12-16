@@ -10,6 +10,8 @@ extern "C" int rapfiLoad(void*,const uint8_t*);
 extern "C" bool rapfiCheck(void*,int);
 extern "C" uint64_t rapfiFingerprint(void*,const uint8_t*);
 extern "C" uint64_t rapfiPlayUndo(void*,int);
+extern "C" void rapfiMixedPlay(void*,int);
+extern "C" void rapfiMixedUndo(void*);
 using Handle=std::unique_ptr<void,decltype(&rapfiDestroy)>;
 static Handle makeRapfi(){return Handle(rapfiCreate(),&rapfiDestroy);}
 int forbiddenBenchmarkMain(int argc,char**argv){
@@ -59,6 +61,7 @@ int forbiddenBenchmarkMain(int argc,char**argv){
                 for(int k=0;k<225;++k)if(ps[i].empty(k))count+=!rapfiCheck(rs[i].get(),k);
             return count;
         };
+        auto plans=makeMixedPlans(ps);
         benchSink+=scan();
         for(int trial=0;trial<7;++trial){
             auto start=std::chrono::steady_clock::now();
@@ -81,6 +84,23 @@ int forbiddenBenchmarkMain(int argc,char**argv){
             stop=std::chrono::steady_clock::now();benchSink+=count;
             std::cout<<"QUERY "<<n<<" "<<ps.size()*3*(225-n)<<" "<<count<<" "<<
                 std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+        }
+        for(int q:mixedSizes){
+            const int limit=q?q:224-n;
+            for(int trial=0;trial<7;++trial){
+                uint64_t count=0;
+                auto start=std::chrono::steady_clock::now();
+                for(int rep=0;rep<3;++rep)for(size_t i=0;i<ps.size();++i){
+                    auto* r=rs[i].get();const auto& plan=plans[i];
+                    rapfiMixedPlay(r,plan.move);
+                    for(int j=0;j<limit;++j)count+=!rapfiCheck(r,plan.points[j]);
+                    rapfiMixedUndo(r);
+                }
+                auto stop=std::chrono::steady_clock::now();benchSink+=count;
+                std::cout<<"MIXED "<<n<<" "<<(q?std::to_string(q):"all")<<" "
+                    <<ps.size()*3*limit<<" "<<count<<" "
+                    <<std::chrono::duration<double,std::milli>(stop-start).count()<<"\n";
+            }
         }
     }
     std::cout<<"CHECKS "<<checks<<"\n";
