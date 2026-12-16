@@ -58,6 +58,15 @@ function genNormalizeRules(rules) {
   return value === 0 || value === 1 || value === 2 ? value : 2;
 }
 
+// Capture the source revision once, including for later Worker restarts.
+const genEngineAssetRevision = new URL(document.currentScript?.src || document.baseURI)
+  .searchParams.get("v");
+function genEngineAssetURL(path) {
+  const url = new URL(path, document.baseURI);
+  if (genEngineAssetRevision) url.searchParams.set("v", genEngineAssetRevision);
+  return url.href;
+}
+
 class GeneratorVCFEngine {
   constructor() {
     this.rules = 2;
@@ -69,11 +78,11 @@ class GeneratorVCFEngine {
   }
 
   workerURL() {
-    return new URL("rapfi/vcf-bitboard-worker.js", document.baseURI).href;
+    return genEngineAssetURL("rapfi/vcf-bitboard-worker.js");
   }
 
   moduleURL() {
-    return new URL("rapfi/engine/vcf-bitboard-engine.js", document.baseURI).href;
+    return genEngineAssetURL("rapfi/engine/vcf-bitboard-engine.js");
   }
 
   rejectPending(error) {

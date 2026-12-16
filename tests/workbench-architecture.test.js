@@ -114,6 +114,8 @@ const cacheVersion = asset => {
 const engineRevision = cacheVersion("rapfi/engine/vcf-bitboard-engine.js");
 assert.equal(cacheVersion("rapfi/vcf-bitboard-main.js"), engineRevision);
 assert.equal(cacheVersion("rapfi/rapfi-bitboard-dashboard.js"), engineRevision);
+assert.equal(cacheVersion("makevcf-generator-core.js"), engineRevision);
+assert.equal(cacheVersion("eval/EvaluatorCore.js"), engineRevision);
 has("bitboardMain", [
   'document.currentScript?.src', 'searchParams.get("v")',
   'url.searchParams.set("v", assetRevision)',
