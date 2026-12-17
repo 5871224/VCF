@@ -351,8 +351,8 @@
       #vcf-cloud-dialog .vcf-cloud-thumb-stats{margin-top:4px;color:#756e61;font-size:12px;line-height:1.4}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-thumb-stats{display:none}
       #vcf-cloud-dialog .vcf-cloud-detail-count,#vcf-cloud-dialog .vcf-cloud-detail-size,#vcf-cloud-dialog .vcf-cloud-detail-date,#vcf-cloud-dialog .vcf-cloud-detail-header{display:none}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-header{display:grid;position:sticky;top:0;z-index:2;grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;min-width:630px;gap:7px;padding:8px 10px;background:#f1ede3;color:#5b5245;border-bottom:1px solid #ddd2ba;font-size:12px;font-weight:700}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:630px;gap:0;padding:0}
+      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-header{display:grid;position:sticky;top:0;z-index:2;grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;min-width:660px;gap:7px;padding:8px 10px;background:#f1ede3;color:#5b5245;border-bottom:1px solid #ddd2ba;font-size:12px;font-weight:700}
+      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:660px;gap:0;padding:0}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;gap:7px;padding:6px 10px;min-height:40px;border:0;border-bottom:1px solid #ebe6da;border-radius:0;background:#fff}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row:nth-child(even){background:#faf9f6}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row[aria-selected="true"]{background:#e2effb}
@@ -493,7 +493,7 @@
       expandedFolderIds.add(destination);
       renderFolderTree(dialog);
       explorerNotice(dialog, "資料夾已移動。");
-    } finally { moveBusy = false; }
+    } finally { moveBusy = false; updateCloudToolbar(dialog); }
   }
   function renderFolderTree(dialog) {
     const tree = dialog.querySelector("[data-tree]");
@@ -720,6 +720,7 @@
       throw error;
     } finally {
       moveBusy = false;
+      updateCloudToolbar(dialog);
     }
   }
   async function batchMoveRecords(dialog) {
