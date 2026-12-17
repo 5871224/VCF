@@ -27,7 +27,7 @@ class Element {
       const head = new Element(); const close = new Element("button");
       close.attrs["data-close"] = ""; head.append(close);
       const toolbar = new Element();
-      for (const key of ["folder-create", "folder-rename", "shared-load", "shared-download", "shared-move", "shared-delete"]) {
+      for (const key of ["folder-create", "shared-rename", "shared-load", "shared-download", "shared-move", "shared-delete"]) {
         const button = new Element("button"); button.attrs["data-" + key] = ""; toolbar.append(button);
       }
       const tree = new Element(); tree.attrs["data-tree"] = "";
@@ -235,9 +235,11 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   assert.equal(dialog.querySelector("[data-shared-move]").disabled, false);
   assert.equal(dialog.querySelector("[data-shared-load]").disabled, false);
   assert.equal(allCheckbox.indeterminate, true);
+  assert.equal(dialog.querySelector("[data-shared-rename]").disabled, false);
   await dialog.querySelector("[data-select-all]").click();
   assert.equal(dialog.querySelector("[data-selected-count]").textContent.includes("已選 2 / 2"), true);
   assert.equal(allCheckbox.checked, true);
+  assert.equal(dialog.querySelector("[data-shared-rename]").disabled, true);
   assert.equal(allCheckbox.indeterminate, false);
   assert.equal(dialog.querySelector("[data-shared-load]").disabled, true);
   await dialog.querySelector("[data-select-all]").click();
@@ -252,6 +254,8 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   await folder.children[0].children[1].click();
   assert.equal(list.children[0].textContent.includes("目前資料夾沒有棋譜"), true);
   assert.equal(dialog.querySelector("[data-folder-path]").textContent, "根目錄 / 一般案");
+  assert.equal(dialog.querySelector("[data-shared-rename]").disabled, false);
+  assert.equal(dialog.querySelector("[data-shared-rename]").title,"重新命名目前資料夾");
   assert.equal(dialog.querySelector("[data-shared-move]").disabled, false);
   assert.ok(dialog.querySelector("[data-shared-delete]").title.includes("資料夾「一般案」"));
   assert.equal(dialog.querySelector("[data-shared-load]").disabled, true);

@@ -23,6 +23,7 @@ const fetch=async (url,options={})=>{
         "X-5DB-Folder-Id":"7", "X-5DB-Revision":"a".repeat(64), "X-5DB-Record-Count":"1" })[name] || null;
     }},arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
   }
+  if(String(url).includes("action=record_rename")) return {ok:true,status:200,json:async()=>({ok:true,id:41,file_name:"新名稱"})};
   if(String(url).includes("action=update")) return {ok:true,status:200,json:async()=>({ok:true,id:41,revision:"b".repeat(64)})};
   if(String(url).includes("action=save")) return {ok:true,status:200,json:async()=>({ok:true,id:1,revision:"c".repeat(64)})};
   throw Error("unmocked "+url);
@@ -59,6 +60,15 @@ vm.runInNewContext(source,{window,document,fetch,URLSearchParams,AbortController
   assert.equal(loaded.meta.fileName, "原始檔名");
   assert.equal(imported.title, "棋盤內的標題", "cloud get imports into editable 5DB workbench");
   assert.equal(window.VCFCloud5DB.currentMeta.id, 41);
+  await window.VCFCloud5DB.renameRecord(41, "新名稱.5db");
+  const renamed = new URL(calls.at(-1).url,"https://example.test");
+  assert.equal(renamed.searchParams.get("action"),"record_rename");
+  assert.equal(renamed.searchParams.get("id"),"41");
+  assert.equal(renamed.searchParams.get("file_name"),"新名稱");
+  assert.equal(calls.at(-1).options.body,undefined,"rename sends no 5DB payload");
+  assert.equal(window.VCFCloud5DB.currentMeta.fileName,"新名稱");
+  assert.equal(window.VCFCloud5DB.currentMeta.revision,"a".repeat(64));
+  assert.equal(imported.title,"棋盤內的標題");
   record.title = "修改後標題";
   const updated = await window.VCFCloud5DB.saveCurrent();
   assert.equal(updated.updated, true);

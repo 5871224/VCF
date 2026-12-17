@@ -170,6 +170,18 @@
     folderAction("folder_create", { name, parent_id: String(parentId) });
   const renameFolder = (id, name) =>
     folderAction("folder_rename", { id: String(id), name });
+  async function renameRecord(id, value) {
+    const recordId = Number(id);
+    if (!Number.isSafeInteger(recordId) || recordId < 1) throw new Error("棋譜編號無效");
+    const name = normalizeFileName(value);
+    if (!name) throw new Error("檔案名稱不可空白");
+    const result = await folderAction("record_rename", { id: String(recordId), file_name: name });
+    if (currentCloudRecord?.id === recordId) {
+      currentCloudRecord = { ...currentCloudRecord, fileName: result.file_name };
+      refreshAuthUI();
+    }
+    return result;
+  }
   const moveFolder = (id, parentId) =>
     folderAction("folder_move", { id: String(id), parent_id: String(parentId) });
   const deleteFolder = id => folderAction("folder_delete", { id: String(id) });
@@ -644,7 +656,7 @@
       button.setAttribute("aria-label", label);
     };
     set("folder-create", true, "新增子資料夾");
-    set("folder-rename", !count && !!folder, "重新命名目前資料夾");
+    set("shared-rename", count === 1 || (!count && !!folder), count ? "重新命名所選棋譜（限單選）" : "重新命名目前資料夾");
     set("shared-load", count === 1, "載入所選棋譜（限單選）");
     set("shared-download", count > 0, "下載所選棋譜");
     set("shared-move", !!target, target ? "移動 " + target : "移動");
@@ -657,6 +669,21 @@
     try { await action(); }
     catch (error) { explorerNotice(dialog, error.message || String(error)); }
     finally { toolbarBusy = false; updateCloudToolbar(dialog); }
+  }
+  async function renameSelectedRecord(dialog) {
+    if (selectedRecordIds.size !== 1) return;
+    const record = visibleCloudRecords().find(entry => selectedRecordIds.has(Number(entry.id)));
+    if (!record) return;
+    const oldName = String(record.file_name || record.title || "棋譜-" + record.id).replace(/\.5db$/i, "");
+    const value = prompt("新檔案名稱（不影響棋譜標題）", oldName);
+    if (value === null) return;
+    const name = normalizeFileName(value);
+    if (!name) throw new Error("檔案名稱不可空白");
+    if (name === oldName) return;
+    const result = await renameRecord(record.id, name);
+    record.file_name = result.file_name;
+    renderFolderContents(dialog);
+    explorerNotice(dialog, "檔案已重新命名。");
   }
   async function loadCloudRow(dialog, record) {
     if (!record) return;
@@ -830,18 +857,22 @@
     dialog.innerHTML = `<div class="vcf-cloud-body"><div class="vcf-cloud-head"><h3>我的雲端棋譜</h3>${icon('<path d="m6 6 12 12M18 6 6 18"/>',"關閉","data-close")}</div>
       <div class="vcf-cloud-folder-toolbar">
       ${icon('<path d="M3 5h6l2 3h10v12H3zM12 11v6m-3-3h6"/>',"新增子資料夾","data-folder-create")}
-      ${icon('<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',"重新命名資料夾","data-folder-rename")}
+      ${icon('<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',"重新命名","data-shared-rename")}
       ${icon('<path d="M3 19V5h6l2 3h10l-3 11zM3 19l4-8h15l-4 8"/>',"載入所選棋譜","data-shared-load")}
       ${icon('<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',"下載所選棋譜","data-shared-download")}
       ${icon('<path d="M3 5h6l2 3h10v12H3zM8 14h9m-3-3 3 3-3 3"/>',"移動","data-shared-move")}
       ${icon('<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/>',"刪除","data-shared-delete")}
       </div><div class="vcf-cloud-explorer"><aside class="vcf-cloud-tree-pane" aria-label="資料夾"><div class="vcf-cloud-tree-heading">資料夾</div><nav class="vcf-cloud-tree" data-tree role="tree" aria-label="資料夾樹"></nav></aside><section class="vcf-cloud-files" aria-label="所選資料夾的棋譜"><div class="vcf-cloud-files-toolbar"><span class="vcf-cloud-path" data-folder-path>根目錄</span><div class="vcf-cloud-file-tools"><span data-selected-count class="vcf-cloud-selected-count">已選 0 份</span><button type="button" data-view-thumbnails aria-pressed="true">縮圖</button><button type="button" data-view-details aria-pressed="false">詳細資料</button></div></div><div class="vcf-cloud-items-scroll" data-file-scroll data-view="thumbnails"><div class="vcf-cloud-detail-header" data-details-head><input type="checkbox" class="vcf-cloud-select" data-select-all aria-label="全選或取消全選" title="全選或取消全選"><span>檔名</span><span>棋譜標題</span><span>局面數</span><span>大小</span><span>修改時間</span></div><div class="vcf-cloud-list" data-list></div></div></section></div></div>`;
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
-    for (const action of ["create", "rename"]) {
-      dialog.querySelector("[data-folder-" + action + "]").addEventListener("click", () => {
-        void runCloudToolbar(dialog, () => editFolder(dialog, action));
-      });
-    }
+    dialog.querySelector("[data-folder-create]").addEventListener("click", () => {
+      void runCloudToolbar(dialog, () => editFolder(dialog, "create"));
+    });
+    dialog.querySelector("[data-shared-rename]").addEventListener("click", () => {
+      if (selectedRecordIds.size === 1)
+        void runCloudToolbar(dialog, () => renameSelectedRecord(dialog));
+      else if (!selectedRecordIds.size && activeFolderId)
+        void runCloudToolbar(dialog, () => editFolder(dialog, "rename"));
+    });
     dialog.querySelector("[data-shared-load]").addEventListener("click", () => {
       if (selectedRecordIds.size !== 1) return;
       void runCloudToolbar(dialog, () => loadCloudRow(dialog, visibleCloudRecords().find(record => selectedRecordIds.has(Number(record.id)))));
@@ -1375,7 +1406,7 @@
   const api = {
     API_URL, FIVE_DB_API_URL,
     publicConfig, authMe, logout, saveCurrent, saveDocument, fetchRecord, list, listCatalog, load, remove,
-    createFolder, renameFolder, moveFolder, deleteFolder, moveRecord, moveRecords,
+    createFolder, renameFolder, renameRecord, moveFolder, deleteFolder, moveRecord, moveRecords,
     currentBytes: null,
     get currentMeta() { return currentCloudRecord && { ...currentCloudRecord }; },
     get authUser() { return authUser; },

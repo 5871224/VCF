@@ -242,7 +242,12 @@ function saveDbManifest5(int $user, array $doc, array $before): void {
     $moved=[];
     foreach ($before['records'] as $id=>$record) {
         if (!isset($doc['records'][$id])) queryDb5('DELETE FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=? AND id=?',[$user,$id]);
-        elseif ($record['folder_id']!==$doc['records'][$id]['folder_id']) $moved[$doc['records'][$id]['folder_id']][]=$id;
+        else {
+            $next=$doc['records'][$id];
+            if ($record['folder_id']!==$next['folder_id']) $moved[$next['folder_id']][]=$id;
+            if ($record['file_name']!==$next['file_name'])
+                queryDb5('UPDATE renjuorg_5DB.VCF_5DB_RECORDS SET file_name=? WHERE user_id=? AND id=?',[$next['file_name'],$user,$id]);
+        }
     }
     foreach ($moved as $folder=>$ids) {
         foreach (array_chunk($ids,1000) as $chunk) {
@@ -280,6 +285,16 @@ function folderId5(array $manifest, string $field): int {
         fail5('資料夾不存在', 404);
     return $id;
 }
+function recordFileName5(): string {
+    $fileName = trim((string)($_GET['file_name'] ?? ''));
+    if (preg_match('/\.5db$/i', $fileName)) $fileName = substr($fileName, 0, -4);
+    if ($fileName === '' || strlen($fileName) > 1000
+        || preg_match('~[\\\\/:*?"<>|\\x00-\\x1f]~', $fileName)
+        || preg_match_all('/./us', $fileName, $fileChars) === false
+        || count($fileChars[0]) > 250) fail5('檔案名稱不合法');
+    if ($fileName === '.' || $fileName === '..') fail5('檔案名稱不合法');
+    return $fileName;
+}
 function folderName5(): string {
     $name = trim((string)($_GET['name'] ?? ''));
     if ($name === '' || strlen($name) > 512 || (preg_match_all('/./us', $name, $characters) === false || count($characters[0]) > 80)
@@ -304,7 +319,7 @@ if (($origin !== '' && $origin !== $expectedOrigin) ||
     fail5('不允許的請求來源', 403);
 $action = (string)($_GET['action'] ?? '');
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? '');
-if (!in_array($action, ['list','get','save','update','delete','folder_create','folder_rename','folder_move','folder_delete','record_move','records_move'], true)) fail5('不支援的 5DB 操作', 404);
+if (!in_array($action, ['list','get','save','update','delete','folder_create','folder_rename','folder_move','folder_delete','record_rename','record_move','records_move'], true)) fail5('不支援的 5DB 操作', 404);
 if (($action === 'list' || $action === 'get') && $method !== 'GET') fail5('HTTP 方法錯誤', 405);
 if (!in_array($action, ['list','get'], true) && $method !== 'POST') fail5('HTTP 方法錯誤', 405);
 set_exception_handler(static function (Throwable $error): void {
@@ -387,12 +402,7 @@ if ($action === 'save' || $action === 'update') {
         $fileName = (string)($prior['file_name'] ?? $prior['title'] ?? '棋譜-'.$id);
         $folderId = (int)($prior['folder_id'] ?? 0);
     } else {
-        $fileName = trim((string)($_GET['file_name'] ?? ''));
-        if (preg_match('/\.5db$/i', $fileName)) $fileName = substr($fileName, 0, -4);
-        if ($fileName === '' || strlen($fileName) > 1000
-            || preg_match('~[\\\\/:*?"<>|\\x00-\\x1f]~', $fileName)
-            || preg_match_all('/./us', $fileName, $fileChars) === false
-            || count($fileChars[0]) > 250) fail5('檔案名稱不合法');
+        $fileName = recordFileName5();
         $folderId = folderId5($manifest, 'folder_id');
     }
     $now = gmdate('Y-m-d\TH:i:s\Z');
@@ -409,6 +419,14 @@ if ($action === 'save' || $action === 'update') {
     finishDb5();
     reply5(['id' => $id, 'record_count' => $nodeCount,
         'compressed_size' => strlen($payload), 'revision' => hash('sha256', $payload)]);
+}
+if ($action === 'record_rename') {
+    $id = positiveId5();
+    if (!isset($records[(string)$id])) fail5('找不到該帳號的棋譜', 404);
+    $fileName = recordFileName5();
+    $manifest['records'][(string)$id]['file_name'] = $fileName;
+    saveDbManifest5($user,$manifest,$before);
+    reply5(['id'=>$id, 'file_name'=>$fileName]);
 }
 if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action === 'records_move') {
     $folders = $manifest['folders'];
