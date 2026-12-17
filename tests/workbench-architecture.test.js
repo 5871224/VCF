@@ -26,9 +26,9 @@ assert.ok(files.html.indexOf("rapfi/5db-format.js")<files.html.indexOf("rapfi/ra
 has("html", ["vcf-tab-panel-benchmark", "vcf-batch-select-all", "vcf-batch-run", "rapfi/vcf-batch-benchmark.js"]);
 has("cloud", ["async function saveDocument(doc, fileName = \"\", folderId = 0)", "saveDocument, fetchRecord, list"]);
 has("builder", ["vcf-batch-benchmark.js"]);
-has("server", ["function folderId5(", "function folderName5(", "folder_create", "folder_move", "folder_delete", "record_move", "folder_id"]);
+has("server", ["function folderId5(", "function folderName5(", "folder_create", "folder_move", "folder_delete", "record_rename", "record_move", "folder_id"]);
 lacks("server", ["FIVE_DB_MAX_RECORDS", "count($records) >=", "1000 份棋譜"]);
-has("cloud", ["async function listCatalog()", "createFolder, renameFolder, moveFolder, deleteFolder, moveRecord", "renderFolderTree(dialog)", "renderFolderContents(dialog)", "selectedRecordIds", "vcf-cloud-detail-header"]);
+has("cloud", ["async function listCatalog()", "createFolder, renameFolder, renameRecord, moveFolder, deleteFolder, moveRecord", "renderFolderTree(dialog)", "renderFolderContents(dialog)", "selectedRecordIds", "vcf-cloud-detail-header"]);
 has("html", ['id="vcf-batch-folder"', 'data-sort="fileName"', 'data-sort="title"', '>序號</th>']);
 has("builder", ["vcf-batch-benchmark.js"]);
 lacks("html",['value="vcfdb"','value="yxdb"',"vcf-cloud-annotation-codec.js"]);
