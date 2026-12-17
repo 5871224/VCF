@@ -260,9 +260,13 @@ struct SearchRunner {
             return false;
 
         const int defender = 3 - attacker;
+        // The previous attack covered the defender's only winning point,
+        // if any. The forced reply can create a counter-four but not a five.
         const Threat counter = ply == 0
             ? scanThreatAll(position, defender, rule)
-            : scanThreatThrough(position, lastDefense, defender, rule);
+            : position.policy == &FULL_WINDOW_POLICY
+                ? scanThreatThrough(position, lastDefense, defender, rule)
+                : scanThreatThroughSingle<false>(position, lastDefense, defender, rule);
         if (counter.hasFive || counter.count >= 2) {
             transTable->store(position, ply);
             return false;
@@ -270,7 +274,10 @@ struct SearchRunner {
         const int forcedPoint = counter.count == 1 ? counter.points[0] : NIL;
 
         CandidateList &candidates = candidatesByDepth[std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
-        scanCandidates(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
+        if (position.policy == &FULL_WINDOW_POLICY)
+            scanCandidates(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
+        else
+            scanCandidates<false>(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
         if (ply == 0) {
             rootCandidates = candidates.count;
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);

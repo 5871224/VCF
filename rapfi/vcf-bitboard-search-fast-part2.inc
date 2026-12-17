@@ -222,12 +222,13 @@ bool fiveThroughLastMove(const Board &board,int idx,int side,int rule)
 }
 
 
+template<bool checkFive = true>
 Threat scanThreatThroughSingle(const Position &position, int lastMove, int side, int rule)
 {
     Threat threat;
     if (lastMove < 0 || lastMove >= BOARD_CELLS || position.board.cells[lastMove] != side)
         return threat;
-    if (fiveThroughLastMove(position.board,lastMove,side,rule)) {
+    if (checkFive && fiveThroughLastMove(position.board,lastMove,side,rule)) {
         threat.hasFive=true;
         return threat;
     }
@@ -362,6 +363,9 @@ uint8_t candidateDirectionStoneScore(const Position &position, int idx, int atta
                  + bestByDirection[2] + bestByDirection[3]);
 }
 
+// Only a search that checked root wins and forced every unique reply
+// may skip immediate wins. Validation and arbitrary boards need both scans.
+template<bool checkImmediate = true>
 void scanCandidates(Position &position,
                     int attacker,
                     int rule,
@@ -393,15 +397,17 @@ void scanCandidates(Position &position,
             if (position.category[id]==categoryIndex) fn(id);
         }
     };
-    forCandidateCategory(4, [&](int id) {
-        const Window &window = WINDOW_TABLE.windows[id];
-        if (!exactWindowAllowed(position.board, window, attacker, rule))
-            return;
-        const int attack = firstEmpty(position.board, window);
-        if (attack >= BOARD_CELLS || (forcedPoint < BOARD_CELLS && attack != forcedPoint))
-            return;
-        touch(attack).immediate = true;
-    });
+    if constexpr (checkImmediate) {
+        forCandidateCategory(4, [&](int id) {
+            const Window &window = WINDOW_TABLE.windows[id];
+            if (!exactWindowAllowed(position.board, window, attacker, rule))
+                return;
+            const int attack = firstEmpty(position.board, window);
+            if (attack >= BOARD_CELLS || (forcedPoint < BOARD_CELLS && attack != forcedPoint))
+                return;
+            touch(attack).immediate = true;
+        });
+}
 
     forCandidateCategory(3, [&](int id) {
         const Window &window = WINDOW_TABLE.windows[id];
