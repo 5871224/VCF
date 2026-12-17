@@ -55,6 +55,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: test-only-password
+          MYSQL_ROOT_HOST: '%'
         ports:
           - 33306:3306
         options: >-
