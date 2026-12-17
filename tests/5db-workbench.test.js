@@ -131,14 +131,28 @@ function createWorkbench(savedDisk = null) {
   const openingRecord=imported.win.VCFWorkbenchRecord;
   assert.equal(openingRecord.workspace().mode,"record");
   assert.equal(openingRecord.snapshot().basePly,0);
-  assert.equal(openingRecord.snapshot().history.length,1);
-  for(let ply=2;ply<=4;ply++){
+  assert.equal(openingRecord.snapshot().history.length,0);
+  assert.equal(openingRecord.currentBoard().every(stone=>stone===0),true);
+  for(let ply=1;ply<=4;ply++){
     assert.equal(openingRecord.navigateStep(1),true);
     const s=openingRecord.snapshot();
     assert.equal(s.history.length,ply);
     assert.equal(s.history[ply-1].stone,ply%2?1:2);
     assert.equal(ply-s.basePly,ply,"hand number must include the opening move");
   }
+  // Left click in record mode requests black, but an existing white branch
+  // must be navigated using its original color and without losing descendants.
+  await loadRecord(Uint8Array.from(raw),"opening.db");
+  assert.equal(openingRecord.playAt(112,"manual",1),true);
+  const before=openingRecord.export5DBDocument();
+  const white=before.root.children[0].children[0];
+  assert.equal(white.stone,2);
+  assert.ok(white.children.length>0);
+  assert.equal(openingRecord.playAt(white.move,"manual",1),true);
+  assert.equal(openingRecord.currentBoard()[white.move],2);
+  assert.deepEqual(openingRecord.export5DBDocument().root,before.root,"clicking the recorded white move cannot alter its subtree");
+  assert.equal(openingRecord.navigateStep(1),true);
+  assert.equal(openingRecord.snapshot().history[2].stone,1);
   annotated.root.marks[0].text="B12攻";
   await loadRecord(FiveDB.encode(annotated),"test.5db");
   assert.equal(imported.win.VCFStaticAnnotations.count(),2,"native file retains its own marks, not previous marks");

@@ -44,7 +44,7 @@ for(const firstPly of [1,2]){
   assert.equal(d.mode,"record");
   assert.equal(d.board.some(Boolean),false);
   assert.equal(d.nextSide,1);
-  assert.equal(d.currentPath.length,firstPly);
+  assert.equal(d.currentPath.length,0,"open at the empty board, not the first stored position");
   const moves=[];let n=d.root;
   while(n.children.length){n=n.children[0];moves.push(n); }
   assert.equal(moves.length,4);

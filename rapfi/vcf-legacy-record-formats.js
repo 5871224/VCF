@@ -541,7 +541,6 @@
     if(knownPrefix){
       const emptyRoot=node();
       const originalRoot=unfold(root,root.board,0,-1,0,root.slots);
-      const currentPath=[0];
       if(white.length===0){
         originalRoot.move=black[0];originalRoot.stone=BLACK;
         addMoveLabel(emptyRoot,black[0],root.label);
@@ -552,11 +551,10 @@
         originalRoot.move=white[0];originalRoot.stone=WHITE;
         addMoveLabel(first,white[0],root.label);
         first.children.push(originalRoot);
-        currentPath.push(0);
       }
-      const restored=doc(new Uint8Array(BOARD_CELLS),BLACK,emptyRoot);
-      restored.currentPath=currentPath;
-      return validate(restored);
+      // Restore the missing opening as moves, not as a preselected path.
+      // Opening a game must start at the empty board; navigation selects moves.
+      return validate(doc(new Uint8Array(BOARD_CELLS),BLACK,emptyRoot));
     }
     return validate(doc(root.board,root.side,unfold(root,root.board,0,-1,0,0)));
   }

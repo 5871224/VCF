@@ -648,10 +648,9 @@
         if (selected < 0) {
           parent.children.push(blank5DBNode(index, side));
           selected = parent.children.length - 1;
-        } else if (parent.children[selected].stone !== side) {
-          // A coordinate is unique per parent in 5DB; changing its color replaces the branch.
-          parent.children[selected] = blank5DBNode(index, side);
         }
+        // Existing moves are navigation, not new placement. The stored color,
+        // descendants, comments and marks must survive either mouse button.
         fiveDBPath.push(selected);
         fiveDBDoc.currentPath = fiveDBPath.slice();
         return applyCurrentBoard(true, source);
