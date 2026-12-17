@@ -5,7 +5,7 @@
  * Identity is verified through the shared Sched HttpOnly login cookie and
  * AuthTokenService; Google and Email users have the same private storage.
  * This API never parses legacy YXDB, LIB or VCFDB files.
- * User files live OUTSIDE DOCUMENT_ROOT and never in the deployed _site.
+ * Database storage is isolated in renjuorg_5DB. Legacy files are read only for migration.
  */
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
@@ -18,15 +18,18 @@ const FIVE_DB_MAX_ACCOUNT = 134217728;
 const FIVE_DB_MOVE_REQUEST_BYTES = 262144;
 
 function fail5(string $message, int $code = 400): never {
+    $pdo = $GLOBALS['db5'] ?? null;
+    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     http_response_code($code);
     echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 function reply5(array $data): never {
+    finishDb5();
     echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
-function authenticate5(): string {
+function authenticate5(): array {
     if (empty($_COOKIE['sched_site_auth']) && empty($_COOKIE['sched_auth']))
         fail5('請先登入協會會員帳號', 401);
 
@@ -54,7 +57,9 @@ function authenticate5(): string {
     $email = strtolower(trim((string)($user['email'] ?? '')));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail5('會員帳號缺少有效 Email', 403);
     // Preserve the existing private directory for users who already saved 5DB.
-    return hash('sha256', $email);
+    $id = filter_var($user['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$id) fail5('會員帳號識別碼無效', 403);
+    return [$pdo, $id, hash('sha256', $email)];
 }
 function storage5(): string {
     $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
@@ -106,13 +111,144 @@ function manifest5($fp): array {
     if (!isset($doc['next_folder_id'])) $doc['next_folder_id'] = 1;
     return $doc;
 }
-function writeManifest5($fp, array $doc): void {
-    $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-    if (!is_string($json)) fail5('無法編碼雲端索引', 500);
-    rewind($fp);
-    if (!ftruncate($fp, 0) || fwrite($fp, $json) !== strlen($json) || !fflush($fp))
-        fail5('無法寫入雲端索引', 503);
+// Only the authenticated account's metadata and payloads are queried.
+function queryDb5(string $sql, array $params = []): PDOStatement {
+    $stmt = $GLOBALS['db5']->prepare($sql);
+    $stmt->execute($params);
+    return $stmt;
 }
+function finishDb5(): void {
+    $pdo = $GLOBALS['db5'] ?? null;
+    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
+}
+function putDbRecord5(int $user, array $item, string $payload, bool $update): void {
+    $revision = hash('sha256', $payload);
+    $params = [
+        (int)$item['folder_id'], (string)$item['file_name'], (string)$item['title'],
+        (int)$item['record_count'], (int)$item['compressed_size'], (string)$item['created_at'],
+        (string)$item['updated_at'], (string)$item['preview'], $revision, $payload, $user, (int)$item['id'],
+    ];
+    if ($update) {
+        queryDb5('UPDATE renjuorg_5DB.VCF_5DB_RECORDS SET folder_id=?,file_name=?,title=?,record_count=?,compressed_size=?,created_at=?,updated_at=?,preview=?,revision=?,payload=? WHERE user_id=? AND id=?', $params);
+    } else {
+        queryDb5('INSERT INTO renjuorg_5DB.VCF_5DB_RECORDS (folder_id,file_name,title,record_count,compressed_size,created_at,updated_at,preview,revision,payload,user_id,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', $params);
+    }
+}
+function putDbFolder5(int $user, array $folder, bool $update): void {
+    $params = [(int)$folder['parent_id'], (string)$folder['name'], $user, (int)$folder['id']];
+    queryDb5($update
+        ? 'UPDATE renjuorg_5DB.VCF_5DB_FOLDERS SET parent_id=?,name=? WHERE user_id=? AND id=?'
+        : 'INSERT INTO renjuorg_5DB.VCF_5DB_FOLDERS (parent_id,name,user_id,id) VALUES (?,?,?,?)', $params);
+}
+function legacyRecordMetadata5(array $record, int $id): array {
+    return [
+        'id'=>$id, 'file_name'=>(string)($record['file_name'] ?? $record['title'] ?? '棋譜-'.$id),
+        'title'=>(string)($record['title'] ?? ''), 'record_count'=>(int)($record['record_count'] ?? 0),
+        'compressed_size'=>(int)($record['compressed_size'] ?? 0),
+        'created_at'=>(string)($record['created_at'] ?? $record['updated_at'] ?? ''),
+        'updated_at'=>(string)($record['updated_at'] ?? $record['created_at'] ?? ''),
+        'preview'=>(string)($record['preview'] ?? ''), 'folder_id'=>(int)($record['folder_id'] ?? 0),
+    ];
+}
+function migrateLegacy5(int $user, string $legacyKey): void {
+    // The account row is locked and all inserts remain in a single transaction.
+    // Do not create, change, or delete any of the old files.
+    $dir = storage5().DIRECTORY_SEPARATOR.$legacyKey;
+    $path = $dir.DIRECTORY_SEPARATOR.'index.json';
+    $legacy = ['next_id'=>1, 'next_folder_id'=>1, 'folders'=>[], 'records'=>[]];
+    $fp = null;
+    if (is_dir($dir)) {
+        if (!is_file($path)) {
+            if (glob($dir.DIRECTORY_SEPARATOR.'*.5db')) fail5('舊棋譜索引遺失，已停止遷移', 503);
+        } else {
+            $fp = @fopen($path, 'rb');
+            if (!$fp || !flock($fp, LOCK_SH)) fail5('舊棋譜索引無法讀取', 503);
+            $legacy = manifest5($fp);
+        }
+    }
+    $folders = $legacy['folders'];
+    $records = $legacy['records'];
+    $nextFolder = max(1, (int)($legacy['next_folder_id'] ?? 1));
+    $nextRecord = max(1, (int)($legacy['next_id'] ?? 1));
+    foreach ($folders as $key => $folder) {
+        $id = (int)$key;
+        $parent = (int)($folder['parent_id'] ?? 0);
+        if ($id < 1 || $id >= 2147483647 || $id !== (int)($folder['id'] ?? 0) ||
+            ($parent !== 0 && !isset($folders[(string)$parent]))) fail5('舊資料夾索引不合法', 503);
+        $seen = [$id=>true];
+        for ($cursor=$parent; $cursor!==0; $cursor=(int)$folders[(string)$cursor]['parent_id']) {
+            if (isset($seen[$cursor]) || !isset($folders[(string)$cursor])) fail5('舊資料夾階層不合法', 503);
+            $seen[$cursor]=true;
+        }
+        putDbFolder5($user, ['id'=>$id,'parent_id'=>$parent,'name'=>(string)$folder['name']], false);
+        $nextFolder = max($nextFolder, $id+1);
+    }
+    $expected = [];
+    foreach ($records as $key => $record) {
+        $id=(int)$key;
+        if ($id < 1 || $id >= 2147483647 || $id !== (int)($record['id'] ?? 0)) fail5('舊棋譜編號不合法', 503);
+        $item=legacyRecordMetadata5($record,$id);
+        if ($item['folder_id'] !== 0 && !isset($folders[(string)$item['folder_id']])) fail5('舊棋譜資料夾不存在',503);
+        $payload=@file_get_contents($dir.DIRECTORY_SEPARATOR.$id.'.5db');
+        if (!is_string($payload) || strlen($payload) !== $item['compressed_size'] ||
+            verify5($payload) !== $item['record_count']) fail5('舊棋譜內容校驗失敗，已停止遷移',503);
+        putDbRecord5($user,$item,$payload,false);
+        $expected[$id]=hash('sha256',$payload);
+        $nextRecord=max($nextRecord,$id+1);
+    }
+    $actual=queryDb5('SELECT id,revision,SHA2(payload,256) AS actual_hash FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=?',[$user])->fetchAll();
+    if (count($actual)!==count($expected)) fail5('棋譜遷移數量不符',503);
+    foreach ($actual as $row) {
+        if (!isset($expected[(int)$row['id']]) || !hash_equals($expected[(int)$row['id']],$row['actual_hash']) ||
+            !hash_equals($row['revision'],$row['actual_hash'])) fail5('棋譜遷移 SHA-256 不符',503);
+    }
+    $folderCount=(int)queryDb5('SELECT COUNT(*) FROM renjuorg_5DB.VCF_5DB_FOLDERS WHERE user_id=?',[$user])->fetchColumn();
+    if ($folderCount!==count($folders)) fail5('資料夾遷移數量不符',503);
+    queryDb5('UPDATE renjuorg_5DB.VCF_5DB_ACCOUNTS SET next_id=?,next_folder_id=?,migrated=1 WHERE user_id=?',[$nextRecord,$nextFolder,$user]);
+    // Retain the read lock until the database transaction commits.
+    $GLOBALS['legacyMigrationLock5']=$fp;
+}
+function loadDbManifest5(int $user, string $legacyKey): array {
+    $GLOBALS['db5']->beginTransaction();
+    queryDb5('INSERT INTO renjuorg_5DB.VCF_5DB_ACCOUNTS (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id',[$user]);
+    $account=queryDb5('SELECT next_id,next_folder_id,migrated FROM renjuorg_5DB.VCF_5DB_ACCOUNTS WHERE user_id=? FOR UPDATE',[$user])->fetch();
+    if (!(int)$account['migrated']) {
+        migrateLegacy5($user,$legacyKey);
+        $account=queryDb5('SELECT next_id,next_folder_id,migrated FROM renjuorg_5DB.VCF_5DB_ACCOUNTS WHERE user_id=?',[$user])->fetch();
+    }
+    $doc=['next_id'=>(int)$account['next_id'],'next_folder_id'=>(int)$account['next_folder_id'],'records'=>[],'folders'=>[]];
+    foreach (queryDb5('SELECT id,parent_id,name FROM renjuorg_5DB.VCF_5DB_FOLDERS WHERE user_id=? ORDER BY id',[$user])->fetchAll() as $r) {
+        $id=(int)$r['id']; $doc['folders'][$id]=['id'=>$id,'parent_id'=>(int)$r['parent_id'],'name'=>$r['name']];
+    }
+    foreach (queryDb5('SELECT id,file_name,title,record_count,compressed_size,created_at,updated_at,preview,folder_id,revision FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=? ORDER BY id',[$user])->fetchAll() as $r) {
+        $id=(int)$r['id']; $doc['records'][$id]=legacyRecordMetadata5($r,$id)+['revision'=>$r['revision']];
+    }
+    return $doc;
+}
+function saveDbManifest5(int $user, array $doc, array $before): void {
+    // Metadata-only operations must never rewrite binary payloads.
+    foreach ($doc['folders'] as $id=>$folder) {
+        if (!isset($before['folders'][$id])) putDbFolder5($user,$folder,false);
+        elseif ($folder!==$before['folders'][$id]) putDbFolder5($user,$folder,true);
+    }
+    foreach ($before['folders'] as $id=>$folder) {
+        if (!isset($doc['folders'][$id])) queryDb5('DELETE FROM renjuorg_5DB.VCF_5DB_FOLDERS WHERE user_id=? AND id=?',[$user,$id]);
+    }
+    $moved=[];
+    foreach ($before['records'] as $id=>$record) {
+        if (!isset($doc['records'][$id])) queryDb5('DELETE FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=? AND id=?',[$user,$id]);
+        elseif ($record['folder_id']!==$doc['records'][$id]['folder_id']) $moved[$doc['records'][$id]['folder_id']][]=$id;
+    }
+    foreach ($moved as $folder=>$ids) {
+        foreach (array_chunk($ids,1000) as $chunk) {
+            $marks=implode(',',array_fill(0,count($chunk),'?'));
+            queryDb5('UPDATE renjuorg_5DB.VCF_5DB_RECORDS SET folder_id=? WHERE user_id=? AND id IN ('.$marks.')',array_merge([$folder,$user],$chunk));
+        }
+    }
+    if ($doc['next_id']!==$before['next_id'] || $doc['next_folder_id']!==$before['next_folder_id'])
+        queryDb5('UPDATE renjuorg_5DB.VCF_5DB_ACCOUNTS SET next_id=?,next_folder_id=? WHERE user_id=?',[$doc['next_id'],$doc['next_folder_id'],$user]);
+}
+
 function verify5(string $body): int {
     $len = strlen($body);
     if ($len < 25 || $len > FIVE_DB_MAX_FILE || substr($body, 0, 4) !== '5DB1') fail5('只接受 5DB 1.0 二進位檔案');
@@ -165,30 +301,30 @@ $method = (string)($_SERVER['REQUEST_METHOD'] ?? '');
 if (!in_array($action, ['list','get','save','update','delete','folder_create','folder_rename','folder_move','folder_delete','record_move','records_move'], true)) fail5('不支援的 5DB 操作', 404);
 if (($action === 'list' || $action === 'get') && $method !== 'GET') fail5('HTTP 方法錯誤', 405);
 if (!in_array($action, ['list','get'], true) && $method !== 'POST') fail5('HTTP 方法錯誤', 405);
-$user = authenticate5();
-$dir = userdir5(storage5(), $user);
-$fp = @fopen($dir.DIRECTORY_SEPARATOR.'index.json', 'c+');
-if (!$fp) fail5('雲端索引不可寫入', 503);
-$write = !in_array($action, ['list','get'], true);
-if (!flock($fp, $write ? LOCK_EX : LOCK_SH)) fail5('雲端索引無法鎖定', 503);
-$manifest = manifest5($fp);
+set_exception_handler(static function (Throwable $error): void {
+    error_log('5DB MySQL operation failed: '.$error->getMessage());
+    fail5('棋譜資料庫操作失敗，原有資料未變更',503);
+});
+[$db5,$user,$legacyKey]=authenticate5();
+$manifest=loadDbManifest5($user,$legacyKey);
+$before=$manifest;
 $records = $manifest['records'];
 if ($action === 'list') {
     $items = array_values($records);
     usort($items, static fn($a, $b) => strcmp((string)$b['updated_at'], (string)$a['updated_at']));
-    foreach ($items as &$item) unset($item['filename']);
-    flock($fp, LOCK_UN); fclose($fp);
+    foreach ($items as &$item) unset($item['filename'], $item['revision']);
+    finishDb5();
     reply5(['records' => $items, 'folders' => array_values($manifest['folders'])]);
 }
 if ($action === 'get') {
     $id = positiveId5();
     $record = $records[(string)$id] ?? null;
     if (!$record) fail5('找不到該帳號的 5DB 棋譜', 404);
-    $file = $dir.DIRECTORY_SEPARATOR.$id.'.5db';
-    $payload = @file_get_contents($file);
+    $payload = queryDb5('SELECT payload FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=? AND id=?',[$user,$id])->fetchColumn();
     if (!is_string($payload)) fail5('5DB 雲端檔案不存在', 503);
     verify5($payload);
-    flock($fp, LOCK_UN); fclose($fp);
+    if (!hash_equals($record['revision'],hash('sha256',$payload))) fail5('棋譜資料校驗失敗',503);
+    finishDb5();
     header_remove('Content-Type');
     header('Content-Type: application/octet-stream');
     header('Content-Disposition: attachment; filename="cloud-'.$id.'.5db"');
@@ -209,12 +345,11 @@ if ($action === 'save' || $action === 'update') {
     if ($id <= 0 || $id >= 2147483647) fail5('棋譜編號已達上限');
     $prior = $updating ? ($records[(string)$id] ?? null) : null;
     if ($updating && !$prior) fail5('找不到要更新的雲端棋譜', 404);
-    $file = $dir.DIRECTORY_SEPARATOR.$id.'.5db';
     if ($updating) {
         // Avoid losing changes from another browser tab or device.
         $expected = (string)($_GET['revision'] ?? '');
         if (!preg_match('/^[a-f0-9]{64}$/D', $expected)) fail5('缺少原棋譜版本資訊');
-        $actual = @hash_file('sha256', $file);
+        $actual = $prior['revision'];
         if (!is_string($actual)) fail5('原雲端棋譜檔案不存在', 503);
         if (!hash_equals($actual, $expected))
             fail5('棋譜已由其他視窗更新，請重新載入後再儲存（原檔未覆寫）', 409);
@@ -254,12 +389,6 @@ if ($action === 'save' || $action === 'update') {
             || count($fileChars[0]) > 250) fail5('檔案名稱不合法');
         $folderId = folderId5($manifest, 'folder_id');
     }
-    $tmp = $dir.DIRECTORY_SEPARATOR.'.'.$id.'.'.bin2hex(random_bytes(8)).'.tmp';
-    if (file_put_contents($tmp, $payload, LOCK_EX) !== strlen($payload)
-        || !@chmod($tmp, 0600) || !rename($tmp, $file)) {
-        @unlink($tmp);
-        fail5('5DB 寫入失敗', 503);
-    }
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $item = array_merge($prior ?? [], [
         'id' => $id, 'file_name' => $fileName, 'title' => $title, 'record_count' => $nodeCount,
@@ -268,9 +397,10 @@ if ($action === 'save' || $action === 'update') {
         'updated_at' => $now, 'preview' => $preview, 'folder_id' => $folderId,
     ]);
     if (!$updating) $manifest['next_id'] = $id + 1;
+    putDbRecord5($user,$item,$payload,$updating);
     $manifest['records'][(string)$id] = $item;
-    writeManifest5($fp, $manifest);
-    flock($fp, LOCK_UN); fclose($fp);
+    saveDbManifest5($user,$manifest,$before);
+    finishDb5();
     reply5(['id' => $id, 'record_count' => $nodeCount,
         'compressed_size' => strlen($payload), 'revision' => hash('sha256', $payload)]);
 }
@@ -285,7 +415,7 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
         $manifest['next_folder_id'] = $id + 1;
         $folder = ['id' => $id, 'name' => $name, 'parent_id' => $parentId];
         $manifest['folders'][(string)$id] = $folder;
-        writeManifest5($fp, $manifest);
+        saveDbManifest5($user,$manifest,$before);
         reply5(['folder' => $folder]);
     }
     if ($action === 'records_move') {
@@ -314,8 +444,8 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
                 $changed++;
             }
         }
-        if ($changed > 0) writeManifest5($fp, $manifest);
-        flock($fp, LOCK_UN); fclose($fp);
+        if ($changed > 0) saveDbManifest5($user,$manifest,$before);
+        finishDb5();
         reply5(['folder_id' => $folderId, 'moved' => $changed, 'ids' => array_values($unique)]);
     }
     if ($action === 'record_move') {
@@ -323,7 +453,7 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
         if (!isset($records[(string)$id])) fail5('找不到該帳號的棋譜', 404);
         $folderId = folderId5($manifest, 'folder_id');
         $manifest['records'][(string)$id]['folder_id'] = $folderId;
-        writeManifest5($fp, $manifest);
+        saveDbManifest5($user,$manifest,$before);
         reply5(['id' => $id, 'folder_id' => $folderId]);
     }
     $id = positiveId5();
@@ -332,7 +462,7 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
         $name = folderName5();
         uniqueSibling5($folders, (int)$folders[(string)$id]['parent_id'], $name, $id);
         $manifest['folders'][(string)$id]['name'] = $name;
-        writeManifest5($fp, $manifest);
+        saveDbManifest5($user,$manifest,$before);
         reply5(['folder' => $manifest['folders'][(string)$id]]);
     }
     if ($action === 'folder_move') {
@@ -345,9 +475,9 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
         uniqueSibling5($folders, $parentId, (string)$folders[(string)$id]['name'], $id);
         if ((int)$manifest['folders'][(string)$id]['parent_id'] !== $parentId) {
             $manifest['folders'][(string)$id]['parent_id'] = $parentId;
-            writeManifest5($fp, $manifest);
+            saveDbManifest5($user,$manifest,$before);
         }
-        flock($fp, LOCK_UN); fclose($fp);
+        finishDb5();
         reply5(['folder' => $manifest['folders'][(string)$id]]);
     }
     foreach ($folders as $folder) {
@@ -357,14 +487,12 @@ if (str_starts_with($action, 'folder_') || $action === 'record_move' || $action 
         if ((int)($record['folder_id'] ?? 0) === $id) fail5('資料夾仍有棋譜，請先移動棋譜');
     }
     unset($manifest['folders'][(string)$id]);
-    writeManifest5($fp, $manifest);
+    saveDbManifest5($user,$manifest,$before);
     reply5(['id' => $id]);
 }
 $id = positiveId5();
 if (!isset($records[(string)$id])) fail5('找不到該帳號的 5DB 棋譜', 404);
-$file = $dir.DIRECTORY_SEPARATOR.$id.'.5db';
-if (is_file($file) && !unlink($file)) fail5('無法刪除 5DB 檔案', 503);
 unset($manifest['records'][(string)$id]);
-writeManifest5($fp, $manifest);
-flock($fp, LOCK_UN); fclose($fp);
+saveDbManifest5($user,$manifest,$before);
+finishDb5();
 reply5(['id' => $id]);

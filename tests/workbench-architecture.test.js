@@ -69,7 +69,7 @@ lacks("cloud",["VCFCloudYXDB","createLZ4Frame","vcf_google_auth_token_v1",
  "admin_user_delete","admin_user_role","admin_user_status","bb-cloud-admin",
  "/Sched/rank-auth.html", "<iframe", "loginPollTimer"]);
 has("server",["hash_equals($actual, $expected)", "FIVE_DB_MAX_FILE","verify5(","fnv1a32","FIVE_DB_MAX_ACCOUNT", "HTTP_X_5DB_PREVIEW", "file_name' => $fileName",
-  "sched_site_auth","AuthTokenService.php","authCurrentUser(","flock(","storage5(","DOCUMENT_ROOT", "publicRoot", "privateBase",
+  "sched_site_auth","AuthTokenService.php","authCurrentUser(","flock(","storage5(","DOCUMENT_ROOT", "publicRoot", "privateBase","renjuorg_5DB.VCF_5DB_RECORDS","migrateLegacy5(","FOR UPDATE","SHA2(payload,256)",
   "realpath(","FILTER_VALIDATE_EMAIL","LOCK_EX","action === 'save'","action === 'get'"]);
 has("builder",['"5db-format.js"']);
 has("header",["const boardForPath = (path = fiveDBPath) =>", "const routeForPath = path =>",
