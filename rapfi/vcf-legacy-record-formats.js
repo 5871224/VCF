@@ -484,6 +484,35 @@
       }
       return out;
     }
+    // Some YXDB files omit the empty position (or the first two positions).
+    // If the initial move sequence is uniquely determined, restore it as real
+    // history rather than a puzzle setup. Otherwise keep the original setup:
+    // YXDB is a position database and cannot recover unknown earlier move order.
+    const black=[],white=[];
+    for(let i=0;i<BOARD_CELLS;i++){
+      if(root.board[i]===BLACK)black.push(i);
+      if(root.board[i]===WHITE)white.push(i);
+    }
+    const knownPrefix = black.length===1 && root.slots===black.length+white.length &&
+      ((white.length===0 && root.side===WHITE)||(white.length===1 && root.side===BLACK));
+    if(knownPrefix){
+      const emptyRoot=node();
+      const originalRoot=unfold(root,root.board,0,-1,0,root.slots);
+      const currentPath=[0];
+      if(white.length===0){
+        originalRoot.move=black[0];originalRoot.stone=BLACK;
+        emptyRoot.children.push(originalRoot);
+      }else{
+        const first=node(black[0],BLACK);
+        emptyRoot.children.push(first);
+        originalRoot.move=white[0];originalRoot.stone=WHITE;
+        first.children.push(originalRoot);
+        currentPath.push(0);
+      }
+      const restored=doc(new Uint8Array(BOARD_CELLS),BLACK,emptyRoot);
+      restored.currentPath=currentPath;
+      return validate(restored);
+    }
     return validate(doc(root.board,root.side,unfold(root,root.board,0,-1,0,0)));
   }
   function exportDB(d,rule){

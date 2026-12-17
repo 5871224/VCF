@@ -123,6 +123,22 @@ function createWorkbench(savedDisk = null) {
     assert.equal(imported.win.VCFStaticAnnotations.list().map(m=>m.text).join(""),"C");
     assert.equal(imported.win.VCFStaticAnnotations.count(),2,"previous record marks must not leak");
   }
+  // DB can start with a single black position, without the empty root record.
+  const keys=[[2,15,15,7,7],[2,15,15,7,7,8,7],[2,15,15,7,7,6,6,8,7],[2,15,15,7,7,6,6,8,7,7,8]];
+  const raw=[keys.length,0,0,0];
+  for(const key of keys) raw.push(key.length,0,...key,5,0,255,0,0,0,0);
+  await loadRecord(Uint8Array.from(raw),"opening.db");
+  const openingRecord=imported.win.VCFWorkbenchRecord;
+  assert.equal(openingRecord.workspace().mode,"record");
+  assert.equal(openingRecord.snapshot().basePly,0);
+  assert.equal(openingRecord.snapshot().history.length,1);
+  for(let ply=2;ply<=4;ply++){
+    assert.equal(openingRecord.navigateStep(1),true);
+    const s=openingRecord.snapshot();
+    assert.equal(s.history.length,ply);
+    assert.equal(s.history[ply-1].stone,ply%2?1:2);
+    assert.equal(ply-s.basePly,ply,"hand number must include the opening move");
+  }
   await loadRecord(FiveDB.encode(annotated),"test.5db");
   assert.equal(imported.win.VCFStaticAnnotations.count(),0,"5DB retains existing clear policy");
   const restore = createWorkbench();

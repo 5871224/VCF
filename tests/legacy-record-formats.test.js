@@ -23,4 +23,40 @@ let board=Array(225).fill(0),n=lib.root;
 while(n.children.length){n=n.children[0];if(n.move>=0)board[n.move]=n.stone}
 assert.deepEqual(board,puzzle.board);
 assert.throws(()=>Legacy.encode(puzzle,"db"),/LIB/);
+
+// A raw external-style DB whose records start at ply 1, 2 or 3 instead of empty.
+function openingDB(firstPly) {
+  const rows=[
+    [2,15,15,7,7],
+    [2,15,15,7,7,8,7],
+    [2,15,15,7,7,6,6,8,7],
+    [2,15,15,7,7,6,6,8,7,7,8],
+  ].slice(firstPly-1);
+  const bytes=[rows.length,0,0,0];
+  for(let i=0;i<rows.length;i++){
+    const key=rows[i],text=i===0?new TextEncoder().encode("@BTXT@99A\b起始注釋"):new Uint8Array(0);
+    bytes.push(key.length,0,...key,5+text.length,0,255,0,0,0,0,...text);
+  }
+  return Uint8Array.from(bytes);
+}
+for(const firstPly of [1,2]){
+  const d=Legacy.decode(openingDB(firstPly),"db");
+  assert.equal(d.mode,"record");
+  assert.equal(d.board.some(Boolean),false);
+  assert.equal(d.nextSide,1);
+  assert.equal(d.currentPath.length,firstPly);
+  const moves=[];let n=d.root;
+  while(n.children.length){n=n.children[0];moves.push(n); }
+  assert.equal(moves.length,4);
+  assert.deepEqual(moves.map(m=>m.stone),[1,2,1,2]);
+  assert.equal(moves[firstPly-1].marks[0].text,"A");
+  assert.equal(moves[firstPly-1].text,"起始注釋");
+  const round=FiveDB.decode(FiveDB.encode(d));
+  assert.deepEqual(round.currentPath,d.currentPath);
+}
+const unknownOpening=Legacy.decode(openingDB(3),"db");
+assert.equal(unknownOpening.mode,"puzzle");
+assert.equal(unknownOpening.board.filter(Boolean).length,3);
+assert.equal(unknownOpening.currentPath.length,0);
+
 console.log("Legacy record formats passed");
