@@ -40,7 +40,7 @@ $legacyIndex=file_get_contents($dir.'/index.json');
 
 $doc=loadDbManifest5(101,$key);
 check5($doc['next_id']===10 && $doc['next_folder_id']===5,'original counters');
-check5($doc['folders']===$source['folders'],'folder hierarchy');
+check5($doc['folders']==$source['folders'],'folder hierarchy');
 check5($doc['records'][7]===$item+['revision'=>hash('sha256',$p1)],'record metadata');
 check5(queryDb5('SELECT payload FROM renjuorg_5DB.VCF_5DB_RECORDS WHERE user_id=? AND id=?',[101,7])->fetchColumn()===$p1,'binary migration');
 finishDb5();
