@@ -2,6 +2,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <cstdio>
 #include <limits>
 #include <unordered_set>
@@ -268,32 +269,42 @@ constexpr uint8_t classifyWindow(uint8_t blackCount, uint8_t whiteCount)
     return NO_CATEGORY;
 }
 
-constexpr auto WINDOW_CATEGORY_TABLE = [] {
-    std::array<uint8_t,64> table {};
-    for (unsigned w=0; w<8; ++w)
-        for (unsigned b=0; b<8; ++b)
-            table[b|(w<<3)]=classifyWindow(uint8_t(b),uint8_t(w));
-    return table;
-}();
-
-constexpr auto WINDOW_TRANSITIONS = [] {
-    std::array<std::array<uint32_t,64>,4> table {};
-    constexpr int delta[4]={1,-1,8,-8};
-    for (int op=0;op<4;++op) for (int state=0;state<64;++state) {
-        const int b=state&7,w=state>>3;
-        const bool play=(op&1)==0;
-        const bool black=op<2;
-        if (b+w>5 || (play && b+w==5) || (!play && (black?b:w)==0))
-            continue;
-        const int next=state+delta[op];
-        const uint8_t from=WINDOW_CATEGORY_TABLE[state],to=WINDOW_CATEGORY_TABLE[next];
-        table[op][state]=uint32_t(next | (uint32_t(to)<<8) | (uint32_t(from)<<16) | (uint32_t(from!=to)<<24));
+// Single VCF maintains only attacker three/four and defender four.
+// Full-mode classification remains unchanged; packed counts are always retained.
+struct WindowPolicy {
+    std::array<uint8_t,64> category {};
+    std::array<std::array<uint32_t,64>,4> transitions {};
+};
+constexpr WindowPolicy makeWindowPolicy(int attacker)
+{
+    WindowPolicy p {};
+    for(unsigned w=0;w<8;++w) for(unsigned b=0;b<8;++b) {
+        uint8_t c=classifyWindow(uint8_t(b),uint8_t(w));
+        if(attacker!=EMPTY) {
+            if(c==BLACK5||c==WHITE5)c=NO_CATEGORY;
+            if(c==(attacker==BLACK?WHITE3:BLACK3))c=NO_CATEGORY;
+        }
+        p.category[b|(w<<3)]=c;
     }
-    return table;
-}();
+    constexpr int delta[4]={1,-1,8,-8};
+    for(int op=0;op<4;++op) for(int state=0;state<64;++state) {
+        const int b=state&7,w=state>>3;
+        const bool play=(op&1)==0,black=op<2;
+        if(b+w>5||(play&&b+w==5)||(!play&&(black?b:w)==0))continue;
+        const int next=state+delta[op];
+        const uint8_t from=p.category[state],to=p.category[next];
+        p.transitions[op][state]=uint32_t(next|(uint32_t(to)<<8)|(uint32_t(from)<<16)|(uint32_t(from!=to)<<24));
+    }
+    return p;
+}
+constexpr auto FULL_WINDOW_POLICY=makeWindowPolicy(EMPTY);
+constexpr auto SINGLE_BLACK_POLICY=makeWindowPolicy(BLACK);
+constexpr auto SINGLE_WHITE_POLICY=makeWindowPolicy(WHITE);
+
 
 struct Position {
     Board board;
+    const WindowPolicy *policy=&FULL_WINDOW_POLICY;
     // Each window has at most five stones. Three bits per color suffice.
     std::array<uint8_t, WINDOW_COUNT> packedCount {};
     std::array<uint8_t, WINDOW_COUNT> category {};
@@ -323,7 +334,7 @@ struct Position {
 
     void refresh(int id)
     {
-        setCategory(id, WINDOW_CATEGORY_TABLE[packedCount[id]]);
+        setCategory(id, policy->category[packedCount[id]]);
     }
 
     void applyTransition(int id, const std::array<uint32_t,64> &transitions)
@@ -339,8 +350,9 @@ struct Position {
         category[id]=next;
     }
 
-    void load(const uint8_t *source)
+    void load(const uint8_t *source, int singleAttacker=EMPTY)
     {
+        policy=singleAttacker==BLACK?&SINGLE_BLACK_POLICY:singleAttacker==WHITE?&SINGLE_WHITE_POLICY:&FULL_WINDOW_POLICY;
         board.load(source);
         clearActive();
         for (int id = 0; id < WINDOW_TABLE.count; id++) {

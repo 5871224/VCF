@@ -1087,7 +1087,10 @@ async function handleRequest(id, type, data) {
         try {
           result = await findVCF({ ...data, mode: "single", maxVCF: 1, cooperativeStop: false });
         } finally {
-          api.setForbiddenBenchmarkVariant(0);
+          // Restore the production policy after each benchmark; older Wasm
+          // builds only accept G/L/M and use G as their default.
+          if (api.setForbiddenBenchmarkVariant(-1) !== 1)
+            api.setForbiddenBenchmarkVariant(0);
         }
         break;
       }

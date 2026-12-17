@@ -147,7 +147,7 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
     ctx.maxDepth = std::clamp(maxDepth, 1, MAX_ROUTE_PLY);
     ctx.maxNodes = std::max<uint32_t>(1, maxNodes);
     Position position;
-    position.load(board);
+    position.load(board,attacker);
     DistanceSearchRunnerV1 runner;
     runner.initialBoard = board;
     runner.attacker = attacker;

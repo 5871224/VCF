@@ -264,14 +264,14 @@ static int distanceSearchV1SelfTest()
 
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSetForbiddenBenchmarkVariant(int variant)
 {
-    if (variant < 0 || variant > 2) return 0;
+    if (variant < -1 || variant > 2) return 0;
     forbiddenBenchmarkVariant=variant;
     return 1;
 }
 
 static int forbiddenBenchmarkSelfTest()
 {
-    struct Reset { ~Reset() { forbiddenBenchmarkVariant=0; } } reset;
+    struct Reset { int previous=forbiddenBenchmarkVariant; ~Reset() { forbiddenBenchmarkVariant=previous; } } reset;
     uint32_t rng=20261216;
     for (int trial=0;trial<180;++trial) {
         std::array<uint8_t, BOARD_CELLS> board {};
@@ -305,6 +305,11 @@ static int forbiddenBenchmarkSelfTest()
         if (found!=expected || len!=baseLen || stats.nodes!=baseStats.nodes ||
             stats.aborted!=baseStats.aborted || !std::equal(moves.begin(),moves.begin()+len,baseline.begin())) return 3;
     }
+    forbiddenBenchmarkVariant=-1;
+    std::array<uint8_t,MAX_ROUTE_PLY> moves {};
+    uint16_t len=0;SearchStats stats {};
+    const int found=vcfBbFindDistanceV1(board.data(),BLACK,RENJU,0,2,15,100000,moves.data(),&len,MAX_ROUTE_PLY,&stats);
+    if(found!=expected || len!=baseLen || stats.nodes!=baseStats.nodes || stats.aborted!=baseStats.aborted || !std::equal(moves.begin(),moves.begin()+len,baseline.begin())) return 4;
     return 0;
 }
 
@@ -510,8 +515,80 @@ static int windowTransitionSelfTest()
     return transitions==38052 ? 0 : 4;
 }
 
+static int lastMoveFourDirectionSelfTest()
+{
+    // Independent oracle: exact five-window test for every window
+    // through the last stone. Exercise edges, all colors, all rules,
+    // every combination of contiguous ray lengths up to five.
+    for(int idx=0;idx<BOARD_CELLS;++idx) for(int d=0;d<4;++d)
+        for(int side:{BLACK,WHITE})
+            for(int a=0;a<=5;++a) for(int b=0;b<=5;++b) {
+                Board board;
+                board.play(idx,side);
+                for(int ray=0;ray<2;++ray) {
+                    const int sign=ray==0?1:-1;
+                    for(int k=1;k<=(ray==0?a:b);++k) {
+                        const int x=idx%BOARD_SIZE+sign*k*DX[d];
+                        const int y=idx/BOARD_SIZE+sign*k*DY[d];
+                        if(x<0||x>=BOARD_SIZE||y<0||y>=BOARD_SIZE) break;
+                        board.play(y*BOARD_SIZE+x,side);
+                    }
+                }
+                for(int rule:{FREESTYLE,STANDARD,RENJU}) {
+                    bool expected=false;
+                    for(int j=0;j<WINDOW_TABLE.byPointCount[idx];++j) {
+                        const auto &w=WINDOW_TABLE.windows[WINDOW_TABLE.byPoint[idx][j]];
+                        bool same=true;
+                        for(int p:w.points) if(board.cells[p]!=side) {same=false;break;}
+                        if(same&&exactWindowAllowed(board,w,side,rule)) {expected=true;break;}
+                    }
+                    if(fiveThroughLastMove(board,idx,side,rule)!=expected) return 1;
+                }
+            }
+    return 0;
+}
+
+
+static int matrixScopeSelfTest()
+{
+    for(int attacker:{BLACK,WHITE}) {
+        Position full,p;
+        std::array<uint8_t,BOARD_CELLS> src {};
+        full.load(src.data());p.load(src.data(),attacker);
+        auto equal=[&](){
+            if(p.packedCount!=full.packedCount||p.board.cells!=full.board.cells)return false;
+            for(int id=0;id<WINDOW_COUNT;++id) {
+                const auto original=full.category[id];
+                const auto c=(original==BLACK5||original==WHITE5||original==(attacker==BLACK?WHITE3:BLACK3))?NO_CATEGORY:original;
+                if(p.category[id]!=c)return false;
+                for(int k=0;k<6;++k)
+                    if(bool(p.active[k][id>>6]&(uint64_t(1)<<(id&63)))!=(c==k))return false;
+            }
+            return true;
+        };
+        if(!equal())return 1;
+        for(int i=0;i<BOARD_CELLS;++i) {
+            const int idx=(i*47)%BOARD_CELLS;
+            const int side=(idx/15)%2?BLACK:WHITE;
+            p.play(idx,side);full.play(idx,side);
+            if(!equal())return 2;
+        }
+        for(int i=BOARD_CELLS-1;i>=0;--i) {
+            const int idx=(i*47)%BOARD_CELLS;
+            p.undo(idx);full.undo(idx);
+            if(!equal())return 3;
+        }
+        p.load(src.data());
+        if(p.policy!=&FULL_WINDOW_POLICY||p.active!=full.active||p.category!=full.category)return 4;
+    }
+    return 0;
+}
+
+
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
+    if(lastMoveFourDirectionSelfTest()) return 701;
+    if(int rc=matrixScopeSelfTest()) return 710+rc;
     const int windowResult=windowTransitionSelfTest();
     if (windowResult) return 600+windowResult;
     const int hotPathResult=candidateHotPathSelfTest();

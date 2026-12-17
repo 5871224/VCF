@@ -88,7 +88,7 @@ int findModeImpl(const uint8_t *board,
         return 0;
     }
     Position position;
-    position.load(board);
+    position.load(board,mode==MODE_SINGLE?attacker:EMPTY);
     const auto routes = runMode(position, board, attacker, rule, mode, simplify != 0,
                                 maxRoutes, maxDepth, maxNodes, ctx, rootCandidates);
     int written = 0;

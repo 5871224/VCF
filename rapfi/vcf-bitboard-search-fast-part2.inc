@@ -19,7 +19,7 @@
     void play(int idx, int side)
     {
         board.play(idx, side);
-        const auto &transitions=WINDOW_TRANSITIONS[side==BLACK?0:2];
+        const auto &transitions=policy->transitions[side==BLACK?0:2];
         const int n = WINDOW_TABLE.byPointCount[idx];
         for (int i = 0; i < n; i++)
             applyTransition(WINDOW_TABLE.byPoint[idx][i],transitions);
@@ -29,7 +29,7 @@
     {
         const int side = board.cells[idx];
         if (side!=BLACK && side!=WHITE) return;
-        const auto &transitions=WINDOW_TRANSITIONS[side==BLACK?1:3];
+        const auto &transitions=policy->transitions[side==BLACK?1:3];
         const int n = WINDOW_TABLE.byPointCount[idx];
         for (int i = 0; i < n; i++)
             applyTransition(WINDOW_TABLE.byPoint[idx][i],transitions);
@@ -53,8 +53,9 @@
     }
 };
 
-// Worker-local, G by default. Only the dedicated benchmark RPC changes this.
-int forbiddenBenchmarkVariant = 0;
+// -1: production defaults (L for single VCF, original G otherwise).
+// Explicit G/L/M overrides are used only by the dedicated benchmark RPC.
+int forbiddenBenchmarkVariant = -1;
 bool fullLegal(const Position &position, int idx, int side, int rule)
 {
     const Board &board=position.board;
@@ -62,7 +63,9 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
         return false;
     if (rule != RENJU || side != BLACK)
         return true;
-    if (forbiddenBenchmarkVariant == 1) {
+    const int variant = forbiddenBenchmarkVariant >= 0 ? forbiddenBenchmarkVariant
+        : (position.policy == &FULL_WINDOW_POLICY ? 0 : 1);
+    if (variant == 1) {
         // L: four centered windows, edge fallback to G.
         if (idx%15>=2 && idx%15<=12 && idx/15>=2 && idx/15<=12) {
             unsigned count=0;
@@ -73,7 +76,7 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
             }
             return true;
         }
-    } else if (forbiddenBenchmarkVariant == 2) {
+    } else if (variant == 2) {
         // M: query only the windows containing the requested point.
         for (int i=0;i<WINDOW_TABLE.byPointCount[idx];++i) {
             const int id=WINDOW_TABLE.byPoint[idx][i];
@@ -137,8 +140,114 @@ void scanThreatWindow(const Position &position, int id, int side, int rule, Thre
         threat.add(idx);
 }
 
+Threat scanThreatAllSingle(const Position &position, int side, int rule)
+{
+    Threat threat;
+    // Five-stone windows are terminal, not active VCF categories.
+    // Search the existing packed counts only at the root (also supports
+    // arbitrary imported positions and scanPoints' temporary moves).
+    const uint8_t packedFive = side == BLACK ? 5 : (5 << 3);
+    const uint8_t *cursor = position.packedCount.data();
+    const uint8_t *end = cursor + position.packedCount.size();
+    while (cursor < end) {
+        const auto *hit = static_cast<const uint8_t *>(
+            std::memchr(cursor, packedFive, size_t(end - cursor)));
+        if (!hit) break;
+        const int id = int(hit - position.packedCount.data());
+        scanThreatWindow(position, id, side, rule, threat);
+        if (threat.hasFive) break;
+        cursor = hit + 1;
+    }
+    if (threat.hasFive)
+        return threat;
+    position.forEachCategory(side, 4, [&](int id) {
+        if (threat.count < 2)
+            scanThreatWindow(position, id, side, rule, threat);
+    });
+    return threat;
+}
+
+
+struct LastRayBits {
+    std::array<uint64_t,BIT_WORDS> mask {};
+    uint8_t length=0, first=0, last=0;
+};
+constexpr auto LAST_RAY_BITS=[] {
+    std::array<std::array<LastRayBits,8>,BOARD_CELLS> table {};
+    for(int idx=0;idx<BOARD_CELLS;++idx) for(int d=0;d<4;++d)
+        for(int ray=0;ray<2;++ray) {
+            auto &r=table[idx][d*2+ray];
+            const int sign=ray==0?1:-1;
+            r.first=r.last=uint8_t(idx>>6);
+            for(int k=1;k<=5;++k) {
+                const int x=idx%BOARD_SIZE+sign*k*DX[d],y=idx/BOARD_SIZE+sign*k*DY[d];
+                if(x<0||x>=BOARD_SIZE||y<0||y>=BOARD_SIZE) break;
+                const int p=y*BOARD_SIZE+x,w=p>>6;
+                r.mask[w]|=uint64_t(1)<<(p&63);
+                if(w<r.first)r.first=uint8_t(w);
+                if(w>r.last)r.last=uint8_t(w);
+                ++r.length;
+            }
+        }
+    return table;
+}();
+inline int occupiedRay(const std::array<uint64_t,BIT_WORDS> &bits,
+                       const LastRayBits &r,int idx,int step)
+{
+    if(step>0) {
+        for(int w=r.first;w<=r.last;++w) {
+            const uint64_t missing=r.mask[w]&~bits[w];
+            if(missing)return (w*64+ctz64(missing)-idx)/step-1;
+        }
+    } else {
+        for(int w=r.last;w>=r.first;--w) {
+            const uint64_t missing=r.mask[w]&~bits[w];
+            if(missing)return (idx-(w*64+63-__builtin_clzll(missing)))/(-step)-1;
+        }
+    }
+    return r.length;
+}
+bool fiveThroughLastMove(const Board &board,int idx,int side,int rule)
+{
+    const auto &bits=side==BLACK?board.black:board.white;
+    const bool exact=checksOverline(side,rule);
+    constexpr int step[4]={1,BOARD_SIZE,BOARD_SIZE+1,1-BOARD_SIZE};
+    for(int d=0;d<4;++d) {
+        const auto &r=LAST_RAY_BITS[idx];
+        const int a=occupiedRay(bits,r[2*d],idx,step[d]);
+        const int total=1+a+(a>=5?0:occupiedRay(bits,r[2*d+1],idx,-step[d]));
+        if(exact?total==5:total>=5)return true;
+    }
+    return false;
+}
+
+
+Threat scanThreatThroughSingle(const Position &position, int lastMove, int side, int rule)
+{
+    Threat threat;
+    if (lastMove < 0 || lastMove >= BOARD_CELLS || position.board.cells[lastMove] != side)
+        return threat;
+    if (fiveThroughLastMove(position.board,lastMove,side,rule)) {
+        threat.hasFive=true;
+        return threat;
+    }
+    // Keep the original window iteration order for four/forced-defense
+    // points. Only four-stone windows need the existing detailed check.
+    const uint8_t four=side==BLACK?BLACK4:WHITE4;
+    const int n=WINDOW_TABLE.byPointCount[lastMove];
+    for(int i=0;i<n;++i) {
+        const int id=WINDOW_TABLE.byPoint[lastMove][i];
+        if(position.category[id]!=four) continue;
+        scanThreatWindow(position,id,side,rule,threat);
+        if(threat.count>=2) break;
+    }
+    return threat;
+}
+
+
 Threat scanThreatAll(const Position &position, int side, int rule)
 {
+    if(position.policy!=&FULL_WINDOW_POLICY) return scanThreatAllSingle(position,side,rule);
     Threat threat;
     position.forEachCategory(side, 5, [&](int id) {
         if (!threat.hasFive)
@@ -155,6 +264,7 @@ Threat scanThreatAll(const Position &position, int side, int rule)
 
 Threat scanThreatThrough(const Position &position, int lastMove, int side, int rule)
 {
+    if(position.policy!=&FULL_WINDOW_POLICY) return scanThreatThroughSingle(position,lastMove,side,rule);
     Threat threat;
     if (lastMove < 0 || lastMove >= BOARD_CELLS || position.board.cells[lastMove] != side)
         return threat;
