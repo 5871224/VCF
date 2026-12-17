@@ -2,7 +2,7 @@
 (function initVCFStaticAnnotations(global) {
   const COLORS = Object.freeze(["#E53935", "#F57C00", "#FBC02D", "#43A047", "#00ACC1", "#1E88E5", "#8E24AA", "#EC407A", "#212121", "#FFFFFF"]);
   const KEY = "vcf_static_annotations_v1";
-  const MAX_ANNOTATIONS = 50000;
+  const MAX_ANNOTATIONS = 250000;
   let routes = Object.create(null);
 
   const coord = n => Number.isInteger(n) && n >= 0 && n < 15;

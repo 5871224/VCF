@@ -446,12 +446,27 @@
   function positionID(board,side,rule){
     const c=canonicalPositionInfo(board);return rule+":"+side+":"+c.black.map(p=>p.join(",")).join(";")+":"+c.white.map(p=>p.join(",")).join(";");
   }
-  // YXDB has both @BTXT@ position text and an independent signed one-byte
-  // DBLabel on each child record. Old Yixin databases can use the latter
-  // for move letters without storing any @BTXT@ text.
+  // Match Rapfi DBRecord::displayLabel, using its default sigmoid scale 200.
+  // Stored values are from the child's side-to-move perspective.
+  const DB_WIN_RATE_SCALE = 200;
   function dbMoveLabel(value) {
     const byte=value[0];
-    return byte>=33&&byte<=126 ? String.fromCharCode(byte) : "";
+    const score=value.length>=3 ? (value[1]|value[2]<<8)<<16>>16 : 0;
+    const bound=value.length>=5 ? value[3]&3 : 0;
+    const evalForMove=-score;
+    if(byte>=33&&byte<=126){
+      const label=String.fromCharCode(byte);
+      if(label.toLowerCase()==="w"||label.toLowerCase()==="l"){
+        const mate=label.toLowerCase()==="w" ? evalForMove>29500 : evalForMove< -29500;
+        return label+(mate&&Math.abs(evalForMove)<=30000 ? String(30001-Math.abs(evalForMove)) : "*");
+      }
+      return label;
+    }
+    if(byte===255&&value.length>=5&&bound===3&&Math.abs(score)<=30000){
+      const rate=evalForMove>=29500?1:evalForMove<=-29500?0:1/(1+Math.exp(-evalForMove/DB_WIN_RATE_SCALE));
+      return Math.max(0,Math.min(99,Math.floor(rate*100)))+"%";
+    }
+    return "";
   }
   function addMoveLabel(parent,move,label) {
     if(move<0||!label)return;

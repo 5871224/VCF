@@ -88,4 +88,35 @@ for(const {key,label,text} of explicitRows){
 const explicit=Legacy.decode(Uint8Array.from(explicitRaw),"db");
 assert.equal(explicit.root.marks.length,1);
 assert.equal(explicit.root.marks[0].text,"攻");
+// Actual YXDB eval fields: signed value, depth/bound (low two bits).
+// These first two scores are present in Taraguchi.db.
+function evalDB(rows){
+  const raw=[rows.length,0,0,0];
+  for(const {key,label=255,score=0,bound=3,text=""} of rows){
+    const bytes=new TextEncoder().encode(text);
+    raw.push(key.length,0,...key,5+bytes.length,0,label,score&255,(score>>8)&255,bound,0,...bytes);
+  }
+  return Legacy.decode(Uint8Array.from(raw),"db");
+}
+const scored=evalDB([
+  {key:[2,15,15,7,7],score:-1059},
+  {key:[2,15,15,7,7,6,6],score:837},
+  {key:[2,15,15,7,7,6,7],score:837},
+]);
+assert.equal(scored.root.marks[0].text,"99%");
+assert.equal(scored.root.children[0].marks.length,2);
+assert.equal(scored.root.children[0].marks.every(m=>m.text==="1%"),true);
+const preferred=evalDB([
+  {key:[2,15,15],text:"@BTXT@77自訂"},
+  {key:[2,15,15,7,7],score:-1059},
+]);
+assert.equal(preferred.root.marks.length,1);
+assert.equal(preferred.root.marks[0].text,"自訂");
+const inexact=evalDB([{key:[2,15,15]},{key:[2,15,15,7,7],score:800,bound:2}]);
+assert.equal(inexact.root.marks.length,0);
+const mate=evalDB([{key:[2,15,15]},{key:[2,15,15,7,7],label:119,score:-29996}]);
+assert.equal(mate.root.marks[0].text,"w5");
+const equal=evalDB([{key:[2,15,15]},{key:[2,15,15,7,7],score:0}]);
+assert.equal(equal.root.marks[0].text,"50%");
+assert.equal(FiveDB.decode(FiveDB.encode(scored)).root.children[0].marks[0].text,"1%");
 console.log("Legacy record formats passed");

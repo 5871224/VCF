@@ -6,7 +6,7 @@
   const HEADER = 20;
   const MAX_SIZE = 64 * 1024 * 1024;
   const MAX_NODES = 100000;
-  const MAX_MARKS = 50000;
+  const MAX_MARKS = 250000;
   const MAX_MARK_TEXT_BYTES = 256;
   const te = new TextEncoder();
   const td = new TextDecoder("utf-8", { fatal: true });
