@@ -96,7 +96,7 @@ assert.ok(files.html.indexOf("棋盤操作") < files.html.indexOf('<h3 class="vc
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') > files.html.indexOf('id="btn-multi-vcf"'), "playback must follow multi VCF");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') < files.html.indexOf('id="btn-block-vcf"'), "playback belongs inside multi VCF");
 
-has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261217-multi-text"]);
+has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261217-db-label-byte"]);
 lacks("html", ['id="vcf-calculation-badge"', 'id="vcf-calculation-navigation-state"', 'class="vcf-calculation-navigation-heading"', 'btn-import-camera-live', 'live-camera', 'LiveCamera', '手機拍照1']);
 has("html", ['id="btn-import-camera">手機拍照', 'btnImportCamera.addEventListener("click", () => openCameraPreview());', 'function captureCameraPreview()']);
 lacks("layout", ['getElementById("vcf-calculation-badge")', 'getElementById("vcf-calculation-navigation-state")']);

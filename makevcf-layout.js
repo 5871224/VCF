@@ -209,8 +209,8 @@
   });
   window.addEventListener("vcf-workspace-mode-changed", () => syncCommentEditorFromRecordText(window.VCFWorkbenchRecord?.currentRecordText?.() || ""));
 
-  function reportRecordImport(format, fileName, nodeCount, currentPly) {
-    const text = `${format} ${fileName || "棋譜"}：已載入原始方向的棋譜樹，目前第 ${currentPly} 手，共 ${nodeCount} 個節點`;
+  function reportRecordImport(format, fileName, nodeCount, currentPly, markCount, currentMarkCount) {
+    const text = `${format} ${fileName || "棋譜"}：目前第 ${currentPly} 手，共 ${nodeCount} 個節點；盤面標記 ${currentMarkCount} 個，全棋譜標記 ${markCount} 個`;
     if (typeof setStatus === "function") setStatus(text);
     const quickStatus = document.getElementById("bb-export-status");
     if (quickStatus) quickStatus.textContent = text;
@@ -224,8 +224,11 @@
     const loaded = await window.VCFWorkbenchRecord?.import5DBDocument?.(doc, { preserveMarks: true });
     if (!loaded) throw new Error("5DB 棋譜無法載入工作台");
     const info = window.FiveDB.validate(doc);
-    reportRecordImport(format.toUpperCase() + (format === "5db" ? "" : " → 5DB"), fileName, info.nodeCount, doc.currentPath.length);
-    return { format: format.toUpperCase(), nodeCount: info.nodeCount, currentPly: doc.currentPath.length };
+    let currentNode = doc.root;
+    for (const branch of doc.currentPath) currentNode = currentNode.children[branch];
+    const currentMarkCount = currentNode.marks?.length || 0;
+    reportRecordImport(format.toUpperCase() + (format === "5db" ? "" : " → 5DB"), fileName, info.nodeCount, doc.currentPath.length, info.markCount, currentMarkCount);
+    return { format: format.toUpperCase(), nodeCount: info.nodeCount, currentPly: doc.currentPath.length, markCount: info.markCount, currentMarkCount };
   }
 
   async function loadRecordFile(file) {

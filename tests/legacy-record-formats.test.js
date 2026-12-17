@@ -60,4 +60,32 @@ assert.equal(unknownOpening.mode,"puzzle");
 assert.equal(unknownOpening.board.filter(Boolean).length,3);
 assert.equal(unknownOpening.currentPath.length,0);
 
+// External YXDB layout: labels may be stored in the child's DBLabel byte
+// rather than an @BTXT@ string. Explicit text takes precedence.
+const labelRows=[
+  {key:[2,15,15],label:255},
+  {key:[2,15,15,7,7],label:65},
+  {key:[2,15,15,7,7,8,7],label:66},
+  {key:[2,15,15,7,7,6,6,8,7],label:67},
+];
+const labelRaw=[labelRows.length,0,0,0];
+for(const {key,label} of labelRows)labelRaw.push(key.length,0,...key,5,0,label,0,0,0,0);
+const labelDoc=Legacy.decode(Uint8Array.from(labelRaw),"db");
+assert.equal(labelDoc.root.marks[0].text,"A");
+assert.equal(labelDoc.root.marks[0].x,7);
+assert.equal(labelDoc.root.children[0].marks[0].text,"B");
+assert.equal(labelDoc.root.children[0].children[0].marks[0].text,"C");
+assert.equal(FiveDB.validate(labelDoc).markCount,3);
+const explicitRows=[
+  {key:[2,15,15],label:255,text:"@BTXT@77攻"},
+  {key:[2,15,15,7,7],label:65,text:""},
+];
+const explicitRaw=[2,0,0,0];
+for(const {key,label,text} of explicitRows){
+  const v=new TextEncoder().encode(text);
+  explicitRaw.push(key.length,0,...key,5+v.length,0,label,0,0,0,0,...v);
+}
+const explicit=Legacy.decode(Uint8Array.from(explicitRaw),"db");
+assert.equal(explicit.root.marks.length,1);
+assert.equal(explicit.root.marks[0].text,"攻");
 console.log("Legacy record formats passed");

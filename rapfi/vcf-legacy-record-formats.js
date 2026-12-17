@@ -446,6 +446,20 @@
   function positionID(board,side,rule){
     const c=canonicalPositionInfo(board);return rule+":"+side+":"+c.black.map(p=>p.join(",")).join(";")+":"+c.white.map(p=>p.join(",")).join(";");
   }
+  // YXDB has both @BTXT@ position text and an independent signed one-byte
+  // DBLabel on each child record. Old Yixin databases can use the latter
+  // for move letters without storing any @BTXT@ text.
+  function dbMoveLabel(value) {
+    const byte=value[0];
+    return byte>=33&&byte<=126 ? String.fromCharCode(byte) : "";
+  }
+  function addMoveLabel(parent,move,label) {
+    if(move<0||!label)return;
+    const x=move%BOARD_SIZE,y=Math.floor(move/BOARD_SIZE);
+    // The explicit board text is more specific than a child's result/tag.
+    if(!parent.marks.some(m=>m.type==="text"&&m.x===x&&m.y===y))
+      parent.marks.push({type:"text",x,y,text:label,color:0});
+  }
   function importDB(source){
     const bytes=decompressLZ4Frame(source),r=new BinaryReader(bytes);check(bytes.length<=LIMIT,"DB 超過 64 MB");
     const count=r.u32();check(count>0&&count<=MAX_NODES+1,"DB 局面數超過上限或格式錯誤");
@@ -463,7 +477,7 @@
       }
       const rule=key[0],id=positionID(board,side,rule);
       check(!records.has(id),"DB 含重複局面");
-      records.set(id,{board,side,rule,slots,meta:parseRapfiRecordText(value.length>5?readText(value.subarray(5)):""),children:[],parents:0});
+      records.set(id,{board,side,rule,slots,label:dbMoveLabel(value),meta:parseRapfiRecordText(value.length>5?readText(value.subarray(5)):""),children:[],parents:0});
     }
     check(r.remaining()===0&&records.size>0,"DB 尾端資料異常或沒有棋譜");
     // Infer possible edges by looking up canonical parent positions; do not scan every record.
@@ -493,6 +507,7 @@
         }
         check(found,"DB 分支無法還原");
         check(!out.children.some(c=>c.move===found.added),"DB 分支還原後落點衝突");
+        addMoveLabel(out,found.added,child.label);
         out.children.push(unfold(child,found.next,found.t,found.added,n.side,depth+1));
       }
       return out;
@@ -514,11 +529,13 @@
       const currentPath=[0];
       if(white.length===0){
         originalRoot.move=black[0];originalRoot.stone=BLACK;
+        addMoveLabel(emptyRoot,black[0],root.label);
         emptyRoot.children.push(originalRoot);
       }else{
         const first=node(black[0],BLACK);
         emptyRoot.children.push(first);
         originalRoot.move=white[0];originalRoot.stone=WHITE;
+        addMoveLabel(first,white[0],root.label);
         first.children.push(originalRoot);
         currentPath.push(0);
       }
