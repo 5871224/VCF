@@ -57,7 +57,8 @@ function authenticate5(): array {
     $email = strtolower(trim((string)($user['email'] ?? '')));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail5('會員帳號缺少有效 Email', 403);
     // Preserve the existing private directory for users who already saved 5DB.
-    $id = filter_var($user['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    // Sched authUserPayload() exposes the validated member ID as user_id.
+    $id = filter_var($user['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$id) fail5('會員帳號識別碼無效', 403);
     $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
     return [$pdo, $id, hash('sha256', $email)];
