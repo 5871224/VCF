@@ -21,6 +21,7 @@
   const expandedFolderIds = new Set([0]);
   let activeDrag = null;
   let moveBusy = false;
+  let toolbarBusy = false;
   let lastSelectionIndex = -1;
   let explorerView = global.localStorage?.getItem("vcf_cloud_explorer_view") === "details" ? "details" : "thumbnails";
 
@@ -341,7 +342,7 @@
       #vcf-cloud-dialog .vcf-cloud-explorer-notice{font-size:12px;color:#655943;padding:0 16px 10px;min-height:14px;overflow-wrap:anywhere}
       #vcf-cloud-dialog .vcf-cloud-items-scroll{min-width:0;min-height:0;overflow:auto;flex:1}
       #vcf-cloud-dialog .vcf-cloud-list{max-height:none;overflow:visible;display:grid;gap:5px;padding:8px}
-      #vcf-cloud-dialog .vcf-cloud-row{display:grid;grid-template-columns:26px 94px minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #e3dccf;border-radius:7px;background:#fffdf8;cursor:default}
+      #vcf-cloud-dialog .vcf-cloud-row{display:grid;grid-template-columns:26px 94px minmax(0,1fr);gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #e3dccf;border-radius:7px;background:#fffdf8;cursor:default}
       #vcf-cloud-dialog .vcf-cloud-row:hover{background:#f7f9fb}
       #vcf-cloud-dialog .vcf-cloud-row[aria-selected="true"]{background:#e2effb;border-color:#92b5d4}
       #vcf-cloud-dialog .vcf-cloud-select{grid-column:1;grid-row:1;margin:auto;cursor:pointer;accent-color:#376c99;width:16px;height:16px}
@@ -349,11 +350,10 @@
       #vcf-cloud-dialog .vcf-cloud-info{grid-column:3;grid-row:1;min-width:0}
       #vcf-cloud-dialog .vcf-cloud-thumb-stats{margin-top:4px;color:#756e61;font-size:12px;line-height:1.4}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-thumb-stats{display:none}
-      #vcf-cloud-dialog .vcf-cloud-actions{grid-column:4;grid-row:1;justify-content:end;max-width:174px}
       #vcf-cloud-dialog .vcf-cloud-detail-count,#vcf-cloud-dialog .vcf-cloud-detail-size,#vcf-cloud-dialog .vcf-cloud-detail-date,#vcf-cloud-dialog .vcf-cloud-detail-header{display:none}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-header{display:grid;position:sticky;top:0;z-index:2;grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px 162px;min-width:810px;gap:7px;padding:8px 10px;background:#f1ede3;color:#5b5245;border-bottom:1px solid #ddd2ba;font-size:12px;font-weight:700}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:810px;gap:0;padding:0}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px 162px;gap:7px;padding:6px 10px;min-height:40px;border:0;border-bottom:1px solid #ebe6da;border-radius:0;background:#fff}
+      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-header{display:grid;position:sticky;top:0;z-index:2;grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;min-width:630px;gap:7px;padding:8px 10px;background:#f1ede3;color:#5b5245;border-bottom:1px solid #ddd2ba;font-size:12px;font-weight:700}
+      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:630px;gap:0;padding:0}
+      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;gap:7px;padding:6px 10px;min-height:40px;border:0;border-bottom:1px solid #ebe6da;border-radius:0;background:#fff}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row:nth-child(even){background:#faf9f6}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-row[aria-selected="true"]{background:#e2effb}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-preview{display:none}
@@ -363,11 +363,18 @@
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-count{display:block;grid-column:4;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-size{display:block;grid-column:5;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-date{display:block;grid-column:6;grid-row:1;font-size:11px}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-actions{grid-column:7;grid-row:1;flex-wrap:nowrap;max-width:none}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-actions button{white-space:nowrap;padding:5px;font-size:11px}
+      #vcf-cloud-dialog .vcf-cloud-icon{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #b9ad99;border-radius:5px;background:#fff;color:#4f4536;cursor:pointer;flex:none}
+      #vcf-cloud-dialog .vcf-cloud-icon svg{width:19px;height:19px;display:block}
+      #vcf-cloud-dialog .vcf-cloud-icon:disabled{opacity:.38;cursor:default}
+      #vcf-cloud-dialog .vcf-cloud-icon:not(:disabled):hover{background:#e5eef6;border-color:#83a7c4}
+      #vcf-cloud-dialog .vcf-cloud-icon[data-shared-delete]:not(:disabled):hover{color:#b52525}
+      #vcf-cloud-dialog .vcf-cloud-head .vcf-cloud-icon{border-color:transparent}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f1ede3;position:sticky;top:0;z-index:2}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header>span{display:none}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header .vcf-cloud-select{margin:0 0 0 5px}
       #vcf-cloud-dialog .vcf-cloud-row:focus-visible{outline:2px solid #276d9d;outline-offset:-2px}
-      @media(max-width:650px){#vcf-cloud-dialog .vcf-cloud-body{min-height:0}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,170px) minmax(200px,1fr);max-height:70dvh}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-right:0;border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog .vcf-cloud-row{grid-template-columns:22px 70px minmax(0,1fr);gap:7px}#vcf-cloud-dialog .vcf-cloud-preview{width:70px}#vcf-cloud-dialog .vcf-cloud-actions{grid-column:2/-1;grid-row:2;max-width:none}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px 162px}}
-      .vcf-cloud-body{padding:16px;display:grid;gap:12px}.vcf-cloud-folder-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.vcf-cloud-folder-toolbar label{display:flex;align-items:center;gap:6px;flex:1;min-width:150px}.vcf-cloud-folder-toolbar select{flex:1;min-width:100px;max-width:100%;padding:7px;border:1px solid #bbb0a0;border-radius:6px;background:#fff}.vcf-cloud-folder-toolbar button{padding:7px;border:1px solid #aaa;border-radius:6px;background:#fff;cursor:pointer}.vcf-cloud-folder-chooser{border:1px solid #b9b09c;border-radius:10px;padding:20px;max-width:min(440px,90vw)}.vcf-cloud-folder-chooser select{display:block;width:100%;padding:8px;margin:10px 0}.vcf-cloud-folder-chooser div{display:flex;justify-content:end;gap:8px}.vcf-cloud-folder-chooser button{padding:7px 14px}.vcf-cloud-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.vcf-cloud-head h3{margin:0}.vcf-cloud-list{display:grid;gap:8px;overflow:auto;max-height:55vh}.vcf-cloud-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid #ddd5c5;border-radius:8px;background:#fffdf8}.vcf-cloud-preview{width:112px;aspect-ratio:1/1;display:grid;place-items:center;border:1px solid #d0b98c;border-radius:5px;background:#edcf9d;overflow:hidden;font-size:11px;color:#666}.vcf-cloud-preview svg{display:block;width:100%;height:100%}.vcf-cloud-title{font-weight:700;overflow-wrap:anywhere}.vcf-cloud-meta{font-size:12px;color:#6b6559;margin-top:3px;overflow-wrap:anywhere}.vcf-cloud-actions{display:flex;gap:5px;flex-wrap:wrap}.vcf-cloud-actions button,.vcf-cloud-head button{border:1px solid #aaa;border-radius:6px;background:#fff;padding:6px 8px;cursor:pointer}.vcf-cloud-empty{padding:18px;text-align:center;color:#6b6559;background:#f7f4ed;border-radius:8px}@media(max-width:600px){.vcf-cloud-row{grid-template-columns:88px minmax(0,1fr);gap:9px}.vcf-cloud-preview{width:88px}.vcf-cloud-actions{grid-column:1/-1;justify-content:flex-end}}
+      @media(max-width:650px){#vcf-cloud-dialog .vcf-cloud-body{min-height:0}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,170px) minmax(200px,1fr);max-height:70dvh}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-right:0;border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog .vcf-cloud-row{grid-template-columns:22px 70px minmax(0,1fr);gap:7px}#vcf-cloud-dialog .vcf-cloud-preview{width:70px}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px}}
+      .vcf-cloud-body{padding:16px;display:grid;gap:12px}.vcf-cloud-folder-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.vcf-cloud-folder-toolbar label{display:flex;align-items:center;gap:6px;flex:1;min-width:150px}.vcf-cloud-folder-toolbar select{flex:1;min-width:100px;max-width:100%;padding:7px;border:1px solid #bbb0a0;border-radius:6px;background:#fff}.vcf-cloud-folder-toolbar button{padding:7px;border:1px solid #aaa;border-radius:6px;background:#fff;cursor:pointer}.vcf-cloud-folder-chooser{border:1px solid #b9b09c;border-radius:10px;padding:20px;max-width:min(440px,90vw)}.vcf-cloud-folder-chooser select{display:block;width:100%;padding:8px;margin:10px 0}.vcf-cloud-folder-chooser div{display:flex;justify-content:end;gap:8px}.vcf-cloud-folder-chooser button{padding:7px 14px}.vcf-cloud-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.vcf-cloud-head h3{margin:0}.vcf-cloud-list{display:grid;gap:8px;overflow:auto;max-height:55vh}.vcf-cloud-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid #ddd5c5;border-radius:8px;background:#fffdf8}.vcf-cloud-preview{width:112px;aspect-ratio:1/1;display:grid;place-items:center;border:1px solid #d0b98c;border-radius:5px;background:#edcf9d;overflow:hidden;font-size:11px;color:#666}.vcf-cloud-preview svg{display:block;width:100%;height:100%}.vcf-cloud-title{font-weight:700;overflow-wrap:anywhere}.vcf-cloud-meta{font-size:12px;color:#6b6559;margin-top:3px;overflow-wrap:anywhere}.vcf-cloud-head button{border:1px solid #aaa;border-radius:6px;background:#fff;padding:6px 8px;cursor:pointer}.vcf-cloud-empty{padding:18px;text-align:center;color:#6b6559;background:#f7f4ed;border-radius:8px}@media(max-width:600px){.vcf-cloud-row{grid-template-columns:88px minmax(0,1fr);gap:9px}.vcf-cloud-preview{width:88px}}
     `;
     document.head.appendChild(style);
   }
@@ -420,7 +427,12 @@
     return ["根目錄", ...names];
   }
   function selectFolder(dialog, id) {
-    if (activeFolderId === id) return;
+    if (activeFolderId === id) {
+      selectedRecordIds.clear();
+      lastSelectionIndex = -1;
+      updateSelectionUI(dialog);
+      return;
+    }
     activeFolderId = id;
     selectedRecordIds.clear();
     lastSelectionIndex = -1;
@@ -440,7 +452,7 @@
     return false;
   }
   function canDropIntoFolder(destination) {
-    if (!activeDrag || moveBusy) return false;
+    if (!activeDrag || moveBusy || toolbarBusy) return false;
     if (activeDrag.kind === "records") {
       return activeDrag.source !== destination && activeDrag.ids.length > 0;
     }
@@ -540,7 +552,7 @@
       if (id > 0) {
         choose.title = name + "（可拖曳移動資料夾）";
         choose.addEventListener("dragstart", event => {
-          if (moveBusy) { event.preventDefault(); return; }
+          if (moveBusy || toolbarBusy) { event.preventDefault(); return; }
           activeDrag = { kind: "folder", id };
           event.dataTransfer?.setData("text/plain", "VCF5DB_FOLDER");
           if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
@@ -591,10 +603,7 @@
     tree.appendChild(make(0, "根目錄", 0, new Set()));
     const path = dialog.querySelector("[data-folder-path]");
     if (path) path.textContent = folderPathNames(activeFolderId).join(" / ");
-    for (const action of ["rename", "move", "delete"]) {
-      const button = dialog.querySelector("[data-folder-" + action + "]");
-      if (button) button.disabled = activeFolderId === 0;
-    }
+    updateCloudToolbar(dialog);
   }
   function updateSelectionUI(dialog) {
     const current = visibleCloudRecords();
@@ -611,15 +620,55 @@
     const count = selectedRecordIds.size;
     const text = dialog.querySelector("[data-selected-count]");
     if (text) text.textContent = "已選 " + count + " / " + current.length + " 份";
-    for (const action of ["batch-move", "batch-delete"]) {
-      const button = dialog.querySelector("[data-" + action + "]");
-      if (button) button.disabled = count === 0;
-    }
     const all = dialog.querySelector("[data-select-all]");
     if (all) {
       all.disabled = current.length === 0;
-      all.textContent = count === current.length && current.length > 0 ? "取消全選" : "全選";
+      all.checked = count === current.length && current.length > 0;
+      all.indeterminate = count > 0 && count < current.length;
     }
+    updateCloudToolbar(dialog);
+  }
+  function updateCloudToolbar(dialog) {
+    const count = selectedRecordIds.size;
+    const folder = cloudFolders.find(entry => Number(entry.id) === activeFolderId);
+    const target = count ? count + " 份棋譜" : folder ? "資料夾「" + folder.name + "」" : "";
+    const busy = toolbarBusy || moveBusy;
+    const set = (key, enabled, label) => {
+      const button = dialog.querySelector("[data-" + key + "]");
+      if (!button) return;
+      button.disabled = busy || !enabled;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+    };
+    set("folder-create", true, "新增子資料夾");
+    set("folder-rename", !count && !!folder, "重新命名目前資料夾");
+    set("shared-load", count === 1, "載入所選棋譜（限單選）");
+    set("shared-download", count > 0, "下載所選棋譜");
+    set("shared-move", !!target, target ? "移動 " + target : "移動");
+    set("shared-delete", !!target, target ? "刪除 " + target : "刪除");
+  }
+  async function runCloudToolbar(dialog, action) {
+    if (toolbarBusy || moveBusy) return;
+    toolbarBusy = true;
+    updateCloudToolbar(dialog);
+    try { await action(); }
+    catch (error) { explorerNotice(dialog, error.message || String(error)); }
+    finally { toolbarBusy = false; updateCloudToolbar(dialog); }
+  }
+  async function loadCloudRow(dialog, record) {
+    if (!record) return;
+    await load(Number(record.id));
+    const name = record.file_name || record.title || "棋譜-" + record.id;
+    status("已載入「" + name + ".5db」，可編輯後按「儲存變更」。");
+    dialog.close();
+  }
+  async function downloadSelectedRecords(dialog) {
+    const records = visibleCloudRecords().filter(record => selectedRecordIds.has(Number(record.id)));
+    for (const record of records) {
+      const result = await fetchRecord(Number(record.id));
+      download(result.bytes, normalizeFileName(record.file_name || record.title, "棋譜-" + record.id) + ".5db");
+    }
+    explorerNotice(dialog, "已送出 " + records.length + " 份棋譜下載。");
   }
   function selectRecord(dialog, id, index, event, checked = null) {
     if (checked !== null) {
@@ -755,7 +804,7 @@
       const folder = cloudFolders.find(folder => Number(folder.id) === id);
       if (folder) { folder.parent_id = to; expandedFolderIds.add(to); changed = true; }
     } else if (id > 0 && action === "delete") {
-      if (!confirm("刪除這個空資料夾？內有棋譜或子資料夾時無法刪除。")) return;
+      if (!confirm("刪除空資料夾「" + (cloudFolders.find(folder => Number(folder.id) === id)?.name || "") + "」？內有棋譜或子資料夾時無法刪除。")) return;
       await deleteFolder(id);
       cloudFolders = cloudFolders.filter(folder => Number(folder.id) !== id);
       expandedFolderIds.delete(id);
@@ -773,13 +822,37 @@
     let dialog = document.getElementById("vcf-cloud-dialog");
     if (dialog) return dialog;
     dialog = document.createElement("dialog"); dialog.id = "vcf-cloud-dialog";
-    dialog.innerHTML = "<div class=\"vcf-cloud-body\"><div class=\"vcf-cloud-head\"><h3>我的雲端棋譜</h3><button type=\"button\" data-close>關閉</button></div><div class=\"vcf-cloud-folder-toolbar\"><button type=\"button\" data-folder-create>新增資料夾</button><button type=\"button\" data-folder-rename>重新命名</button><button type=\"button\" data-folder-move>移動資料夾</button><button type=\"button\" data-folder-delete>刪除資料夾</button></div><div class=\"vcf-cloud-explorer\"><aside class=\"vcf-cloud-tree-pane\" aria-label=\"資料夾\"><div class=\"vcf-cloud-tree-heading\">資料夾</div><nav class=\"vcf-cloud-tree\" data-tree role=\"tree\" aria-label=\"資料夾樹\"></nav></aside><section class=\"vcf-cloud-files\" aria-label=\"所選資料夾的棋譜\"><div class=\"vcf-cloud-files-toolbar\"><span class=\"vcf-cloud-path\" data-folder-path>根目錄</span><div class=\"vcf-cloud-file-tools\"><span data-selected-count class=\"vcf-cloud-selected-count\">已選 0 份</span><button type=\"button\" data-select-all>全選</button><button type=\"button\" data-batch-move disabled>移動所選</button><button type=\"button\" data-batch-delete disabled>刪除所選</button><button type=\"button\" data-view-thumbnails aria-pressed=\"true\">縮圖</button><button type=\"button\" data-view-details aria-pressed=\"false\">詳細資料</button></div></div><div class=\"vcf-cloud-items-scroll\" data-file-scroll data-view=\"thumbnails\"><div class=\"vcf-cloud-detail-header\" data-details-head><span>選取</span><span>檔名</span><span>棋譜標題</span><span>局面數</span><span>大小</span><span>修改時間</span><span>操作</span></div><div class=\"vcf-cloud-list\" data-list></div></div></section></div></div>";
+    const icon = (path, label, data) => `<button type="button" class="vcf-cloud-icon" ${data} title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
+    dialog.innerHTML = `<div class="vcf-cloud-body"><div class="vcf-cloud-head"><h3>我的雲端棋譜</h3>${icon('<path d="m6 6 12 12M18 6 6 18"/>',"關閉","data-close")}</div>
+      <div class="vcf-cloud-folder-toolbar">
+      ${icon('<path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M12 10v7m-3.5-3.5h7"/>',"新增子資料夾","data-folder-create")}
+      ${icon('<path d="m13 6 5 5M4 20l4-1 12-12a2 2 0 0 0-3-3L5 16l-1 4Z"/>',"重新命名資料夾","data-folder-rename")}
+      ${icon('<path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M3 7v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M12 10v7m-3-3 3 3 3-3"/>',"載入所選棋譜","data-shared-load")}
+      ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',"下載所選棋譜","data-shared-download")}
+      ${icon('<path d="M3 6V4h6l2 3h10v3M3 6v14h18v-4M8 13h9m-3-3 3 3-3 3"/>',"移動","data-shared-move")}
+      ${icon('<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',"刪除","data-shared-delete")}
+      </div><div class="vcf-cloud-explorer"><aside class="vcf-cloud-tree-pane" aria-label="資料夾"><div class="vcf-cloud-tree-heading">資料夾</div><nav class="vcf-cloud-tree" data-tree role="tree" aria-label="資料夾樹"></nav></aside><section class="vcf-cloud-files" aria-label="所選資料夾的棋譜"><div class="vcf-cloud-files-toolbar"><span class="vcf-cloud-path" data-folder-path>根目錄</span><div class="vcf-cloud-file-tools"><span data-selected-count class="vcf-cloud-selected-count">已選 0 份</span><button type="button" data-view-thumbnails aria-pressed="true">縮圖</button><button type="button" data-view-details aria-pressed="false">詳細資料</button></div></div><div class="vcf-cloud-items-scroll" data-file-scroll data-view="thumbnails"><div class="vcf-cloud-detail-header" data-details-head><input type="checkbox" class="vcf-cloud-select" data-select-all aria-label="全選或取消全選" title="全選或取消全選"><span>檔名</span><span>棋譜標題</span><span>局面數</span><span>大小</span><span>修改時間</span></div><div class="vcf-cloud-list" data-list></div></div></section></div></div>`;
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
-    for (const action of ["create", "rename", "move", "delete"]) {
+    for (const action of ["create", "rename"]) {
       dialog.querySelector("[data-folder-" + action + "]").addEventListener("click", () => {
-        void editFolder(dialog, action).catch(e => explorerNotice(dialog, e.message || String(e)));
+        void runCloudToolbar(dialog, () => editFolder(dialog, action));
       });
     }
+    dialog.querySelector("[data-shared-load]").addEventListener("click", () => {
+      if (selectedRecordIds.size !== 1) return;
+      void runCloudToolbar(dialog, () => loadCloudRow(dialog, visibleCloudRecords().find(record => selectedRecordIds.has(Number(record.id)))));
+    });
+    dialog.querySelector("[data-shared-download]").addEventListener("click", () => {
+      if (!selectedRecordIds.size) return;
+      void runCloudToolbar(dialog, () => downloadSelectedRecords(dialog));
+    });
+    for (const [action, handler] of [["move", batchMoveRecords], ["delete", batchDeleteRecords]]) {
+      dialog.querySelector("[data-shared-" + action + "]").addEventListener("click", () => {
+        if (!selectedRecordIds.size && !activeFolderId) return;
+        void runCloudToolbar(dialog, () => selectedRecordIds.size ? handler(dialog) : editFolder(dialog, action));
+      });
+    }
+    updateCloudToolbar(dialog);
     dialog.querySelector("[data-list]").addEventListener("keydown", event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
         event.preventDefault();
@@ -801,12 +874,6 @@
       }
       lastSelectionIndex = -1;
       updateSelectionUI(dialog);
-    });
-    dialog.querySelector("[data-batch-move]").addEventListener("click", () => {
-      void batchMoveRecords(dialog).catch(e => status(e.message || String(e)));
-    });
-    dialog.querySelector("[data-batch-delete]").addEventListener("click", () => {
-      void batchDeleteRecords(dialog).catch(e => status(e.message || String(e)));
     });
     for (const mode of ["thumbnails", "details"]) {
       dialog.querySelector("[data-view-" + mode + "]").addEventListener("click", () => {
@@ -1111,57 +1178,6 @@
       info.children[1].textContent = record.title || "（無標題）";
       info.children[2].textContent = (record.record_count || 0) + " 個局面 · " +
         formatBytes(record.compressed_size) + " · " + (record.updated_at || "");
-      const actions = document.createElement("div");
-      actions.className = "vcf-cloud-actions";
-      const loadButton = document.createElement("button"); loadButton.type = "button"; loadButton.textContent = "載入";
-      loadButton.addEventListener("click", async event => {
-        event.stopPropagation?.();
-        loadButton.disabled = true;
-        try {
-          const loaded = await load(recordId);
-          status("已載入「" + fileName + ".5db」，可編輯後按「儲存變更」。");
-          dialog.close();
-        } catch (error) { status(error.message || String(error)); }
-        finally { loadButton.disabled = false; }
-      });
-      const dl = document.createElement("button");
-      dl.type = "button"; dl.textContent = "下載";
-      dl.addEventListener("click", async event => {
-        event.stopPropagation?.();
-        dl.disabled = true;
-        try {
-          const result = await fetchRecord(recordId);
-          download(result.bytes, normalizeFileName(fileName, "棋譜-" + recordId) + ".5db");
-        } catch (error) { status(error.message || String(error)); }
-        finally { dl.disabled = false; }
-      });
-      const move = document.createElement("button");
-      move.type = "button"; move.textContent = "移動";
-      move.addEventListener("click", async event => {
-        event.stopPropagation?.();
-        const destination = await chooseDestination("移動「" + fileName + "」到");
-        if (destination === null) return;
-        move.disabled = true;
-        try { await moveSelectedToFolder(dialog, [recordId], destination); }
-        catch (error) { explorerNotice(dialog, error.message || String(error)); }
-        finally { move.disabled = false; }
-      });
-      const del = document.createElement("button");
-      del.type = "button"; del.textContent = "刪除";
-      del.addEventListener("click", async event => {
-        event.stopPropagation?.();
-        if (!confirm("確定永久刪除「" + fileName + ".5db」？")) return;
-        del.disabled = true;
-        try {
-          await remove(recordId);
-          previewCache.delete(recordId);
-          selectedRecordIds.delete(recordId);
-          await refreshDialog(dialog);
-          status("已刪除。");
-        } catch (error) { status(error.message || String(error)); }
-        finally { del.disabled = false; }
-      });
-      actions.append(loadButton, dl, move, del);
       const check = document.createElement("input");
       check.type = "checkbox";
       check.className = "vcf-cloud-select";
@@ -1170,7 +1186,7 @@
       check.addEventListener("click", event => event.stopPropagation?.());
       check.addEventListener("change", () => selectRecord(dialog, recordId, index, {}, check.checked));
       row.addEventListener("dragstart", event => {
-        if (moveBusy || event.target?.closest?.("button, input")) {
+        if (moveBusy || toolbarBusy || event.target?.closest?.("button, input")) {
           event.preventDefault(); return;
         }
         if (!selectedRecordIds.has(recordId)) selectRecord(dialog, recordId, index, {});
@@ -1193,11 +1209,11 @@
           event.preventDefault();
           selectRecord(dialog, recordId, index, {ctrlKey:true});
         }
-        if (event.key === "Enter") { event.preventDefault(); loadButton.click(); }
+        if (event.key === "Enter") { event.preventDefault(); void runCloudToolbar(dialog, () => loadCloudRow(dialog, record)); }
       });
       row.addEventListener("dblclick", event => {
         if (event.target?.closest?.("button, input")) return;
-        loadButton.click();
+        void runCloudToolbar(dialog, () => loadCloudRow(dialog, record));
       });
       const detailCount = document.createElement("div");
       detailCount.className = "vcf-cloud-detail-count";
@@ -1208,7 +1224,7 @@
       const detailDate = document.createElement("div");
       detailDate.className = "vcf-cloud-detail-date";
       detailDate.textContent = String(record.updated_at || "");
-      row.append(previewBox, info, actions, check, detailCount, detailSize, detailDate);
+      row.append(previewBox, info, check, detailCount, detailSize, detailDate);
       container.appendChild(row);
     });
     updateSelectionUI(dialog);

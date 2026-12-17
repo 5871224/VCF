@@ -27,19 +27,21 @@ class Element {
       const head = new Element(); const close = new Element("button");
       close.attrs["data-close"] = ""; head.append(close);
       const toolbar = new Element();
-      for (const key of ["folder-create", "folder-rename", "folder-move", "folder-delete"]) {
+      for (const key of ["folder-create", "folder-rename", "shared-load", "shared-download", "shared-move", "shared-delete"]) {
         const button = new Element("button"); button.attrs["data-" + key] = ""; toolbar.append(button);
       }
       const tree = new Element(); tree.attrs["data-tree"] = "";
       const path = new Element(); path.attrs["data-folder-path"] = "";
       const buttons = new Element();
       const count = new Element(); count.attrs["data-selected-count"] = ""; buttons.append(count);
-      for (const key of ["select-all", "batch-move", "batch-delete", "view-thumbnails", "view-details"]) {
+      for (const key of ["view-thumbnails", "view-details"]) {
         const button = new Element("button"); button.attrs["data-" + key] = "";
         buttons.append(button);
       }
       const scroll = new Element(); scroll.attrs["data-file-scroll"] = "";
-      const list = new Element(); list.attrs["data-list"] = ""; scroll.append(list);
+      const header = new Element(); header.attrs["data-details-head"] = "";
+      const all = new Element("input"); all.attrs["data-select-all"] = ""; all.type = "checkbox"; header.append(all);
+      const list = new Element(); list.attrs["data-list"] = ""; scroll.append(header, list);
       this.append(head, toolbar, tree, path, buttons, scroll);
     } else if (html.includes('class="sched-email-auth-heading"')) {
       const create = (parent, key, tag = "div") => {
@@ -218,13 +220,22 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   assert.equal(dialog.querySelector("[data-view-details]").attrs["aria-pressed"], "true");
   assert.equal(fileGets, 1, "details mode must not download old previews");
   assert.equal(list.children.length, 2, "details view contains the same records");
-  const firstCheckbox = list.children[0].children[3];
+  assert.equal(list.children[0].children.length, 6, "file row has no action buttons");
+  assert.ok(!dialog._html.includes("data-batch-move") && !dialog._html.includes("<span>操作</span>"));
+  const allCheckbox = dialog.querySelector("[data-select-all]");
+  assert.equal(allCheckbox.tag, "input");
+  const firstCheckbox = list.children[0].children[2];
   firstCheckbox.checked = true;
   firstCheckbox.listeners.change[0]();
   assert.equal(dialog.querySelector("[data-selected-count]").textContent.includes("已選 1 / 2"), true);
-  assert.equal(dialog.querySelector("[data-batch-move]").disabled, false);
+  assert.equal(dialog.querySelector("[data-shared-move]").disabled, false);
+  assert.equal(dialog.querySelector("[data-shared-load]").disabled, false);
+  assert.equal(allCheckbox.indeterminate, true);
   await dialog.querySelector("[data-select-all]").click();
   assert.equal(dialog.querySelector("[data-selected-count]").textContent.includes("已選 2 / 2"), true);
+  assert.equal(allCheckbox.checked, true);
+  assert.equal(allCheckbox.indeterminate, false);
+  assert.equal(dialog.querySelector("[data-shared-load]").disabled, true);
   await dialog.querySelector("[data-select-all]").click();
   assert.equal(dialog.querySelector("[data-selected-count]").textContent.includes("已選 0 / 2"), true);
   let prevented = 0;
@@ -237,6 +248,9 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   await folder.children[0].children[1].click();
   assert.equal(list.children[0].textContent.includes("目前資料夾沒有棋譜"), true);
   assert.equal(dialog.querySelector("[data-folder-path]").textContent, "根目錄 / 一般案");
+  assert.equal(dialog.querySelector("[data-shared-move]").disabled, false);
+  assert.ok(dialog.querySelector("[data-shared-delete]").title.includes("資料夾「一般案」"));
+  assert.equal(dialog.querySelector("[data-shared-load]").disabled, true);
   await tree.children[0].children[0].children[1].click();
   assert.equal(list.children.length, 2, "returning to root restores all root files");
   await dialog.querySelector("[data-view-thumbnails]").click();
