@@ -47,3 +47,23 @@ jobs:
 
       - name: Verify workbench and generator tests
         run: npm test
+
+  mysql-storage-test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only-password
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 33306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-only-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run MySQL migration and storage integration test
+        run: php tests/5db-mysql-storage.test.php

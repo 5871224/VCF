@@ -76,7 +76,7 @@ vm.runInNewContext(source, {window, document, fetch, URLSearchParams,
   assert.ok(!php.includes("一次最多移動 2000"), "obsolete count error removed");
   assert.ok(calls.every(call => call.action !== "get"), "moves never retrieve original 5DB files");
   assert.ok(php.includes("if ($action === 'records_move')"), "batch route implemented");
-  assert.ok(php.includes("if ($changed > 0) writeManifest5($fp, $manifest)"),
+  assert.ok(php.includes("if ($changed > 0) saveDbManifest5($user,$manifest,$before)"),
     "all record folder IDs updated in one manifest write per batch");
   assert.ok(php.includes("if (!isset($records[(string)$id]))") || php.includes("!isset($records[(string)$id])"),
     "missing record aborts before write");
