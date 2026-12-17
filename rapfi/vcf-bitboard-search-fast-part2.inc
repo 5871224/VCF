@@ -39,7 +39,8 @@
     template <typename Fn>
     void forEachCategory(int side, int stones, Fn &&fn) const
     {
-        const int categoryIndex = (side == BLACK ? 0 : 3) + stones - 3;
+        if (stones != 3 && stones != 4) return;
+        const int categoryIndex = (side == BLACK ? BLACK3 : WHITE3) + stones - 3;
         for (int word = 0; word < WINDOW_BIT_WORDS; word++) {
             uint64_t bits = active[categoryIndex][word];
             while (bits) {
@@ -140,10 +141,21 @@ void scanThreatWindow(const Position &position, int id, int side, int rule, Thre
 Threat scanThreatAll(const Position &position, int side, int rule)
 {
     Threat threat;
-    position.forEachCategory(side, 5, [&](int id) {
-        if (!threat.hasFive)
-            scanThreatWindow(position, id, side, rule, threat);
-    });
+    // Five-stone windows are terminal, not active VCF categories.
+    // Search the existing packed counts only at the root (also supports
+    // arbitrary imported positions and scanPoints' temporary moves).
+    const uint8_t packedFive = side == BLACK ? 5 : (5 << 3);
+    const uint8_t *cursor = position.packedCount.data();
+    const uint8_t *end = cursor + position.packedCount.size();
+    while (cursor < end) {
+        const auto *hit = static_cast<const uint8_t *>(
+            std::memchr(cursor, packedFive, size_t(end - cursor)));
+        if (!hit) break;
+        const int id = int(hit - position.packedCount.data());
+        scanThreatWindow(position, id, side, rule, threat);
+        if (threat.hasFive) break;
+        cursor = hit + 1;
+    }
     if (threat.hasFive)
         return threat;
     position.forEachCategory(side, 4, [&](int id) {
@@ -277,7 +289,7 @@ void scanCandidates(Position &position,
             position.forEachCategory(attacker, stones, fn);
             return;
         }
-        const int categoryIndex=(attacker==BLACK?0:3)+stones-3;
+        const int categoryIndex=(attacker==BLACK?BLACK3:WHITE3)+stones-3;
         for (int i=0;i<WINDOW_TABLE.byPointCount[forcedPoint];++i) {
             const int id=WINDOW_TABLE.byPoint[forcedPoint][i];
             if (position.category[id]==categoryIndex) fn(id);
