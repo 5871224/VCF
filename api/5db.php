@@ -59,6 +59,7 @@ function authenticate5(): array {
     // Preserve the existing private directory for users who already saved 5DB.
     $id = filter_var($user['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$id) fail5('會員帳號識別碼無效', 403);
+    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
     return [$pdo, $id, hash('sha256', $email)];
 }
 function storage5(): string {
@@ -94,11 +95,6 @@ function storage5(): string {
         fail5('私有儲存目錄不能位於公開網站內', 503);
     return $real;
 }
-function userdir5(string $root, string $user): string {
-    $dir = $root.DIRECTORY_SEPARATOR.$user;
-    if (!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) fail5('無法建立帳號儲存目錄', 503);
-    return $dir;
-}
 function manifest5($fp): array {
     rewind($fp);
     $raw = stream_get_contents($fp);
@@ -120,6 +116,10 @@ function queryDb5(string $sql, array $params = []): PDOStatement {
 function finishDb5(): void {
     $pdo = $GLOBALS['db5'] ?? null;
     if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
+    if (is_resource($GLOBALS['legacyMigrationLock5'] ?? null)) {
+        fclose($GLOBALS['legacyMigrationLock5']);
+        unset($GLOBALS['legacyMigrationLock5']);
+    }
 }
 function putDbRecord5(int $user, array $item, string $payload, bool $update): void {
     $revision = hash('sha256', $payload);
@@ -168,6 +168,10 @@ function migrateLegacy5(int $user, string $legacyKey): void {
     }
     $folders = $legacy['folders'];
     $records = $legacy['records'];
+    foreach (glob($dir.DIRECTORY_SEPARATOR.'*.5db') ?: [] as $legacyFile) {
+        $id = basename($legacyFile, '.5db');
+        if (!isset($records[$id])) fail5('發現未列入索引的舊棋譜，已停止遷移以保護資料',503);
+    }
     $nextFolder = max(1, (int)($legacy['next_folder_id'] ?? 1));
     $nextRecord = max(1, (int)($legacy['next_id'] ?? 1));
     foreach ($folders as $key => $folder) {
@@ -288,6 +292,7 @@ function uniqueSibling5(array $folders, int $parentId, string $name, int $except
             && $folder['name'] === $name) fail5('同一層已有相同名稱的資料夾');
     }
 }
+if (PHP_SAPI === 'cli' && defined('VCF_5DB_STORAGE_TEST')) return;
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
 $expectedOrigin = ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
