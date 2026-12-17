@@ -7,15 +7,17 @@
 
   const coord = n => Number.isInteger(n) && n >= 0 && n < 15;
   const validColor = c => Number.isInteger(c) && c >= 0 && c < COLORS.length;
-  const singleChar = value => {
-    const chars = Array.from(String(value || ""));
-    return chars.length === 1 && chars[0] !== "\n" && chars[0] !== "\r" ? chars[0] : null;
+  const MAX_MARK_TEXT_BYTES = 256;
+  const encoder = new TextEncoder();
+  const normalizeText = value => {
+    if (typeof value !== "string" || !value.length || /[\x00-\x1f\x7f]/.test(value)) return null;
+    return encoder.encode(value).length <= MAX_MARK_TEXT_BYTES ? value : null;
   };
   function normalize(item) {
     if (!item || typeof item !== "object" || !validColor(item.color) || !coord(item.x) || !coord(item.y)) return null;
     if (item.type === "circle") return { type: "circle", x: item.x, y: item.y, color: item.color, filled: item.filled === true };
     if (item.type === "text") {
-      const text = singleChar(item.text);
+      const text = normalizeText(item.text);
       return text ? { type: "text", x: item.x, y: item.y, color: item.color, text } : null;
     }
     if ((item.type === "line" || item.type === "arrow") && coord(item.tx) && coord(item.ty) && (item.x !== item.tx || item.y !== item.ty)) {
@@ -68,6 +70,15 @@
     routes[key] = existing.filter(item => !same(item)).concat(mark);
     persist();
     return true;
+  }
+  function appendText(value) {
+    const mark = normalize(value);
+    if (!mark || mark.type !== "text") return false;
+    const key = route();
+    if (!key) return false;
+    const old = (routes[key] || []).find(item => item.type === "text" && item.x === mark.x && item.y === mark.y);
+    // Keep a single label per intersection, retaining its original colour.
+    return setMark({ ...mark, text: (old?.text || "") + mark.text, color: old?.color ?? mark.color });
   }
   function eraseAt(x, y) {
     const key = route();
@@ -125,6 +136,6 @@
     return true;
   }
   global.VCFStaticAnnotations = Object.freeze({
-    COLORS, route, list, setMark, eraseAt, reset, exportData, importData, validateData: validateRoutes, count, transform,
+    COLORS, route, list, setMark, appendText, eraseAt, reset, exportData, importData, validateData: validateRoutes, count, transform,
   });
 })(window);

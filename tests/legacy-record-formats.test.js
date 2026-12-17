@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const FiveDB=require("../rapfi/5db-format.js");
 const Legacy=require("../rapfi/vcf-legacy-record-formats.js");
 const node=(move=-1,stone=0,text="",marks=[],children=[])=>({move,stone,text,marks,children});
-const doc={width:15,height:15,mode:"record",nextSide:1,title:"題目",board:Array(225).fill(0),currentPath:[0],root:node(-1,0,"",[],[node(112,1,"黑棋",[{type:"text",x:8,y:7,text:"A",color:2},{type:"circle",x:4,y:4,color:1,filled:true}],[node(113,2,"分支一"),node(98,2,"分支二")])])};
+const doc={width:15,height:15,mode:"record",nextSide:1,title:"題目",board:Array(225).fill(0),currentPath:[0],root:node(-1,0,"",[],[node(112,1,"黑棋",[{type:"text",x:8,y:7,text:"A12攻",color:2},{type:"circle",x:4,y:4,color:1,filled:true}],[node(113,2,"分支一"),node(98,2,"分支二")])])};
 const snapshot=JSON.stringify(doc);
 for(const format of ["db","lib"]){
   const data=Legacy.encode(doc,format,2),out=Legacy.decode(data,format);
@@ -12,7 +12,7 @@ for(const format of ["db","lib"]){
   assert.equal(out.root.children[0].text,"黑棋");
   assert.equal(out.root.children[0].children.length,2);
   assert.equal(out.root.children[0].marks.some(m=>m.type==="circle"),false);
-  assert.equal(out.root.children[0].marks.some(m=>m.type==="text"&&m.text==="A"),true);
+  assert.equal(out.root.children[0].marks.some(m=>m.type==="text"&&m.text==="A12攻"),true);
   assert.throws(()=>Legacy.decode(data.slice(0,10),format));
 }
 assert.equal(JSON.stringify(doc),snapshot);
@@ -34,7 +34,7 @@ function openingDB(firstPly) {
   ].slice(firstPly-1);
   const bytes=[rows.length,0,0,0];
   for(let i=0;i<rows.length;i++){
-    const key=rows[i],text=i===0?new TextEncoder().encode("@BTXT@99A\b起始注釋"):new Uint8Array(0);
+    const key=rows[i],text=i===0?new TextEncoder().encode("@BTXT@99A\0\n88攻守12\0\b起始注釋"):new Uint8Array(0);
     bytes.push(key.length,0,...key,5+text.length,0,255,0,0,0,0,...text);
   }
   return Uint8Array.from(bytes);
@@ -50,6 +50,7 @@ for(const firstPly of [1,2]){
   assert.equal(moves.length,4);
   assert.deepEqual(moves.map(m=>m.stone),[1,2,1,2]);
   assert.equal(moves[firstPly-1].marks[0].text,"A");
+  assert.equal(moves[firstPly-1].marks[1].text,"攻守12");
   assert.equal(moves[firstPly-1].text,"起始注釋");
   const round=FiveDB.decode(FiveDB.encode(d));
   assert.deepEqual(round.currentPath,d.currentPath);

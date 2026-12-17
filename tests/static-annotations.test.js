@@ -29,7 +29,8 @@ async function main() {
   assert.equal(store.list().length, 3, "multiple independent marks may occupy one intersection");
   assert.equal(store.setMark({ type: "circle", x: 1, y: 2, color: 6, filled: false }), true);
   assert.equal(store.list().length, 3, "same shape on same point replaces only that shape");
-  assert.equal(store.setMark({ type: "text", x: 1, y: 2, color: 7, text: "AB" }), false, "one character only");
+  assert.equal(store.setMark({ type: "text", x: 1, y: 2, color: 7, text: "AB" }), true, "multi-character labels are valid");
+  assert.equal(store.setMark({type:"text",x:1,y:2,color:7,text:"A".repeat(257)}),false);
   assert.equal(store.setMark({ type: "text", x: -1, y: 2, color: 7, text: "A" }), false);
   assert.equal(store.setMark({ type: "text", x: 1, y: 2, color: 11, text: "A" }), false);
   assert.equal(store.eraseAt(5, 6), true, "deletion from target endpoint removes connector");
@@ -84,8 +85,14 @@ async function main() {
   for (let i = 3; i <= 5; i++) place(i);
   assert.equal(store.list().map(x => x.text).join(""), "abc棋譜🙂", "Unicode characters are consumed without splitting surrogate pairs");
   assert.equal(markerInput.value, "");
+  markerInput.value = "DEF";
+  place(6); place(6); place(6);
+  assert.equal(markerInput.value,"");
+  assert.equal(store.list().find(x=>x.x===6&&x.y===0).text,"DEF","repeated clicks append to one label");
+  assert.equal(store.list().filter(x=>x.x===6&&x.y===0&&x.type==="text").length,1);
+  assert.equal(store.eraseAt(6,0),true);
   markerInput.value = "保留";
-  context.annotation = { setMark() { return false; } };
+  context.annotation = { appendText() { return false; } };
   place(6);
   assert.equal(markerInput.value, "保留", "failed storage must not consume input");
   context.annotation = store;

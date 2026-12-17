@@ -258,7 +258,7 @@
     const result = await fetchRecord(id);
     const record = global.VCFWorkbenchRecord;
     if (!record?.import5DBDocument || !global.FiveDB) throw new Error("5DB 工作台尚未就緒");
-    const imported = await record.import5DBDocument(global.FiveDB.decode(result.bytes));
+    const imported = await record.import5DBDocument(global.FiveDB.decode(result.bytes), { preserveMarks: true });
     if (!imported) throw new Error("無法將雲端棋譜載入工作台");
     currentCloudRecord = {
       id: result.meta.id, fileName: result.meta.fileName,

@@ -180,8 +180,8 @@
       text.setAttribute("font-size", String(item.text).length > 2 ? "8" : "10");
       text.setAttribute("font-weight", "700");
       text.setAttribute("fill", "#6b3b00");
-      text.textContent = String(item.text);
       markerLayer.appendChild(text);
+      fitMarkerText(text, item.text, 10, 19);
     }
     renderStaticMarkers();
   }
@@ -190,6 +190,20 @@
     const node = document.createElementNS(NS, tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
     return node;
+  }
+
+  function fitMarkerText(label, value, maxSize, maxWidth) {
+    label.textContent = String(value);
+    label.setAttribute("font-size", String(maxSize));
+    let width;
+    try { width = label.getComputedTextLength(); } catch (_) {}
+    if (!(width > 0)) width = Array.from(String(value)).reduce((n,ch) => n + (/^[\x20-\x7e]$/.test(ch) ? .65 : 1), 0) * maxSize;
+    if (width > maxWidth) label.setAttribute("font-size", String(maxSize * maxWidth / width));
+    if (Array.from(String(value)).length > 1) {
+      const title = document.createElementNS(NS, "title");
+      title.textContent = String(value);
+      label.appendChild(title);
+    }
   }
 
   function renderStaticMarkers() {
@@ -230,8 +244,8 @@
         stroke: mark.color === 9 ? "#171717" : "#fff7ed",
         "stroke-opacity": .9, "stroke-width": .7, "paint-order": "stroke",
       });
-      label.textContent = mark.text;
       staticLayer.appendChild(label);
+      fitMarkerText(label, mark.text, 14, CELL - 6);
     }
     if (pendingStart) {
       staticLayer.appendChild(svgElement("circle", {
@@ -424,7 +438,8 @@
     const characters = Array.from(markerInput.value);
     mark.text = characters[0] || "";
     if (!mark.text) { status("請先輸入要標記的文字"); return; }
-    if (annotation.setMark(mark)) markerInput.value = characters.slice(1).join("");
+    if (annotation.appendText(mark)) markerInput.value = characters.slice(1).join("");
+    else status("文字標記無法新增，請確認內容或長度");
   }
   function removeMarker(index) {
     if (pendingStart) {

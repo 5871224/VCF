@@ -139,8 +139,10 @@ function createWorkbench(savedDisk = null) {
     assert.equal(s.history[ply-1].stone,ply%2?1:2);
     assert.equal(ply-s.basePly,ply,"hand number must include the opening move");
   }
+  annotated.root.marks[0].text="B12攻";
   await loadRecord(FiveDB.encode(annotated),"test.5db");
-  assert.equal(imported.win.VCFStaticAnnotations.count(),0,"5DB retains existing clear policy");
+  assert.equal(imported.win.VCFStaticAnnotations.count(),2,"native file retains its own marks, not previous marks");
+  assert.equal(imported.win.VCFStaticAnnotations.list()[0].text,"B12攻");
   const restore = createWorkbench();
   await new Promise(setImmediate);
   assert.equal(await restore.win.VCFWorkbenchRecord.import5DBDocument(FiveDB.decode(bytes), {preserveMarks:true}),true);

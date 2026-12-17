@@ -334,7 +334,8 @@
         if (line.length <= 2) continue;
         const x = rapfiHexCoord(line[0]);
         const y = rapfiHexCoord(line[1]);
-        if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) boardTexts.push({ x, y, text: line.slice(2) });
+        const label = markerText(line.slice(2));
+        if (label && x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) boardTexts.push({ x, y, text: label });
       }
     }
     return { comment: comment.replace(/\b/g, "\n").trim(), boardTexts };
@@ -342,6 +343,17 @@
 
 
   const clean=s=>String(s||"").replace(/\0/g,"");
+  // Older YXDB writers left NUL bytes at the ends of individual labels.
+  function markerText(value) {
+    const text=clean(value).replace(/[\x01-\x1f\x7f]/g,"");
+    let result="",size=0;
+    for(const ch of text){
+      const bytes=enc.encode(ch).length;
+      if(size+bytes>256)break;
+      result+=ch;size+=bytes;
+    }
+    return result;
+  }
   function readText(b){try{return new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(_){return new TextDecoder("gb18030").decode(b)}}
   function readPair(r){
     const b=[];
@@ -365,7 +377,8 @@
         else{
           check(!parent.children.some(c=>c.move===m),"LIB 存在重複分支落點");
           const n=node(m,side,comment);parent.children.push(n);
-          if(m>=0&&Array.from(label).length===1)parent.marks.push({type:"text",x,y,text:label,color:0});
+          const text=markerText(label);
+          if(m>=0&&text)parent.marks.push({type:"text",x,y,text,color:0});
           if(!(f&64))parse(n,opposite(side),depth+1);
         }
         sibling=Boolean(f&128);first=false;
@@ -469,7 +482,7 @@
     const root=roots[0];let total=0;
     function unfold(n,board,transform,move,stone,depth){
       check(++total<=MAX_NODES&&depth<=226,"DB 展開分支超過 5DB 上限");
-      const marks=n.meta.boardTexts.filter(m=>Array.from(m.text).length===1).map(m=>{const [x,y]=transformXY(m.x,m.y,transform);return{type:"text",x,y,text:m.text,color:0}});
+      const marks=n.meta.boardTexts.map(m=>{const [x,y]=transformXY(m.x,m.y,transform);return{type:"text",x,y,text:m.text,color:0}});
       const out=node(move,stone,n.meta.comment,marks);
       for(const child of n.children){
         let found=null;

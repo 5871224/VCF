@@ -4,7 +4,7 @@ const { encode, decode, validate, preview } = require("../rapfi/5db-format.js");
 const root = {
   move: -1, stone: 0, text: "原始方向", marks: [
     { type: "circle", x: 1, y: 2, color: 0, filled: true },
-    { type: "text", x: 2, y: 2, color: 1, text: "甲" },
+    { type: "text", x: 2, y: 2, color: 1, text: "甲乙ABC🙂" },
     { type: "line", x: 0, y: 0, tx: 5, ty: 6, color: 3 },
     { type: "arrow", x: 4, y: 4, tx: 1, ty: 2, color: 6 },
   ], children: [
@@ -69,4 +69,8 @@ assert.throws(() => encode({ ...doc, root: { ...doc.root, children: [
   { move: 0, stone: 1, children: [], marks: [] },
   { move: 0, stone: 2, children: [], marks: [] },
 ] }}), /重複落點/);
+const longMark = {...blank,root:{...blank.root,marks:[{type:"text",x:0,y:0,color:0,text:"長".repeat(85)}]}};
+assert.deepEqual(decode(encode(longMark)),longMark);
+assert.throws(()=>encode({...longMark,root:{...longMark.root,marks:[{...longMark.root.marks[0],text:"長".repeat(86)}]}}),/文字標記/);
+assert.throws(()=>encode({...longMark,root:{...longMark.root,marks:[{...longMark.root.marks[0],text:"A\0B"}]}}),/文字標記/);
 console.log("5DB binary codec: setup, direct coordinates, branches, non-alternating stones, markers, dimensions, integrity passed");

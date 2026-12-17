@@ -7,6 +7,7 @@
   const MAX_SIZE = 64 * 1024 * 1024;
   const MAX_NODES = 100000;
   const MAX_MARKS = 50000;
+  const MAX_MARK_TEXT_BYTES = 256;
   const te = new TextEncoder();
   const td = new TextDecoder("utf-8", { fatal: true });
   const validSide = v => v === 1 || v === 2;
@@ -72,7 +73,8 @@
         && Number.isInteger(mark.ty) && mark.ty >= 0 && mark.ty < height
         && (mark.tx !== mark.x || mark.ty !== mark.y), "連線座標不合法");
     } else if (mark.type === "text") {
-      check(Array.from(String(mark.text || "")).length === 1, "文字標記必須是單一字元");
+      check(typeof mark.text === "string" && mark.text.length > 0 && !/[\x00-\x1f\x7f]/.test(mark.text)
+        && te.encode(mark.text).length <= MAX_MARK_TEXT_BYTES, "文字標記須為非空文字且不得超過 256 UTF-8 bytes");
     }
   }
   function validate(doc) {
@@ -163,7 +165,7 @@
       for (const m of marks) {
         w.u8(TYPES[m.type]); w.u8(m.x); w.u8(m.y); w.u8(m.color);
         if (m.type === "circle") w.u8(m.filled === true ? 1 : 0);
-        else if (m.type === "text") w.text(m.text, 16);
+        else if (m.type === "text") w.text(m.text, MAX_MARK_TEXT_BYTES);
         else { w.u8(m.tx); w.u8(m.ty); }
       }
       w.varint(node.children.length);
@@ -207,7 +209,7 @@
         check(type, "標記類型錯誤");
         const mark = { type, x, y, color };
         if (type === "circle") mark.filled = data.u8() === 1;
-        else if (type === "text") mark.text = data.text(16);
+        else if (type === "text") mark.text = data.text(MAX_MARK_TEXT_BYTES);
         else { mark.tx = data.u8(); mark.ty = data.u8(); }
         marks.push(mark);
       }

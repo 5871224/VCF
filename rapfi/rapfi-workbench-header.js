@@ -587,7 +587,7 @@
         suspendPersistence = true;
         try {
           fiveDBDoc = JSON.parse(JSON.stringify(source));
-          // Default 5DB imports clear annotations; legacy file imports and draft restoration may retain the incoming document's marks.
+          // File/cloud imports and draft restoration retain incoming marks when requested; the previous route store is replaced.
           if (!preserveMarks) {
             const pending = [fiveDBDoc.root];
             while (pending.length) {
