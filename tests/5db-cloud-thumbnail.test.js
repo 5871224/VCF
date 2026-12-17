@@ -197,7 +197,9 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   assert.equal(fresh.children[0].children[0].tag, "svg", "saved preview is instant");
   const circles = fresh.children[0].children[0].children.filter(x=>x.tag==="circle");
   assert.equal(circles.length,2,"both setup and current-branch stones are visible");
-  assert.equal(fresh.children[1].children[0].textContent,"新棋譜.5db");
+  assert.equal(fresh.children[1].children[0].textContent,"新棋譜");
+  assert.equal(fresh.children[1].children.length,1,"thumbnail shows only the base filename");
+  assert.ok(document.head.children.some(style => style.textContent.includes("repeat(auto-fill,minmax(")), "thumbnail list uses responsive grid");
   assert.equal(fileGets,0,"opening a list must not download whole 5DB files");
   assert.equal(previous.children[0].textContent,"載入縮圖…","older file waits for visibility");
   assert.equal(observers.at(-1).targets.length,1,"only missing thumbnail is lazy");
@@ -220,6 +222,8 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   assert.equal(dialog.querySelector("[data-view-details]").attrs["aria-pressed"], "true");
   assert.equal(fileGets, 1, "details mode must not download old previews");
   assert.equal(list.children.length, 2, "details view contains the same records");
+  assert.equal(list.children[0].children[1].children[0].textContent,"新棋譜");
+  assert.equal(list.children[0].children[1].children[1].textContent,"新版標題");
   assert.equal(list.children[0].children.length, 6, "file row has no action buttons");
   assert.ok(!dialog._html.includes("data-batch-move") && !dialog._html.includes("<span>操作</span>"));
   const allCheckbox = dialog.querySelector("[data-select-all]");

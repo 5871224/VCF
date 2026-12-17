@@ -342,14 +342,17 @@
       #vcf-cloud-dialog .vcf-cloud-explorer-notice{font-size:12px;color:#655943;padding:0 16px 10px;min-height:14px;overflow-wrap:anywhere}
       #vcf-cloud-dialog .vcf-cloud-items-scroll{min-width:0;min-height:0;overflow:auto;flex:1}
       #vcf-cloud-dialog .vcf-cloud-list{max-height:none;overflow:visible;display:grid;gap:5px;padding:8px}
-      #vcf-cloud-dialog .vcf-cloud-row{display:grid;grid-template-columns:26px 94px minmax(0,1fr);gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #e3dccf;border-radius:7px;background:#fffdf8;cursor:default}
+      #vcf-cloud-dialog .vcf-cloud-row{display:grid;gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #e3dccf;border-radius:7px;background:#fffdf8;cursor:default;user-select:none}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));align-content:start;gap:8px}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-row{grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto auto;gap:5px;padding:6px;align-self:start}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-preview{grid-column:1/-1;grid-row:1;width:100%;min-width:0;box-sizing:border-box;cursor:pointer}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-select{grid-column:1;grid-row:2}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-info{grid-column:2;grid-row:2;min-width:0}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-title{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-empty{grid-column:1/-1}
       #vcf-cloud-dialog .vcf-cloud-row:hover{background:#f7f9fb}
       #vcf-cloud-dialog .vcf-cloud-row[aria-selected="true"]{background:#e2effb;border-color:#92b5d4}
       #vcf-cloud-dialog .vcf-cloud-select{grid-column:1;grid-row:1;margin:auto;cursor:pointer;accent-color:#376c99;width:16px;height:16px}
-      #vcf-cloud-dialog .vcf-cloud-preview{grid-column:2;grid-row:1;width:94px}
-      #vcf-cloud-dialog .vcf-cloud-info{grid-column:3;grid-row:1;min-width:0}
-      #vcf-cloud-dialog .vcf-cloud-thumb-stats{margin-top:4px;color:#756e61;font-size:12px;line-height:1.4}
-      #vcf-cloud-dialog [data-view="details"] .vcf-cloud-thumb-stats{display:none}
       #vcf-cloud-dialog .vcf-cloud-detail-count,#vcf-cloud-dialog .vcf-cloud-detail-size,#vcf-cloud-dialog .vcf-cloud-detail-date,#vcf-cloud-dialog .vcf-cloud-detail-header{display:none}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-header{display:grid;position:sticky;top:0;z-index:2;grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px;min-width:660px;gap:7px;padding:8px 10px;background:#f1ede3;color:#5b5245;border-bottom:1px solid #ddd2ba;font-size:12px;font-weight:700}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:660px;gap:0;padding:0}
@@ -363,7 +366,7 @@
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-count{display:block;grid-column:4;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-size{display:block;grid-column:5;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-date{display:block;grid-column:6;grid-row:1;font-size:11px}
-      #vcf-cloud-dialog .vcf-cloud-icon{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #b9ad99;border-radius:5px;background:#fff;color:#4f4536;cursor:pointer;flex:none}
+      #vcf-cloud-dialog .vcf-cloud-icon{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:5px;background:transparent;color:#4f4536;cursor:pointer;flex:none}
       #vcf-cloud-dialog .vcf-cloud-icon svg{width:19px;height:19px;display:block}
       #vcf-cloud-dialog .vcf-cloud-icon:disabled{opacity:.38;cursor:default}
       #vcf-cloud-dialog .vcf-cloud-icon:not(:disabled):hover{background:#e5eef6;border-color:#83a7c4}
@@ -371,9 +374,9 @@
       #vcf-cloud-dialog .vcf-cloud-head .vcf-cloud-icon{border-color:transparent}
       #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f1ede3;position:sticky;top:0;z-index:2}
       #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header>span{display:none}
-      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header .vcf-cloud-select{margin:0 0 0 5px}
+      #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header .vcf-cloud-select{margin:0 0 0 5px;grid-row:auto}
       #vcf-cloud-dialog .vcf-cloud-row:focus-visible{outline:2px solid #276d9d;outline-offset:-2px}
-      @media(max-width:650px){#vcf-cloud-dialog .vcf-cloud-body{min-height:0}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,170px) minmax(200px,1fr);max-height:70dvh}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-right:0;border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog .vcf-cloud-row{grid-template-columns:22px 70px minmax(0,1fr);gap:7px}#vcf-cloud-dialog .vcf-cloud-preview{width:70px}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px}}
+      @media(max-width:650px){#vcf-cloud-dialog .vcf-cloud-body{min-height:0}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,170px) minmax(200px,1fr);max-height:70dvh}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-right:0;border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr))}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 62px 80px 132px}}
       .vcf-cloud-body{padding:16px;display:grid;gap:12px}.vcf-cloud-folder-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.vcf-cloud-folder-toolbar label{display:flex;align-items:center;gap:6px;flex:1;min-width:150px}.vcf-cloud-folder-toolbar select{flex:1;min-width:100px;max-width:100%;padding:7px;border:1px solid #bbb0a0;border-radius:6px;background:#fff}.vcf-cloud-folder-toolbar button{padding:7px;border:1px solid #aaa;border-radius:6px;background:#fff;cursor:pointer}.vcf-cloud-folder-chooser{border:1px solid #b9b09c;border-radius:10px;padding:20px;max-width:min(440px,90vw)}.vcf-cloud-folder-chooser select{display:block;width:100%;padding:8px;margin:10px 0}.vcf-cloud-folder-chooser div{display:flex;justify-content:end;gap:8px}.vcf-cloud-folder-chooser button{padding:7px 14px}.vcf-cloud-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.vcf-cloud-head h3{margin:0}.vcf-cloud-list{display:grid;gap:8px;overflow:auto;max-height:55vh}.vcf-cloud-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid #ddd5c5;border-radius:8px;background:#fffdf8}.vcf-cloud-preview{width:112px;aspect-ratio:1/1;display:grid;place-items:center;border:1px solid #d0b98c;border-radius:5px;background:#edcf9d;overflow:hidden;font-size:11px;color:#666}.vcf-cloud-preview svg{display:block;width:100%;height:100%}.vcf-cloud-title{font-weight:700;overflow-wrap:anywhere}.vcf-cloud-meta{font-size:12px;color:#6b6559;margin-top:3px;overflow-wrap:anywhere}.vcf-cloud-head button{border:1px solid #aaa;border-radius:6px;background:#fff;padding:6px 8px;cursor:pointer}.vcf-cloud-empty{padding:18px;text-align:center;color:#6b6559;background:#f7f4ed;border-radius:8px}@media(max-width:600px){.vcf-cloud-row{grid-template-columns:88px minmax(0,1fr);gap:9px}.vcf-cloud-preview{width:88px}}
     `;
     document.head.appendChild(style);
@@ -823,15 +826,15 @@
     let dialog = document.getElementById("vcf-cloud-dialog");
     if (dialog) return dialog;
     dialog = document.createElement("dialog"); dialog.id = "vcf-cloud-dialog";
-    const icon = (path, label, data) => `<button type="button" class="vcf-cloud-icon" ${data} title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
+    const icon = (path, label, data) => `<button type="button" class="vcf-cloud-icon" ${data} title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
     dialog.innerHTML = `<div class="vcf-cloud-body"><div class="vcf-cloud-head"><h3>我的雲端棋譜</h3>${icon('<path d="m6 6 12 12M18 6 6 18"/>',"關閉","data-close")}</div>
       <div class="vcf-cloud-folder-toolbar">
-      ${icon('<path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M12 10v7m-3.5-3.5h7"/>',"新增子資料夾","data-folder-create")}
-      ${icon('<path d="m13 6 5 5M4 20l4-1 12-12a2 2 0 0 0-3-3L5 16l-1 4Z"/>',"重新命名資料夾","data-folder-rename")}
-      ${icon('<path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M3 7v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M12 10v7m-3-3 3 3 3-3"/>',"載入所選棋譜","data-shared-load")}
-      ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',"下載所選棋譜","data-shared-download")}
-      ${icon('<path d="M3 6V4h6l2 3h10v3M3 6v14h18v-4M8 13h9m-3-3 3 3-3 3"/>',"移動","data-shared-move")}
-      ${icon('<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',"刪除","data-shared-delete")}
+      ${icon('<path d="M3 5h6l2 3h10v12H3zM12 11v6m-3-3h6"/>',"新增子資料夾","data-folder-create")}
+      ${icon('<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',"重新命名資料夾","data-folder-rename")}
+      ${icon('<path d="M3 19V5h6l2 3h10l-3 11zM3 19l4-8h15l-4 8"/>',"載入所選棋譜","data-shared-load")}
+      ${icon('<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',"下載所選棋譜","data-shared-download")}
+      ${icon('<path d="M3 5h6l2 3h10v12H3zM8 14h9m-3-3 3 3-3 3"/>',"移動","data-shared-move")}
+      ${icon('<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/>',"刪除","data-shared-delete")}
       </div><div class="vcf-cloud-explorer"><aside class="vcf-cloud-tree-pane" aria-label="資料夾"><div class="vcf-cloud-tree-heading">資料夾</div><nav class="vcf-cloud-tree" data-tree role="tree" aria-label="資料夾樹"></nav></aside><section class="vcf-cloud-files" aria-label="所選資料夾的棋譜"><div class="vcf-cloud-files-toolbar"><span class="vcf-cloud-path" data-folder-path>根目錄</span><div class="vcf-cloud-file-tools"><span data-selected-count class="vcf-cloud-selected-count">已選 0 份</span><button type="button" data-view-thumbnails aria-pressed="true">縮圖</button><button type="button" data-view-details aria-pressed="false">詳細資料</button></div></div><div class="vcf-cloud-items-scroll" data-file-scroll data-view="thumbnails"><div class="vcf-cloud-detail-header" data-details-head><input type="checkbox" class="vcf-cloud-select" data-select-all aria-label="全選或取消全選" title="全選或取消全選"><span>檔名</span><span>棋譜標題</span><span>局面數</span><span>大小</span><span>修改時間</span></div><div class="vcf-cloud-list" data-list></div></div></section></div></div>`;
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
     for (const action of ["create", "rename"]) {
@@ -1161,7 +1164,7 @@
       row.dataset.recordId = String(recordId);
       row.tabIndex = 0;
       row.draggable = true;
-      row.title = "可拖曳所選棋譜至左側資料夾";
+      row.title = fileName.replace(/\.5db$/i, "") + "（雙擊載入，可拖曳移動）";
       row.setAttribute("aria-selected", String(selectedRecordIds.has(recordId)));
       row.setAttribute("aria-label", fileName + ".5db");
       const previewBox = document.createElement("div");
@@ -1174,11 +1177,17 @@
       }
       const info = document.createElement("div");
       info.className = "vcf-cloud-info";
-      info.innerHTML = '<div class="vcf-cloud-title"></div><div class="vcf-cloud-meta"></div><div class="vcf-cloud-thumb-stats"></div>';
-      info.children[0].textContent = fileName + ".5db";
-      info.children[1].textContent = record.title || "（無標題）";
-      info.children[2].textContent = (record.record_count || 0) + " 個局面 · " +
-        formatBytes(record.compressed_size) + " · " + (record.updated_at || "");
+      const name = document.createElement("div");
+      name.className = "vcf-cloud-title";
+      name.textContent = fileName.replace(/\.5db$/i, "");
+      name.title = name.textContent;
+      info.appendChild(name);
+      if (explorerView === "details") {
+        const meta = document.createElement("div");
+        meta.className = "vcf-cloud-meta";
+        meta.textContent = record.title || "（無標題）";
+        info.appendChild(meta);
+      }
       const check = document.createElement("input");
       check.type = "checkbox";
       check.className = "vcf-cloud-select";
