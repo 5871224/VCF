@@ -567,8 +567,37 @@ static int windowTransitionExhaustiveTest() {
 }
 
 
+// Terminal windows must still be recognized without active B5/W5 bitsets,
+// including temporary moves, both colors, and rule-specific overlines.
+static int terminalWindowCategorySelfTest()
+{
+    static_assert(ACTIVE_CATEGORY_COUNT == 4, "four VCF categories");
+    for (int side : {BLACK, WHITE}) {
+        std::array<uint8_t, BOARD_CELLS> board {};
+        for (int x = 3; x < 7; ++x) board[7 * BOARD_SIZE + x] = uint8_t(side);
+        Position p;
+        p.load(board.data());
+        if (scanThreatAll(p, side, FREESTYLE).hasFive) return 1;
+        p.play(7 * BOARD_SIZE + 7, side);
+        if (!scanThreatAll(p, side, FREESTYLE).hasFive ||
+            !scanThreatAll(p, side, STANDARD).hasFive ||
+            !scanThreatAll(p, side, RENJU).hasFive) return 2;
+        p.play(7 * BOARD_SIZE + 8, side);
+        if (!scanThreatAll(p, side, FREESTYLE).hasFive ||
+            scanThreatAll(p, side, STANDARD).hasFive ||
+            scanThreatAll(p, side, RENJU).hasFive != (side == WHITE)) return 3;
+        p.undo(7 * BOARD_SIZE + 8);
+        if (!scanThreatAll(p, side, STANDARD).hasFive) return 4;
+        p.undo(7 * BOARD_SIZE + 7);
+        if (scanThreatAll(p, side, FREESTYLE).hasFive) return 5;
+    }
+    return 0;
+}
+
 static int windowTransitionSelfTest()
 {
+    const int terminal = terminalWindowCategorySelfTest();
+    if (terminal) return 20 + terminal;
     windowTransitionTestRng=0xa123bc45;
     const int exhaustive=windowTransitionExhaustiveTest();
     if (exhaustive) return 10+exhaustive;

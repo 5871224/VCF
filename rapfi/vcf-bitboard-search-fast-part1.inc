@@ -57,10 +57,9 @@ constexpr int DY[4] = {0, 1, 1, -1};
 enum WindowCategory : uint8_t {
     BLACK3 = 0,
     BLACK4 = 1,
-    BLACK5 = 2,
-    WHITE3 = 3,
-    WHITE4 = 4,
-    WHITE5 = 5,
+    WHITE3 = 2,
+    WHITE4 = 3,
+    ACTIVE_CATEGORY_COUNT = 4,
     NO_CATEGORY = 255,
 };
 
@@ -259,12 +258,10 @@ constexpr uint8_t classifyWindow(uint8_t blackCount, uint8_t whiteCount)
     if (whiteCount == 0) {
         if (blackCount == 3) return BLACK3;
         if (blackCount == 4) return BLACK4;
-        if (blackCount == 5) return BLACK5;
     }
     else if (blackCount == 0) {
         if (whiteCount == 3) return WHITE3;
         if (whiteCount == 4) return WHITE4;
-        if (whiteCount == 5) return WHITE5;
     }
     return NO_CATEGORY;
 }
@@ -350,7 +347,7 @@ struct Position {
     // Each window has at most five stones. Three bits per color suffice.
     std::array<uint8_t, WINDOW_COUNT> packedCount {};
     std::array<uint8_t, WINDOW_COUNT> category {};
-    std::array<std::array<uint64_t, WINDOW_BIT_WORDS>, 6> active {};
+    std::array<std::array<uint64_t, WINDOW_BIT_WORDS>, ACTIVE_CATEGORY_COUNT> active {};
 
     void clearActive()
     {
@@ -367,10 +364,10 @@ struct Position {
         const uint8_t previous = category[id];
         if (previous == next)
             return;
-        if (previous < 6)
+        if (previous < ACTIVE_CATEGORY_COUNT)
             active[previous][word] &= ~bit;
         category[id] = next;
-        if (next < 6)
+        if (next < ACTIVE_CATEGORY_COUNT)
             active[next][word] |= bit;
     }
 
@@ -387,8 +384,8 @@ struct Position {
         const uint8_t next=uint8_t(entry>>8), previous=uint8_t(entry>>16);
         const int word=id>>6;
         const uint64_t bit=uint64_t(1)<<(id&63);
-        if (previous<6) active[previous][word]&=~bit;
-        if (next<6) active[next][word]|=bit;
+        if (previous<ACTIVE_CATEGORY_COUNT) active[previous][word]&=~bit;
+        if (next<ACTIVE_CATEGORY_COUNT) active[next][word]|=bit;
         category[id]=next;
     }
 
