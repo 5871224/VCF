@@ -16,6 +16,30 @@
         return side == BLACK ? packedCount[id]>>3 : packedCount[id]&7;
     }
 
+    template <bool put> void pairMove(int a, int b, int side)
+    {
+        const auto &c = pairTable.plans[pairTable.index[a][b]];
+        if (put) {
+            board.play(a, side);
+            board.play(b, 3 - side);
+        }
+        const auto &ta = policy->transitions[(side == BLACK ? 0 : 2) + !put];
+        const auto &tb = policy->transitions[(side == BLACK ? 2 : 0) + !put];
+        int k = 0;
+        for (; k < c.attackEnd; k++)
+            applyTransition(c.ids[k], ta);
+        for (; k < c.defenseEnd; k++)
+            applyTransition(c.ids[k], tb);
+        for (; k < c.total; k++) {
+            int id = c.ids[k]; // One black and one white stone, packed into adjacent 3-bit counts.
+            packedCount[id] += put ? 9 : -9;
+            setCategory(id, put ? NO_CATEGORY : policy->category[packedCount[id]]);
+        }
+        if (!put) {
+            board.undo(b);
+            board.undo(a);
+        }
+    }
     void play(int idx, int side)
     {
         board.play(idx, side);

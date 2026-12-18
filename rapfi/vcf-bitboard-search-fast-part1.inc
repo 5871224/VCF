@@ -302,6 +302,48 @@ constexpr auto SINGLE_BLACK_POLICY=makeWindowPolicy(BLACK);
 constexpr auto SINGLE_WHITE_POLICY=makeWindowPolicy(WHITE);
 
 
+// Every one-defense four gives two distinct points in the same five-cell window.
+// Partition the affected windows once. Shared windows never become active after the pair.
+struct PairPlan {
+    uint16_t ids[2 * MAX_WINDOWS_PER_POINT]{};
+    uint8_t attackEnd = 0, defenseEnd = 0, total = 0;
+};
+struct PairTable {
+    uint16_t index[BOARD_CELLS][BOARD_CELLS]{};
+    std::vector<PairPlan> plans;
+    PairTable()
+    {
+        // 0 is reserved for unrelated points.
+        plans.emplace_back();
+        for (const auto &window : WINDOW_TABLE.windows)
+            for (int a : window.points)
+                for (int b : window.points) {
+                    if (a == b || index[a][b])
+                        continue;
+                    const auto &u = WINDOW_TABLE.byPoint[a];
+                    const auto &v = WINDOW_TABLE.byPoint[b];
+                    const int m = WINDOW_TABLE.byPointCount[a], n = WINDOW_TABLE.byPointCount[b];
+                    auto has = [](const auto &ar, int len, int id) {
+                        return std::find(ar.begin(), ar.begin() + len, id) != ar.begin() + len;
+                    };
+                    index[a][b] = uint16_t(plans.size());
+                    PairPlan &plan = plans.emplace_back();
+                    for (int i = 0; i < m; i++)
+                        if (!has(v, n, u[i]))
+                            plan.ids[plan.total++] = u[i];
+                    plan.attackEnd = plan.total;
+                    for (int i = 0; i < n; i++)
+                        if (!has(u, m, v[i]))
+                            plan.ids[plan.total++] = v[i];
+                    plan.defenseEnd = plan.total;
+                    for (int i = 0; i < m; i++)
+                        if (has(v, n, u[i]))
+                            plan.ids[plan.total++] = u[i];
+                }
+    }
+};
+const PairTable pairTable;
+
 struct Position {
     Board board;
     const WindowPolicy *policy=&FULL_WINDOW_POLICY;
