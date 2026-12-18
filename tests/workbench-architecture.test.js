@@ -32,7 +32,7 @@ has("cloud", ["async function listCatalog()", "createFolder, renameFolder, renam
 has("html", ['id="vcf-batch-folder"', 'data-sort="fileName"', 'data-sort="title"', '>序號</th>']);
 has("builder", ["vcf-batch-benchmark.js"]);
 lacks("html",['value="vcfdb"','value="yxdb"',"vcf-cloud-annotation-codec.js"]);
-has("html",['id="bb-export-format"','value="5db"','value="db"','value="lib"',"rapfi/vcf-legacy-record-formats.js"]);
+has("html",['id="bb-export-file"','id="bb-export-dialog"','method="dialog"','value="5db"','value="db"','value="lib"',"rapfi/vcf-legacy-record-formats.js"]);
 has("builder",["vcf-legacy-record-formats.js"]);
 has("codec",["function validate(doc)","function encode(doc)","function decode(value)",
   "function checksum(bytes)","currentPath","nextSide","node.stone","node.marks",
