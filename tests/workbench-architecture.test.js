@@ -132,7 +132,7 @@ for (const name of ["rapfi/vcf-rapfi-vcf-benchmark.js", "rapfi/vcf-rapfi-vcf-wor
 assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback must support board wheel");
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
-assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261217-db-branch-color")
+assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261218-export-dialog")
   && files.html.includes("rapfi/vcf-record-tools.js?v=20261217-multi-text"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
