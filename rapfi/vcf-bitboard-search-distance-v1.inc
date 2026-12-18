@@ -85,30 +85,39 @@ struct DistanceSearchRunnerV1 {
                 ctx->activeRootStart = rootStartNodes;
             }
             const size_t oldSize = route.size();
-            position.play(candidate.idx, attacker);
+            // Black may be forbidden to defend. Check that reply on the intermediate board.
+            const bool pairable = !candidate.immediate && candidate.defenseCount == 1 &&
+                                  (defender != BLACK || rule != RENJU) && ply + 2 <= ctx->maxDepth;
+            if (!pairable)
+                position.play(candidate.idx, attacker);
             route.push_back(candidate.idx);
 
             bool terminalWin = candidate.immediate || candidate.defenseCount >= 2;
             bool childWin = false;
             if (!terminalWin && candidate.defenseCount == 1) {
                 const int defense = candidate.defenses[0];
-                if (!fullLegal(position, defense, defender, rule))
+                if (!pairable && !fullLegal(position, defense, defender, rule))
                     terminalWin = true;
                 else if (ply + 2 <= ctx->maxDepth) {
-                    position.play(defense, defender);
+                    if (pairable)
+                        position.pairMove<true>(candidate.idx, defense, attacker);
+                    else
+                        position.play(defense, defender);
                     route.push_back(uint8_t(defense));
                     childWin = dfs(position, ply + 2, defense, candidate.idx, route);
-                    position.undo(defense);
+                    if (pairable)
+                        position.pairMove<false>(candidate.idx, defense, attacker);
+                    else
+                        position.undo(defense);
                 }
             }
 
             if (terminalWin)
-                solution = simplify
-                    ? simplifyOld(initialBoard, attacker, rule, route)
-                    : route;
+                solution = simplify ? simplifyOld(initialBoard, attacker, rule, route) : route;
 
             route.resize(oldSize);
-            position.undo(candidate.idx);
+            if (!pairable)
+                position.undo(candidate.idx);
             if (ply == 0) {
                 singleSearchDiagnostics.rootNodes[candidate.idx] += ctx->nodes - rootStartNodes;
                 ctx->activeRoot = -1;

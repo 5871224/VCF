@@ -223,8 +223,43 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbScanPointsModeV3(const uint8_t *
                                                maxResults, stats);
 }
 
-// Compare the single-search shortcut with the full-window reference,
-// including the forced block of a counter-four and a direct root win.
+static int pairTransitionSelfTest()
+{
+    std::array<uint8_t, BOARD_CELLS> cells{};
+    for (int i = 0; i < BOARD_CELLS; i++)
+        cells[i] = uint8_t((i * 31 + i / 7) % 3);
+    auto same = [](const Position &a, const Position &b) {
+        return a.board.cells == b.board.cells && a.board.black == b.board.black &&
+               a.board.white == b.board.white && a.board.hash == b.board.hash &&
+               a.packedCount == b.packedCount && a.category == b.category && a.active == b.active;
+    };
+    for (const auto &window : WINDOW_TABLE.windows)
+        for (int a : window.points)
+            for (int b : window.points) {
+                if (a == b)
+                    continue;
+                if (!pairTable.index[a][b])
+                    return 1;
+                for (int side : {BLACK, WHITE}) {
+                    auto input = cells;
+                    input[a] = input[b] = EMPTY;
+                    Position before;
+                    before.load(input.data(), side);
+                    Position ref = before, actual = before;
+                    ref.play(a, side);
+                    ref.play(b, 3 - side);
+                    actual.pairMove<true>(a, b, side);
+                    if (!same(ref, actual))
+                        return 2;
+                    actual.pairMove<false>(a, b, side);
+                    if (!same(before, actual))
+                        return 3;
+                }
+            }
+    return 0;
+}
+
+// Compare the single-search shortcut with the full-window reference.
 static int singleForcedReplySelfTest()
 {
     for (int side : {BLACK, WHITE}) {
@@ -622,6 +657,7 @@ static int matrixScopeSelfTest()
 
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
+    if (int rc = pairTransitionSelfTest()) return 730 + rc;
     if (int rc = singleForcedReplySelfTest()) return 720 + rc;
     if(lastMoveFourDirectionSelfTest()) return 701;
     if(int rc=matrixScopeSelfTest()) return 710+rc;

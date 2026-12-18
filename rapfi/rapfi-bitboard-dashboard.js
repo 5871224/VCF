@@ -62,7 +62,7 @@
       return;
     }
     const entries = 2 ** exponent;
-    const mib = entries * 88 / (1024 * 1024);
+    const mib = entries * 76 / (1024 * 1024);
     singleTtCapacity.textContent = `＝ ${entries.toLocaleString("zh-TW")} 筆（約 ${mib.toLocaleString("zh-TW")} MiB；速找 VCF）`;
   };
   const selectedSingleTtExponent = () => clampInteger(singleTtExponentInput.value, 18, 22, 20);

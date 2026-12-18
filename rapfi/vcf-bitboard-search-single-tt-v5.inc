@@ -3,7 +3,7 @@
 // 單組 VCF 可在搜尋前選擇 2^18～2^22 筆表項，預設 2^20。
 // - bucket 數為表項數 / 4，仍採 4-way 與位元遮罩定址。
 // - Zobrist hash 先經 SplitMix64 finalizer。
-// - tag 命中後仍完整比較黑、白 bitboard。
+// - 以原始 Hash 為 tag，命中後仍完整比較黑、白 bitboard。
 // - 四路全滿時以全域循環方式覆蓋近期表項。
 // - 所有 ply bucket 共用同一張表，因此 ply 不屬於命中 key。
 // - generation 讓各次搜尋重用固定儲存區，不必反覆配置或清空整張表。
@@ -28,12 +28,15 @@ private:
     static constexpr int MIN_EXPONENT = 18;
     static constexpr int MAX_EXPONENT = 22;
 
-    struct Slot {
-        Key key {};
-        uint64_t tag = 0;
-        uint32_t generation = 0;
+    // Separate 48-byte four-way metadata from the exact 64-byte positions.
+    struct Bucket {
+        uint64_t tag[WAY_COUNT]{};
+        uint32_t generation[WAY_COUNT]{};
     };
-
+    struct Bits {
+        decltype(Key::black) black, white;
+    };
+    static_assert(sizeof(Bucket) == 48 && sizeof(Bits) == 64);
     struct SearchTelemetry {
         uint32_t probes = 0;
         uint32_t hits = 0;
@@ -42,8 +45,9 @@ private:
     };
 
     struct Storage {
-        SearchTelemetry telemetry {};
-        vector<Slot> slots;
+        SearchTelemetry telemetry{};
+        vector<Bucket> slots;
+        vector<Bits> bits;
         int exponent = DEFAULT_EXPONENT;
         size_t bucketMask = ((size_t(1) << DEFAULT_EXPONENT) / WAY_COUNT) - 1;
         uint32_t generation = 0;
@@ -53,14 +57,16 @@ private:
         {
             // Allocate lazily: non-search Wasm instances and scan Workers need not
             // reserve a 2^22-entry table at initialization.
-            if (slots.empty())
-                slots.resize(size_t(1) << exponent);
+            if (slots.empty()) {
+                slots.resize(bucketMask + 1);
+                bits.resize(size_t(1) << exponent);
+            }
             telemetry = {};
             generation++;
             replacementCounter = 0;
             if (generation == 0) {
-                for (Slot &slot : slots)
-                    slot.generation = 0;
+                for (auto &b : slots)
+                    b = Bucket{};
                 generation = 1;
             }
         }
@@ -68,8 +74,8 @@ private:
 
     struct Session {};
 
-    inline static Storage storage {};
-    inline static weak_ptr<Session> currentSession {};
+    inline static Storage storage{};
+    inline static weak_ptr<Session> currentSession{};
 
     shared_ptr<Session> session;
 
@@ -83,23 +89,23 @@ private:
         return value;
     }
 
-    static bool exactMatch(const Slot &slot, const Key &key, uint64_t tag)
+    static bool exactMatch(const Bucket &b, size_t i, size_t way, const Key &key)
     {
-        return slot.generation == storage.generation
-            && slot.tag == tag
-            && slot.key == key;
+        if (b.generation[way] != storage.generation || b.tag[way] != key.hash)
+            return false;
+        const auto &v = storage.bits[i * WAY_COUNT + way];
+        return v.black == key.black && v.white == key.white;
     }
-
-    static void writeSlot(Slot &slot, const Key &key, uint64_t tag)
+    static void writeSlot(Bucket &b, size_t i, size_t way, const Key &key)
     {
-        slot.key = key;
-        slot.tag = tag;
-        slot.generation = storage.generation;
+        b.generation[way] = storage.generation;
+        b.tag[way] = key.hash;
+        storage.bits[i * WAY_COUNT + way] = {key.black, key.white};
         storage.telemetry.writes++;
     }
 
-public:
-    using const_iterator = const Key *;
+  public:
+    using const_iterator = const Bits *;
     static SearchTelemetry readTelemetry() { return storage.telemetry; }
     static void clearTelemetry() { storage.telemetry = {}; }
     static int configuredExponent() { return storage.exponent; }
@@ -111,7 +117,8 @@ public:
         if (storage.exponent == exponent)
             return true;
         // Discard the previous size without retaining a second large buffer.
-        vector<Slot>().swap(storage.slots);
+        vector<Bucket>().swap(storage.slots);
+        vector<Bits>().swap(storage.bits);
         storage.exponent = exponent;
         storage.bucketMask = ((size_t(1) << exponent) / WAY_COUNT) - 1;
         return true;
@@ -136,41 +143,30 @@ public:
 
     const_iterator find(const Key &key) const
     {
-        const uint64_t hash = mixHash(key.hash);
-        const uint64_t tag = hash | 1ULL;
-        const size_t base = (size_t(hash) & storage.bucketMask) * WAY_COUNT;
+        size_t i = mixHash(key.hash) & storage.bucketMask;
+        auto &b = storage.slots[i];
         storage.telemetry.probes++;
-
-        for (size_t way = 0; way < WAY_COUNT; way++) {
-            const Slot &slot = storage.slots[base + way];
-            if (exactMatch(slot, key, tag)) {
+        for (size_t w = 0; w < WAY_COUNT; w++)
+            if (exactMatch(b, i, w, key)) {
                 storage.telemetry.hits++;
-                return &slot.key;
+                return &storage.bits[i * WAY_COUNT + w];
             }
-        }
         return nullptr;
     }
-
     void insert(const Key &key)
     {
-        const uint64_t hash = mixHash(key.hash);
-        const uint64_t tag = hash | 1ULL;
-        const size_t base = (size_t(hash) & storage.bucketMask) * WAY_COUNT;
-
-        for (size_t way = 0; way < WAY_COUNT; way++) {
-            Slot &slot = storage.slots[base + way];
-            if (exactMatch(slot, key, tag))
+        size_t i = mixHash(key.hash) & storage.bucketMask;
+        auto &b = storage.slots[i];
+        for (size_t w = 0; w < WAY_COUNT; w++) {
+            if (exactMatch(b, i, w, key))
                 return;
-            if (slot.generation != storage.generation) {
-                writeSlot(slot, key, tag);
+            if (b.generation[w] != storage.generation) {
+                writeSlot(b, i, w, key);
                 return;
             }
         }
-
-        const size_t victim = size_t(storage.replacementCounter++ & 3ULL);
         storage.telemetry.replacements++;
-        writeSlot(storage.slots[base + victim], key, tag);
+        writeSlot(b, i, storage.replacementCounter++ & (WAY_COUNT - 1), key);
     }
 };
-
 } // namespace std
