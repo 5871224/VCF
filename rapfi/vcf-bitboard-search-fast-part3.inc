@@ -1,21 +1,22 @@
-        Candidate &candidate = candidates.items[i];
-        candidate.directionScore = candidateDirectionStoneScore(position, candidate.idx, attacker, rule);
-    }
+            Candidate &candidate = candidates.items[i];
+            candidate.directionScore = candidateDirectionStoneScore(position, candidate.idx, attacker, rule);
+        }
 
-    // Explicit point tie-break is identical to the former ascending point
-    // order followed by stable_sort, without temporary allocation.
-    std::sort(candidates.begin(), candidates.end(), [&](const Candidate &a, const Candidate &b) {
-        if (a.immediate != b.immediate)
-            return a.immediate > b.immediate;
-        const bool aFree = a.defenseCount >= 2;
-        const bool bFree = b.defenseCount >= 2;
-        if (aFree != bFree)
-            return aFree > bFree;
-        if (a.directionScore != b.directionScore)
-            return a.directionScore > b.directionScore;
-        const int da=distanceKey(a.idx, center), db=distanceKey(b.idx, center);
-        return da != db ? da < db : a.idx < b.idx;
-    });
+        // Explicit point tie-break is identical to the former ascending point
+        // order followed by stable_sort, without temporary allocation.
+        std::sort(candidates.begin(), candidates.end(), [&](const Candidate &a, const Candidate &b) {
+            if (a.immediate != b.immediate)
+                return a.immediate > b.immediate;
+            const bool aFree = a.defenseCount >= 2;
+            const bool bFree = b.defenseCount >= 2;
+            if (aFree != bFree)
+                return aFree > bFree;
+            if (a.directionScore != b.directionScore)
+                return a.directionScore > b.directionScore;
+            const int da=distanceKey(a.idx, center), db=distanceKey(b.idx, center);
+            return da != db ? da < db : a.idx < b.idx;
+        });
+    }
 }
 
 // Read-only single-VCF diagnostics; counters never affect search decisions.
@@ -215,7 +216,7 @@ bool routeSubsetByColor(const std::vector<uint8_t> &small,
     return true;
 }
 
-struct SearchRunner {
+template<class List> struct SearchRunner {
     const uint8_t *initialBoard = nullptr;
     int attacker = BLACK;
     int rule = RENJU;
@@ -224,7 +225,7 @@ struct SearchRunner {
     SearchContext *ctx = nullptr;
     LegacyTransTable *transTable = nullptr;
     std::vector<std::vector<uint8_t>> routes;
-    std::vector<CandidateList> candidatesByDepth;
+    std::vector<List> candidatesByDepth;
     CandidateBuildScratch buildScratch;
     int rootCandidates = 0;
 
@@ -273,8 +274,8 @@ struct SearchRunner {
         }
         const int forcedPoint = counter.count == 1 ? counter.points[0] : NIL;
 
-        CandidateList &candidates = candidatesByDepth[std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
-        if (position.policy == &FULL_WINDOW_POLICY)
+        List &candidates = candidatesByDepth[std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
+        if constexpr (std::is_same_v<List, CandidateList>)
             scanCandidates(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
         else
             scanCandidates<false>(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
@@ -285,7 +286,7 @@ struct SearchRunner {
         bool foundAny = false;
 
         for (int i = 0; i < candidates.count; i++) {
-            const Candidate candidate = candidates.items[i];
+            const auto candidate = candidates.items[i];
             if (full() || ctx->aborted || !ctx->touch(ply + 1))
                 break;
             singleSearchDiagnostics.depthNodes[ply / 2]++;
@@ -297,16 +298,16 @@ struct SearchRunner {
             }
             const size_t oldSize = route.size();
             // Black may be forbidden to defend. Check that reply on the intermediate board.
-            const bool pairable = !candidate.immediate && candidate.defenseCount == 1 &&
+            const bool pairable = hasReply(candidate) &&
                                   (defender != BLACK || rule != RENJU) && ply + 2 <= ctx->maxDepth;
             if (!pairable)
                 position.play(candidate.idx, attacker);
             route.push_back(candidate.idx);
 
-            bool terminalWin = candidate.immediate || candidate.defenseCount >= 2;
+            bool terminalWin = wins(candidate);
             bool childWin = false;
-            if (!terminalWin && candidate.defenseCount == 1) {
-                const int defense = candidate.defenses[0];
+            if (hasReply(candidate)) {
+                const int defense = replyPoint(candidate);
                 if (!pairable && !fullLegal(position, defense, defender, rule)) {
                     terminalWin = true;
                 } else if (ply + 2 <= ctx->maxDepth) {
@@ -380,16 +381,16 @@ std::vector<std::vector<uint8_t>> runAtDepth(Position &position,
     }
 
     LegacyTransTable transTable(ctx.maxDepth);
-    SearchRunner runner;
-    runner.initialBoard = initialBoard;
-    runner.attacker = attacker;
-    runner.rule = rule;
-    runner.maxRoutes = std::clamp(maxRoutes, 1, 64);
-    runner.simplify = simplify;
-    runner.ctx = &ctx;
-    runner.transTable = &transTable;
-    runner.routes.reserve(runner.maxRoutes);
-    runner.candidatesByDepth.resize(size_t(ctx.maxDepth / 2 + 2));
-    std::vector<uint8_t> route;
-    route.reserve(size_t(ctx.maxDepth) + 1);
-    runner.dfs(position, 0, -1, CENTER, route);
+    auto run = [&](auto &runner) {
+        runner.initialBoard = initialBoard;
+        runner.attacker = attacker;
+        runner.rule = rule;
+        runner.maxRoutes = std::clamp(maxRoutes, 1, 64);
+        runner.simplify = simplify;
+        runner.ctx = &ctx;
+        runner.transTable = &transTable;
+        runner.routes.reserve(runner.maxRoutes);
+        runner.candidatesByDepth.resize(size_t(ctx.maxDepth / 2 + 2));
+        std::vector<uint8_t> route;
+        route.reserve(size_t(ctx.maxDepth) + 1);
+        runner.dfs(position, 0, -1, CENTER, route);

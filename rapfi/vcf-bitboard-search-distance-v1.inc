@@ -30,7 +30,7 @@ struct DistanceSearchRunnerV1 {
     bool simplify = false;
     SearchContext *ctx = nullptr;
     LegacyTransTable *transTable = nullptr;
-    std::vector<CandidateList> candidatesByDepth;
+    std::vector<SingleList> candidatesByDepth;
     CandidateBuildScratch buildScratch;
     std::vector<uint8_t> solution;
     int rootCandidates = 0;
@@ -54,7 +54,7 @@ struct DistanceSearchRunnerV1 {
             return false;
         }
         const int forcedPoint = counter.count == 1 ? counter.points[0] : NIL;
-        CandidateList &candidates = candidatesByDepth[
+        SingleList &candidates = candidatesByDepth[
             std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
         scanCandidates<false>(position, attacker, rule, forcedPoint, previousAttack,
                        buildScratch, candidates);
@@ -65,11 +65,10 @@ struct DistanceSearchRunnerV1 {
 
         const int radius = distanceRadiusV1(phase, candidates.count);
         for (int i = 0; i < candidates.count; i++) {
-            const Candidate candidate = candidates.items[i];
+            const auto candidate = candidates.items[i];
             // Preserve all root candidates, forced counters and terminal wins.
             // Only speculative intermediate one-defense attacks are restricted.
-            if (ply > 0 && forcedPoint == NIL && !candidate.immediate
-                && candidate.defenseCount == 1
+            if (ply > 0 && forcedPoint == NIL && hasReply(candidate)
                 && radius >= 0
                 && !distanceAllowedV1(candidate.idx, previousAttack, radius))
                 continue;
@@ -86,16 +85,16 @@ struct DistanceSearchRunnerV1 {
             }
             const size_t oldSize = route.size();
             // Black may be forbidden to defend. Check that reply on the intermediate board.
-            const bool pairable = !candidate.immediate && candidate.defenseCount == 1 &&
+            const bool pairable = hasReply(candidate) &&
                                   (defender != BLACK || rule != RENJU) && ply + 2 <= ctx->maxDepth;
             if (!pairable)
                 position.play(candidate.idx, attacker);
             route.push_back(candidate.idx);
 
-            bool terminalWin = candidate.immediate || candidate.defenseCount >= 2;
+            bool terminalWin = wins(candidate);
             bool childWin = false;
-            if (!terminalWin && candidate.defenseCount == 1) {
-                const int defense = candidate.defenses[0];
+            if (hasReply(candidate)) {
+                const int defense = replyPoint(candidate);
                 if (!pairable && !fullLegal(position, defense, defender, rule))
                     terminalWin = true;
                 else if (ply + 2 <= ctx->maxDepth) {

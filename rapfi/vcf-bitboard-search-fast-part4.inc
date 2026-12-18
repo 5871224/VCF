@@ -1,5 +1,12 @@
-    rootCandidates = runner.rootCandidates;
-    return runner.routes;
+        rootCandidates = runner.rootCandidates;
+        return std::move(runner.routes);
+    };
+    if (position.policy == &FULL_WINDOW_POLICY) {
+        SearchRunner<CandidateList> runner;
+        return run(runner);
+    }
+    SearchRunner<SingleList> runner;
+    return run(runner);
 }
 
 std::vector<std::vector<uint8_t>> runMode(Position &position,

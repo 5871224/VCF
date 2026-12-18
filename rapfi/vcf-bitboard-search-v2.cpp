@@ -5,6 +5,7 @@
 // 再依模式選擇嚴格完全同盤剪枝或高速勝型子集剪枝。
 //
 // 分檔僅為方便維護；inc 依序組成同一個翻譯單元。
+#include <type_traits>
 #include "vcf-bitboard-search-single-tt-v5.inc"
 #define unordered_set VcfSingleFourWayTransTableV5
 #include "vcf-bitboard-search-fast-part1.inc"
@@ -24,7 +25,7 @@
 // 選用的距離限制快速探索；原有 runAtDepth / SearchRunner 不改動。
 #include "vcf-bitboard-search-distance-v1.inc"
 
-// 驗證四方向加權與原盤不變。雙方向連接應優先於單方向連接；
+// 共用完整候選流程驗證四方向加權與原盤不變。雙方向連接應優先於單方向連接；
 // 同方向重疊視窗只能取最佳一段，不能多次累加。
 static int candidateDirectionScoreSelfTest()
 {
@@ -59,6 +60,22 @@ static int candidateDirectionScoreSelfTest()
     }
     if (leftIndex < 0 || rightIndex < 0 || rightIndex >= leftIndex)
         return 4;
+    // Single search counts all 20 windows at the center. An adjacent
+    // stone contributes to four overlapping windows or blocks all four.
+    board.fill(EMPTY);
+    position.load(board.data(), BLACK);
+    if (windowScore(position, CENTER, BLACK) != 20)
+        return 5;
+    board[CENTER + 1] = BLACK;
+    position.load(board.data(), BLACK);
+    if (windowScore(position, CENTER, BLACK) != 24 ||
+        windowScore(position, CENTER, WHITE) != 16)
+        return 6;
+    board[CENTER - 1] = WHITE;
+    position.load(board.data(), WHITE);
+    if (windowScore(position, CENTER, BLACK) != 17 ||
+        windowScore(position, CENTER, WHITE) != 17)
+        return 7;
     return 0;
 }
 
