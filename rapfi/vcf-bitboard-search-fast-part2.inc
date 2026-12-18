@@ -346,15 +346,33 @@ struct Candidate {
     bool immediate = false;
 };
 
-struct CandidateList {
-    std::array<Candidate, BOARD_CELLS> items {};
+// After the root win check, every single-search attack has a reply or wins.
+struct SingleCandidate {
+    uint8_t idx;
+    uint8_t defense; // NIL means at least two distinct winning points.
+    uint8_t score;
+};
+static_assert(sizeof(SingleCandidate) == 3);
+
+template<class Entry> struct CandidateBuffer {
+    std::array<Entry, BOARD_CELLS> items {};
     int count = 0;
 
-    Candidate *begin() { return items.data(); }
-    Candidate *end() { return items.data() + count; }
-    const Candidate *begin() const { return items.data(); }
-    const Candidate *end() const { return items.data() + count; }
+    Entry *begin() { return items.data(); }
+    Entry *end() { return items.data() + count; }
+    const Entry *begin() const { return items.data(); }
+    const Entry *end() const { return items.data() + count; }
 };
+
+using CandidateList = CandidateBuffer<Candidate>;
+using SingleList = CandidateBuffer<SingleCandidate>;
+
+inline bool wins(const Candidate &c) { return c.immediate || c.defenseCount >= 2; }
+inline bool wins(const SingleCandidate &c) { return c.defense == NIL; }
+inline bool hasReply(const Candidate &c) { return !c.immediate && c.defenseCount == 1; }
+inline bool hasReply(const SingleCandidate &c) { return c.defense != NIL; }
+inline int replyPoint(const Candidate &c) { return c.defenses[0]; }
+inline int replyPoint(const SingleCandidate &c) { return c.defense; }
 
 struct CandidateBuildScratch {
     std::array<CandidateAcc, BOARD_CELLS> acc {};
@@ -387,16 +405,33 @@ uint8_t candidateDirectionStoneScore(const Position &position, int idx, int atta
                  + bestByDirection[2] + bestByDirection[3]);
 }
 
+// Each unblocked window contributes the base plus its attacker count.
+constexpr auto windowWeights = [] {
+    std::array<std::array<uint8_t, 64>, 2> weights {};
+    for (int i = 0; i <= 5; ++i) {
+        weights[0][i] = 1 + i;
+        weights[1][i << 3] = 1 + i;
+    }
+    return weights;
+}();
+uint8_t windowScore(const Position &p, int idx, int side)
+{
+    const auto &weights = windowWeights[side == WHITE];
+    unsigned total = 0;
+    for (int i = 0; i < WINDOW_TABLE.byPointCount[idx]; ++i)
+        total += weights[p.packedCount[WINDOW_TABLE.byPoint[idx][i]]];
+    return uint8_t(total);
+}
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
-template<bool checkImmediate = true>
+template<bool checkImmediate = true, class List>
 void scanCandidates(Position &position,
                     int attacker,
                     int rule,
                     int forcedPoint,
                     int center,
                     CandidateBuildScratch &scratch,
-                    CandidateList &candidates)
+                    List &candidates)
 {
     int touchedCount = 0;
     candidates.count = 0;
@@ -459,12 +494,29 @@ void scanCandidates(Position &position,
         scratch.acc[idx] = CandidateAcc {};
         if (!position.empty(idx) || (!acc.immediate && !fullLegal(position, idx, attacker, rule)))
             continue;
-        Candidate &candidate = candidates.items[candidates.count++];
-        candidate = Candidate {};
-        candidate.idx = uint8_t(idx);
-        candidate.immediate = acc.immediate;
-        candidate.defenseCount = acc.defenseCount;
-        candidate.defenses = acc.defenses;
+        if constexpr (!checkImmediate) {
+            candidates.items[candidates.count++] = {
+                uint8_t(idx), acc.defenseCount >= 2 ? NIL : acc.defenses[0], 0};
+        } else {
+            Candidate &candidate = candidates.items[candidates.count++];
+            candidate = Candidate {};
+            candidate.idx = uint8_t(idx);
+            candidate.immediate = acc.immediate;
+            candidate.defenseCount = acc.defenseCount;
+            candidate.defenses = acc.defenses;
+        }
     }
 
-    for (int i = 0; i < candidates.count; i++) {
+    if constexpr (!checkImmediate) {
+        if (candidates.count < 2) return;
+        for (auto &c : candidates)
+            c.score = windowScore(position, c.idx, attacker);
+        const auto distance = [center](int idx) { return distanceKey(idx, center); };
+        std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
+            if (wins(a) != wins(b)) return wins(a);
+            if (a.score != b.score) return a.score > b.score;
+            const int da = distance(a.idx), db = distance(b.idx);
+            return da != db ? da < db : a.idx < b.idx;
+        });
+    } else {
+        for (int i = 0; i < candidates.count; i++) {
