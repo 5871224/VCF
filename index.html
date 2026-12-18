@@ -671,8 +671,10 @@ body {
 #bitboard-architecture-panel.bb-quick-actions #bb-hard-refresh,
 #bitboard-architecture-panel.bb-quick-actions #bb-export-file,
 #bitboard-architecture-panel.bb-quick-actions .bb-cloud-btn,
-#bitboard-architecture-panel.bb-quick-actions #bb-export-format{min-height:38px;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border:1px solid #39744c;border-radius:6px;background:#fff;color:#19512d;font:inherit;font-size:13px;line-height:1.3;text-decoration:none;cursor:pointer}
-#bitboard-architecture-panel.bb-quick-actions #bb-export-format{padding-right:28px}
+#bitboard-architecture-panel.bb-quick-actions #bb-export-dialog button{min-height:38px;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border:1px solid #39744c;border-radius:6px;background:#fff;color:#19512d;font:inherit;font-size:13px;line-height:1.3;text-decoration:none;cursor:pointer}
+#bb-export-dialog{border:1px solid #39744c;border-radius:10px;padding:16px}
+#bb-export-dialog form{display:flex;gap:8px;flex-wrap:wrap}
+#bb-export-dialog::backdrop{background:#0004}
 #bitboard-architecture-panel.bb-quick-actions #bb-hard-refresh:disabled,
 #bitboard-architecture-panel.bb-quick-actions #bb-export-file:disabled{opacity:.65;cursor:wait}
 #bitboard-architecture-panel.bb-quick-actions #bb-export-status{font-size:12px;color:#58645b}
@@ -1074,8 +1076,15 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
   <section id="bitboard-architecture-panel" class="bb-quick-actions">
     <a class="bb-lab-link" href="rapfi/lab.html">Rapfi 官方對照／棋型實驗室</a>
   
-    <select id="bb-export-format" aria-label="棋譜匯出格式"><option value="5db">5DB</option><option value="db">DB</option><option value="lib">LIB</option></select>
-    <button id="bb-export-file" type="button" disabled>匯出棋譜</button>
+    <button id="bb-export-file" type="button" aria-haspopup="dialog" disabled>匯出</button>
+    <dialog id="bb-export-dialog" aria-label="選擇匯出格式">
+      <form method="dialog">
+        <button value="5db">5DB</button>
+        <button value="db">DB</button>
+        <button value="lib">LIB</button>
+        <button value="">取消</button>
+      </form>
+    </dialog>
     <button id="bb-import-record" class="bb-lab-link" type="button">讀取棋譜</button>
     <input id="bb-import-record-input" type="file" accept=".5db,.db,.lib,application/octet-stream" hidden>
     <button id="bb-hard-refresh" type="button">強制重新整理</button>
@@ -4668,7 +4677,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261218-window-one"></script>
-<script src="rapfi/rapfi-workbench-header.js?v=20261217-db-branch-color"></script>
+<script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261217-multi-text"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>

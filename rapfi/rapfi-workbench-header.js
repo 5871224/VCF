@@ -902,16 +902,19 @@
     if (!panel) return false;
     const exportButton = panel.querySelector("#bb-export-file");
     const exportStatus = panel.querySelector("#bb-export-status");
-    const exportFormat = panel.querySelector("#bb-export-format");
+    const exportDialog = panel.querySelector("#bb-export-dialog");
     const syncExportMode = () => {
       const workspace = global.VCFWorkbenchRecord?.workspace?.() || {};
-      exportButton.textContent = "匯出 " + (exportFormat?.value || "5db").toUpperCase();
       exportButton.disabled = !workspace.mode;
     };
-    exportFormat?.addEventListener("change", syncExportMode);
     exportButton.addEventListener("click", () => {
+      exportDialog.returnValue = "";
+      exportDialog.showModal();
+    });
+    exportDialog.addEventListener("close", () => {
+      const format = exportDialog.returnValue;
+      if (!format || exportButton.disabled) return;
       exportButton.disabled = true;
-      const format = exportFormat?.value || "5db";
       exportStatus.textContent = "正在建立 " + format.toUpperCase() + "……";
       try {
         const documentData = global.VCFWorkbenchRecord.export5DBDocument();
