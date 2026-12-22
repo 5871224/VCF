@@ -433,8 +433,8 @@ inline uint8_t singleOrderScore(const Position &position, int idx, int attacker,
 // A shared attack/defence window is blocked after the reply. Count its
 // original value once with the other defence windows.
 struct PairWeights {
-    int16_t gain[2][64]{};
-    int16_t loss[2][64]{};
+    int8_t gain[2][64]{};
+    int8_t loss[2][64]{};
 
     constexpr PairWeights(std::array<int, 5> values)
     {
@@ -448,9 +448,9 @@ struct PairWeights {
     }
 };
 
-constexpr PairWeights orderG({1, 4, 16, 64, 256});
-constexpr PairWeights orderC({0, 1, 4, 16, 64});
-constexpr PairWeights orderB({0, 1, 2, 4, 8});
+constexpr PairWeights orderG({1, 4, 16, 64, 0});
+constexpr PairWeights orderC({0, 1, 4, 16, 0});
+constexpr PairWeights orderB({0, 1, 2, 4, 0});
 
 inline int pairOrderDelta(const Position &p, const SingleCandidate &move,
                           int attacker, const PairWeights &weights)

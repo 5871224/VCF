@@ -11,6 +11,7 @@ const files={
  dashboard:read("rapfi/rapfi-bitboard-dashboard.js"),
  bitboardMain:read("rapfi/vcf-bitboard-main.js"),
  bitboardWorker:read("rapfi/vcf-bitboard-worker.js"),
+ pairSource:read("rapfi/vcf-bitboard-search-fast-part2.inc"),
  distanceSource:read("rapfi/vcf-bitboard-search-distance-v1.inc"),
 };
 function has(which, tokens) { for(const t of tokens) assert.ok(files[which].includes(t),which+": missing "+t); }
@@ -172,6 +173,12 @@ has("bitboardMain", [
 has("bitboardWorker", [
   'const assetRevision = moduleURL.searchParams.get("v")',
   'assetURL.searchParams.set("v", assetRevision)',
+]);
+has("pairSource", [
+  "int8_t gain[2][64]", "int8_t loss[2][64]",
+  "orderG({1, 4, 16, 64, 0})",
+  "orderC({0, 1, 4, 16, 0})",
+  "orderB({0, 1, 2, 4, 0})",
 ]);
 has("distanceSource", [
   "candidateCount > 20 ? 2 : candidateCount > 2 ? 4 : 5",
