@@ -67,6 +67,29 @@ static int candidateDirectionScoreSelfTest()
     if (singleOrderScore(position, CENTER, BLACK, CENTER + 2 * BOARD_SIZE + 3) != 31
         || singleOrderScore(position, 0, WHITE, BOARD_CELLS - 1) != 3)
         return 8;
+    // Compare the incremental score to a full recount, including shared windows.
+    for (int side : {BLACK, WHITE}) {
+        auto cells = board;
+        for (int offset : {-2, -1, 2}) cells[CENTER + offset] = side;
+        cells[CENTER + BOARD_SIZE] = 3 - side;
+        Position test;
+        test.load(cells.data(), side);
+        const SingleCandidate move{CENTER, CENTER + 1, 0};
+        for (const auto *weights : {&orderG, &orderC, &orderB}) {
+            auto total = [&] {
+                int sum = 0;
+                for (auto count : test.packedCount)
+                    sum += weights->loss[side == WHITE][count];
+                return sum;
+            };
+            const int expected = total() + pairOrderDelta(test, move, side, *weights);
+            test.play(move.idx, side);
+            test.play(move.defense, 3 - side);
+            if (total() != expected) return 9;
+            test.undo(move.defense);
+            test.undo(move.idx);
+        }
+    }
     if (windowScore(position, CENTER, BLACK) != 20)
         return 5;
     board[CENTER + 1] = BLACK;
@@ -315,11 +338,12 @@ static int singleForcedReplySelfTest()
 
 static int distanceSearchV1SelfTest()
 {
-    // Phase 1 must not apply any distance cap when <= 2 moves are available.
-    if (distanceRadiusV1(0, 0) != -1 || distanceRadiusV1(0, 1) != -1
-        || distanceRadiusV1(0, 2) != -1 || distanceRadiusV1(0, 3) != 4
+    if (distanceRadiusV1(0, 0) != 5 || distanceRadiusV1(0, 1) != 5
+        || distanceRadiusV1(0, 2) != 5 || distanceRadiusV1(0, 3) != 4
         || distanceRadiusV1(0, 21) != 2 || distanceRadiusV1(1, 2) != 7
-        || distanceRadiusV1(2, 2) != 9)
+        || distanceRadiusV1(2, 2) != 9
+        || !distanceAllowedV1(CENTER + 5, CENTER, 5)
+        || distanceAllowedV1(CENTER + 6, CENTER, 5))
         return 4;
     std::array<uint8_t, BOARD_CELLS> board {};
     for (int x : {5, 6, 7})
