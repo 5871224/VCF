@@ -430,6 +430,43 @@ inline uint8_t singleOrderScore(const Position &position, int idx, int attacker,
     return uint8_t(windowScore(position, idx, attacker) + BOARD_SIZE - 1 - std::max(dx, dy));
 }
 
+// A shared attack/defence window is blocked after the reply. Count its
+// original value once with the other defence windows.
+struct PairWeights {
+    int16_t gain[2][64]{};
+    int16_t loss[2][64]{};
+
+    constexpr PairWeights(std::array<int, 5> values)
+    {
+        for (int side = 0; side < 2; ++side) {
+            for (int n = 0; n < 5; ++n) {
+                const int packed = side ? n << 3 : n;
+                loss[side][packed] = values[n];
+                if (n < 4) gain[side][packed] = values[n+1] - values[n];
+            }
+        }
+    }
+};
+
+constexpr PairWeights orderG({1, 4, 16, 64, 256});
+constexpr PairWeights orderC({0, 1, 4, 16, 64});
+constexpr PairWeights orderB({0, 1, 2, 4, 8});
+
+inline int pairOrderDelta(const Position &p, const SingleCandidate &move,
+                          int attacker, const PairWeights &weights)
+{
+    if (wins(move)) return 0;
+    const auto &plan = pairTable.plans[pairTable.index[move.idx][move.defense]];
+    const auto &gain = weights.gain[attacker == WHITE];
+    const auto &loss = weights.loss[attacker == WHITE];
+    int delta = 0, j = 0;
+    for (; j < plan.attackEnd; ++j)
+        delta += gain[p.packedCount[plan.ids[j]]];
+    for (; j < plan.total; ++j)
+        delta -= loss[p.packedCount[plan.ids[j]]];
+    return delta;
+}
+
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
 template<bool checkImmediate = true, class List>
@@ -439,7 +476,8 @@ void scanCandidates(Position &position,
                     int forcedPoint,
                     int center,
                     CandidateBuildScratch &scratch,
-                    List &candidates)
+                    List &candidates,
+                    const PairWeights &weights = orderB)
 {
     int touchedCount = 0;
     candidates.count = 0;
@@ -517,11 +555,16 @@ void scanCandidates(Position &position,
 
     if constexpr (!checkImmediate) {
         if (candidates.count < 2) return;
-        for (auto &c : candidates)
+        // One signed value per legal attack, outside the per-depth buffer.
+        int delta[BOARD_CELLS];
+        for (auto &c : candidates) {
+            delta[c.idx] = pairOrderDelta(position, c, attacker, weights);
             c.score = singleOrderScore(position, c.idx, attacker, center);
+        }
         const auto distance = [center](int idx) { return distanceKey(idx, center); };
         std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
             if (wins(a) != wins(b)) return wins(a);
+            if (delta[a.idx] != delta[b.idx]) return delta[a.idx] > delta[b.idx];
             if (a.score != b.score) return a.score > b.score;
             const int da = distance(a.idx), db = distance(b.idx);
             return da != db ? da < db : a.idx < b.idx;

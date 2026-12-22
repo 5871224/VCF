@@ -173,7 +173,12 @@ has("bitboardWorker", [
   'const assetRevision = moduleURL.searchParams.get("v")',
   'assetURL.searchParams.set("v", assetRevision)',
 ]);
-has("distanceSource", ["phase == 0 && candidateCount <= 2", "radius >= 0"]);
+has("distanceSource", [
+  "candidateCount > 20 ? 2 : candidateCount > 2 ? 4 : 5",
+  "phase == 0 ? orderG : phase == 1 ? orderC : orderB",
+  "ply > 0 && forcedPoint == NIL && hasReply(candidate)",
+  "!distanceAllowedV1(candidate.idx, previousAttack, radius)",
+]);
 has("dashboard", [
   "距離限制：", "未啟用（原始 DFS）",
   "distanceLimited && info?.distanceLimited !== true",
