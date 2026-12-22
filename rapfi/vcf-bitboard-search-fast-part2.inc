@@ -109,8 +109,7 @@ bool fullLegal(const Position &position, int idx, int side, int rule)
         }
         return true;
     }
-    ForbiddenExportResult result {};
-    return vcfAnalyzeForbidden(board.cells.data(), idx, rule, 0, &result) != 0 && !result.forbidden;
+    return vcfIsForbiddenForSearch(board.cells.data(), idx) == 0;
 }
 
 int firstEmpty(const Board &board, const Window &window)
@@ -422,6 +421,15 @@ uint8_t windowScore(const Position &p, int idx, int side)
         total += weights[p.packedCount[WINDOW_TABLE.byPoint[idx][i]]];
     return uint8_t(total);
 }
+// k = 1. The constant offset preserves ordering and keeps the byte score
+// nonnegative. At most 20 windows contribute at most 5 each at an empty point.
+inline uint8_t singleOrderScore(const Position &position, int idx, int attacker, int center)
+{
+    const int dx = std::abs(idx % BOARD_SIZE - center % BOARD_SIZE);
+    const int dy = std::abs(idx / BOARD_SIZE - center / BOARD_SIZE);
+    return uint8_t(windowScore(position, idx, attacker) + BOARD_SIZE - 1 - std::max(dx, dy));
+}
+
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
 template<bool checkImmediate = true, class List>
@@ -510,7 +518,7 @@ void scanCandidates(Position &position,
     if constexpr (!checkImmediate) {
         if (candidates.count < 2) return;
         for (auto &c : candidates)
-            c.score = windowScore(position, c.idx, attacker);
+            c.score = singleOrderScore(position, c.idx, attacker, center);
         const auto distance = [center](int idx) { return distanceKey(idx, center); };
         std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
             if (wins(a) != wins(b)) return wins(a);

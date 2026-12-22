@@ -384,7 +384,8 @@ RecursiveDoubleThreeResult verifyDoubleThreePlacedMutable(
 ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board,
                                          int idx,
                                          const PointResult &analysis,
-                                         const DirectionKeys *keys = nullptr)
+                                         const DirectionKeys *keys,
+                                         bool needExactCount)
 {
     board[idx] = BLACK;
 
@@ -404,7 +405,7 @@ ForbiddenResult verifyDoubleThreeMutable(std::array<uint8_t, BOARD_CELLS> &board
     }
 
     const RecursiveDoubleThreeResult verified = verifyDoubleThreePlacedMutable(
-        board, idx, point, 0, true);
+        board, idx, point, 0, needExactCount);
     board[idx] = EMPTY;
 
     if (verified.forbidden)
@@ -452,7 +453,7 @@ bool hasTwoNearbyBlack(const uint8_t *board, int idx)
 // The pure forbidden path does not need a complete combined pattern.
 // Preserve the exact exported type/count and rule priority: five first,
 // then actual overline, double four, then true/false double three.
-ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx)
+ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx, bool needExactCount)
 {
     const auto &table = renjuBlackRootTable();
     DirectionKeys keys {};
@@ -479,7 +480,7 @@ ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx)
         return {false, FORBID_LEGAL, 0};
     std::array<uint8_t, BOARD_CELLS> copy;
     std::copy_n(board, BOARD_CELLS, copy.begin());
-    return verifyDoubleThreeMutable(copy, idx, point, &keys);
+    return verifyDoubleThreeMutable(copy, idx, point, &keys, needExactCount);
 }
 
 ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
@@ -499,7 +500,7 @@ ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
     if (!knownAnalysis && !hasTwoNearbyBlack(board, idx))
         return {false, FORBID_LEGAL, 0};
     if (!knownAnalysis && method == TERNARY_MAINTAINED)
-        return analyzeRenjuBlackForbidden(board, idx);
+        return analyzeRenjuBlackForbidden(board, idx, true);
 
     const PointResult analysis = knownAnalysis
         ? *knownAnalysis
@@ -511,7 +512,7 @@ ForbiddenResult analyzeForbiddenFast(const uint8_t *board,
 
     std::array<uint8_t, BOARD_CELLS> boardCopy;
     std::copy_n(board, BOARD_CELLS, boardCopy.begin());
-    return verifyDoubleThreeMutable(boardCopy, idx, analysis, knownKeys);
+    return verifyDoubleThreeMutable(boardCopy, idx, analysis, knownKeys, true);
 }
 
 bool equalExportOptimized(const ExportResult &a, const ExportResult &b)
@@ -629,6 +630,19 @@ int optimizedSelfTestInternal()
         || board != before)
         return 7;
 
+    // H8: F8 would be a double three, so only the vertical three is real.
+    // The boolean path can stop early; the public analysis must still count it.
+    for (int i : {94, 126, 124, 96}) board[i] = BLACK;
+    board[115] = WHITE;
+    ForbiddenExportResult singleThree {};
+    if (!vcfAnalyzeForbidden(board.data(), center, RENJU, 0, &singleThree)
+        || singleThree.forbidden || singleThree.realThreeDirections != 1
+        || vcfIsForbiddenPrechecked(board.data(), center) != 0)
+        return 13;
+    board[94] = EMPTY;
+    if (vcfIsForbiddenForSearch(board.data(), center) != 1)
+        return 14;
+
     // Check all board locations, including corners and edges, with zero or
     // one nearby black stone and additional distant black/white stones.
     // Compare every exported result field against full point classification.
@@ -692,6 +706,9 @@ int optimizedSelfTestInternal()
                 if (side == BLACK && rule == RENJU) {
                     ForbiddenExportResult actual {};
                     if (!vcfAnalyzeForbidden(board.data(), idx, rule, 0, &actual)
+                        || (board[idx] == EMPTY &&
+                            (vcfIsForbiddenForSearch(board.data(), idx) != legacy.forbidden ||
+                             vcfIsForbiddenPrechecked(board.data(), idx) != legacy.forbidden))
                         || actual.forbidden != legacy.forbidden
                         || actual.forbiddenType != legacy.forbiddenType
                         || actual.realThreeDirections != legacy.realThreeDirections)
@@ -711,7 +728,17 @@ extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx)
     if (!board || idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
         return -1;
     ensureInitialized();
-    return analyzeRenjuBlackForbidden(board, idx).forbidden ? 1 : 0;
+    return analyzeRenjuBlackForbidden(board, idx, false).forbidden ? 1 : 0;
+}
+
+// G and edge fallback retain the nearby-stone prefilter.
+int vcfIsForbiddenForSearch(const uint8_t *board, int idx)
+{
+    if (!board || idx < 0 || idx >= BOARD_CELLS || board[idx] != EMPTY)
+        return -1;
+    if (!hasTwoNearbyBlack(board, idx))
+        return 0;
+    return vcfIsForbiddenPrechecked(board, idx);
 }
 
 extern "C" VCF_KEEPALIVE int vcfAnalyzeForbidden(const uint8_t *board,
