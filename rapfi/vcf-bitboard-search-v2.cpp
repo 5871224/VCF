@@ -64,6 +64,9 @@ static int candidateDirectionScoreSelfTest()
     // stone contributes to four overlapping windows or blocks all four.
     board.fill(EMPTY);
     position.load(board.data(), BLACK);
+    if (singleOrderScore(position, CENTER, BLACK, CENTER + 2 * BOARD_SIZE + 3) != 31
+        || singleOrderScore(position, 0, WHITE, BOARD_CELLS - 1) != 3)
+        return 8;
     if (windowScore(position, CENTER, BLACK) != 20)
         return 5;
     board[CENTER + 1] = BLACK;

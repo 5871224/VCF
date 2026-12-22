@@ -17,3 +17,6 @@ extern "C" int vcfAnalyzeForbidden(const uint8_t *board, int idx, int rule,
 
 // Internal boolean-only path after a proven safe search prefilter. -1 invalid.
 extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx);
+
+// Internal Renju black legality check with nearby-stone prefilter.
+int vcfIsForbiddenForSearch(const uint8_t *board, int idx);
