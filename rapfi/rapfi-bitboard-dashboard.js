@@ -18,7 +18,7 @@
 
   try {
     simplifyCheck.checked = localStorage.getItem("vcf_simplify_route") === "1";
-    distanceCheck.checked = localStorage.getItem("vcf_distance_limited") !== "0";
+    distanceCheck.checked = localStorage.getItem("vcf_distance_limited") === "1";
     pruningSelect.value = localStorage.getItem("vcf_multi_pruning") === "strict" ? "strict" : "fast";
     const storedAddMode = localStorage.getItem("vcf_add_search_mode");
     addModeSelect.value = storedAddMode === "shortest" || storedAddMode === "shortest-one"
@@ -190,7 +190,6 @@
           (attempt.paused ? "，已暫停" : attempt.found ? "，找到 VCF" : "，未找到"))),
       ] : []),
       "狀態：" + (info.paused ? "已暫停，可繼續搜尋" : info.manualStopped ? "手動中止，未完整搜尋" : info.aborted ? "達搜尋限制，未完整搜尋" : info.vcfCount ? "找到 VCF" : "完整搜尋，未找到 VCF"),
-      ...(info.lazyWorkers ? ["搜尋執行緒：" + info.lazyWorkers + (info.lazyShared ? "（共用同型表）" : "（獨立同型表）") + "，以下為回傳執行緒統計"] : []),
       "統計節點：" + format(d.countedNodes) + " / 引擎回報：" + format(info.nodeCount),
       "耗時：" + ((Number(info.elapsedMs) || 0) / 1000).toFixed(3) + " 秒；每秒節點：" + format(info.nodesPerSecond),
       "同型表容量：2^" + d.ttExponent + " = " + format(2 ** d.ttExponent) + " 筆",

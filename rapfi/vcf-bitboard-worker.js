@@ -245,22 +245,14 @@ async function findVCF(param) {
       const stageBudget = totalNodeLimit ? Math.min(budget, remainingNodes()) : budget;
       if (!stageBudget) break;
       stageName = "距離試探 " + (phase + 1);
-      moduleInstance["lazyLane"] = param.lazyLane || 0;
-      moduleInstance["lazyTable"] = param.lazyTable || null;
-      moduleInstance["lazyGeneration"] = (param.lazyEpoch || 0) + phase;
-      try {
-        count = await findDistance(
+      count = await findDistance(
         ptr.board, searchColor, searchRules, simplify ? 1 : 0, phase,
         maxDepth, stageBudget, ptr.moves, ptr.lengths, MAX_ROUTE_PLY, ptr.stats,
       );
-      } finally {
-        moduleInstance["lazyTable"] = null;
-        moduleInstance["lazyLane"] = 0;
-      }
       accumulate("距離試探 " + (phase + 1), count);
       if (count > 0 || await checkStageStop()) break;
     }
-    if (count === 0 && !param.lazyLane && !stopRequested() && remainingNodes() > 0) {
+    if (count === 0 && !stopRequested() && remainingNodes() > 0) {
       stageName = "原始完整 DFS";
       count = await findModeV3(
         ptr.board, searchColor, searchRules, 0, simplify ? 1 : 0,
@@ -336,7 +328,6 @@ async function findVCF(param) {
   return {
     ...(combinedStats || readStats()),
     ...(count === 0 && stopRequested() ? { aborted: true, manualStopped: true } : {}),
-    ...(param.lazyLane ? { lazyLane: param.lazyLane } : {}),
     vcfCount: count,
     winMoves,
     searchMode: mode === 2 ? "shortest" : mode === 1 ? "multi" : "single",

@@ -1064,106 +1064,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
   } catch (_) {}
 })();
 </script>
-<style>
-#vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-preview svg { touch-action: pan-y pinch-zoom; cursor: pointer; }
-#vcf-app-shell #vcf-record-title-wrap {margin:0 auto 6px;max-width:520px}
-#vcf-app-shell #vcf-record-navigation-actions {
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:4px;
-}
-#vcf-app-shell #vcf-record-navigation-actions button {
-  width:100%;
-  padding:8px;
-  height:46px;
-  border-radius:8px;
-  border-color:#ddd;
-  background:#f8f9fa;
-}
-#vcf-app-shell #vcf-record-navigation-actions button:hover:enabled {background:#e9ecef}
-#vcf-app-shell #vcf-record-navigation-actions button.is-active {
-  background:#a6f5d3!important;
-  border-color:#228462!important;
-  box-shadow:none;
-}
-#vcf-app-shell #vcf-record-navigation-actions img {max-width:28px}
-#vcf-app-shell #vcf-record-navigation {margin-top:6px;padding:6px}
-#vcf-app-shell #vcf-tab-panel-calculation > #status {margin:0 0 10px}
-#vcf-workspace-mode #mode-switch {display:flex;padding:3px;border-radius:10px;background:#e6f1ed}
-#vcf-workspace-mode #mode-switch button {border:0;background:none;color:#30574d;font-size:15px;font-weight:700;padding:6px 20px}
-#vcf-workspace-mode #mode-switch [aria-pressed=true] {background:#106348;color:#fff}
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes stone-bounce {
-    0%   { transform:scale(1.4) }
-    50%  { transform:scale(.8) }
-    75%  { transform:scale(1.1) }
-    100% { transform:scale(1) }
-  }
-  #board-svg .stone-placed {
-    transform-box:fill-box;
-    transform-origin:center;
-    animation:stone-bounce 400ms ease-out;
-  }
-}
-#move-strip {
-  display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
-  max-width:546px;margin:7px auto 0;border-radius:10px;overflow:hidden;
-  background:#dbece5;border:1px solid #bad7cb;
-}
-#answer-tools:not([hidden]) {display:flex;align-items:center;gap:6px;max-width:546px;margin:6px auto 0;color:#893900;font-size:14px;font-weight:bold}
-#answer-tools select {min-width:0;flex:1}
-#answer-tools button {margin-left:auto}
-#answer-tools :is(select,button) {background:#fff6e9;color:#853900;border:1px solid #e59446;padding:6px;border-radius:7px}
-#answer-tools:not([hidden]) + #move-strip {background:#ffdfb7;border-color:#ec964d}
-#answer-tools:not([hidden]) + #move-strip button {background:#ffb667;color:#743000}
-#answer-tools:not([hidden]) + #move-strip button:disabled {color:#ba8557;background:#ffeacf}
-#answer-tools:not([hidden]) + #move-strip button:enabled:hover {background:#ffa23e}
-#answer-tools:not([hidden]) + #move-strip #move-track {background-image:linear-gradient(#e8984c,#e8984c)}
-#board-svg[inert] {pointer-events:none}
-#move-strip button {
-  display:grid;place-items:center;padding:0;border:0;border-radius:0;
-  color:#124c3a;background:#ecf6f1;touch-action:manipulation;
-}
-#move-strip button:hover:enabled {background:#c3ead9}
-#move-strip button:disabled {color:#8ba69d;opacity:1;cursor:default}
-#move-strip button::before {
-  content:"";width:10px;height:10px;border:solid currentColor;border-width:0 3px 3px 0;
-  transform:rotate(135deg);margin-left:5px;
-}
-#move-strip #move-forward::before {transform:rotate(-45deg);margin:0 5px 0 0}
-#move-strip :focus-visible {outline:2px solid #106348;outline-offset:-3px}
-#move-track {
-  position:relative;overflow:hidden;height:56px;user-select:none;
-  touch-action:pan-y pinch-zoom;cursor:grab;background:linear-gradient(#a5c8b9,#a5c8b9) center/100% 1px no-repeat;
-}
-#move-track:active {cursor:grabbing}
-#move-track::before,#move-track::after {
-  content:"";position:absolute;left:50%;transform:translateX(-50%);z-index:1;pointer-events:none;
-}
-#move-track::before {
-  top:0;border:6px solid transparent;border-top:7px solid #ce520e;
-}
-#move-track::after {
-  top:50%;transform:translate(-50%,-50%);width:34px;height:34px;
-  border-radius:50%;border:2px solid #de600d;box-shadow:0 0 0 1px #fff;
-}
-#vcf-record-hand-layer text {font-family:Arial,sans-serif;font-size:20px}
-#vcf-record-hand-layer text[font-size="8"] {font-size:15px}
-#move-stones {
-  position:absolute;left:50%;top:50%;display:flex;align-items:center;
-  pointer-events:none;transition:transform 150ms ease-out;
-}
-#move-stones span {
-  flex:none;display:grid;place-items:center;width:30px;height:30px;margin:0 5px;
-  border-radius:50%;font:bold 13px Arial,sans-serif;box-shadow:0 1px 3px #143a2e38;
-  background:#17221f;color:white;border:1px solid #111;
-}
-#move-stones [data-side="2"] {background:#fff;color:#17221f;border-color:#83918d}
-#move-stones span.has-branches {
-  border:2px solid #1264eb;
-  box-shadow:0 0 0 1px #1264eb;
-}
-@media(prefers-reduced-motion:reduce){#move-stones{transition:none}}
-</style>
 </head>
 <body>
 <script>document.addEventListener('dblclick', event => event.preventDefault(), { passive: false });</script>
@@ -1193,11 +1093,10 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
   <div id="vcf-workspace-mode-slot" class="vcf-workspace-mode-slot">
     <section id="vcf-workspace-mode" aria-label="工作模式">
       <div class="vcf-workspace-mode-row">
-        <span hidden data-mode-badge>尚未選擇</span>
-        <div id="mode-switch" role="group" aria-label="工作模式">
-          <button type="button" data-switch="record" aria-pressed="false">打譜</button>
-          <button type="button" data-switch="puzzle" aria-pressed="false">題目</button>
-        </div>
+        <span class="vcf-workspace-mode-title">工作模式</span>
+        <span class="vcf-workspace-mode-badge" data-mode-badge>尚未選擇</span>
+        <button type="button" data-new-mode="record">新增打譜</button>
+        <button type="button" data-new-mode="puzzle">新增題目</button>
         <label><input id="vcf-show-record-navigation" type="checkbox" checked aria-controls="vcf-record-navigation"> 棋譜導覽</label>
         <span class="vcf-workspace-format" data-format>請先選擇模式</span>
       </div>
@@ -1245,20 +1144,9 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
       <circle cx="396" cy="396" r="3" fill="#333"/>
         </svg>
       </div>
-      <div id="answer-tools" hidden>
-        <span>VCF · 唯讀</span>
-        <select id="answer-group" aria-label="切換 VCF 解答" hidden></select>
-        <button type="button" id="answer-exit">回棋譜</button>
-      </div>
-      <div id="move-strip" role="group" aria-label="手順">
-        <button type="button" id="move-back" aria-label="上一步" title="上一步" disabled></button>
-        <div id="move-track" role="slider" tabindex="0" aria-label="目前手數" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
-          <div id="move-stones" aria-hidden="true"></div>
-        </div>
-        <button type="button" id="move-forward" aria-label="下一步" title="下一步" disabled></button>
-      </div>
+      <div id="status" role="status">引擎初始化中...</div>
       <section id="vcf-record-navigation" class="vcf-record-navigation">
-        <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>使用棋盤下方的橘色橫條瀏覽 VCF 解答。</span></div>
+        <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>只控制棋譜本身；VCF 計算結果由下方「展示計算」另外控制。</span></div>
         <div id="vcf-record-navigation-actions" class="vcf-record-navigation-actions">
           <button id="btn-vcf-step-prev" type="button" class="vcf-record-icon-button" title="前一手" aria-label="前一手"><img src="rapfi/record-svg/arrow_left.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-vcf-step-next" type="button" class="vcf-record-icon-button" title="次一手" aria-label="次一手"><img src="rapfi/record-svg/arrow_right.svg" alt="" draggable="false" width="28" height="28"></button>
@@ -1323,7 +1211,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         <button id="vcf-tab-import" type="button" class="vcf-tab" data-tab="import" role="tab" aria-controls="vcf-tab-panel-import" aria-selected="false" tabindex="-1">圖片匯入</button>
         <button id="vcf-tab-benchmark" type="button" class="vcf-tab" data-tab="benchmark" role="tab" aria-controls="vcf-tab-panel-benchmark" aria-selected="false" tabindex="-1">VCF 測速</button>
       </div>
-      <section id="vcf-tab-panel-calculation" class="vcf-tab-panel vcf-calc-panel" role="tabpanel" aria-labelledby="vcf-tab-calculation"><div id="status" role="status">引擎初始化中...</div>
+      <section id="vcf-tab-panel-calculation" class="vcf-tab-panel vcf-calc-panel" role="tabpanel" aria-labelledby="vcf-tab-calculation">
         <section class="vcf-section"><h3 class="vcf-section-title">棋盤操作</h3><div class="vcf-actions vcf-cols-4"><button id="btn-stop" class="vcf-danger-action" disabled>停止</button><button id="btn-continue">繼續搜尋</button><button id="btn-clear-vcf" class="vcf-muted-action">清除標記</button><button id="btn-clear" class="vcf-muted-action">清空棋盤</button></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">分析</h3><div class="vcf-inline"><div id="analysis-box">分析色：<label><input type="radio" name="acolor" value="1" checked> 黑</label><label><input type="radio" name="acolor" value="2"> 白</label></div><label class="vcf-rule-select-label">規則 <select id="vcf-rule-select" aria-label="VCF 計算規則"><option value="2">有禁</option><option value="1">無禁</option><option value="0">自由</option></select></label><label id="show-forbidden-label"><input id="show-forbidden" type="checkbox"> 顯示禁手</label></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">VCF 搜尋</h3>
@@ -1375,8 +1263,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 <label class="vcf-option-check" title="同一盤面若有直接連五或活四勝法，只保留全部終局候選，不再搜尋其他死四延伸；快速與嚴格剪枝都適用。"><input id="vcf-stop-after-open-four" type="checkbox">活四不搜後續</label>
 <label id="vcf-same-type-trim-live-four-label" title="勾選：最後以活四取勝時，同型比較只取到活四前一手；未勾選：把活四落子也納入同型比較。"><input id="vcf-same-type-trim-live-four" type="checkbox" checked>同型-活四取前一手</label>
 </div></div>
-      <!-- BD1 binds its playback handlers here. Only the board strip is visible. -->
-      <div hidden>
       <section id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden>
         <div class="vcf-calculation-group-row"><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
         <div id="vcf-calculation-navigation-actions" class="vcf-calculation-navigation-actions">
@@ -1386,7 +1272,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
           <button id="btn-vcf-calc-step-next" type="button" disabled>計算下一步</button>
         </div>
       </section>
-      </div>
         </section>
         <section class="vcf-section"><h3 class="vcf-section-title">防守</h3><div class="vcf-actions vcf-cols-2"><button id="btn-block-vcf" disabled>單一路線防守</button><button id="btn-block-vcf-all">全部路線防守</button></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">延伸搜尋</h3><div class="vcf-actions vcf-cols-4"><button id="btn-level3">VCT 選點</button><button id="btn-add-black">補黑找 VCF</button><button id="btn-add-white">補白找 VCF</button><label class="vcf-option-select">
@@ -1590,8 +1475,8 @@ for (const tab of document.querySelectorAll(".vcf-tab")) {
   if (entryName.includes(".")) return;
 
   window.__vcfRootBitboardWorkbench = true;
-  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261223-lazy-smp-1"><\/script>');
-  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261223-lazy-smp-1"><\/script>');
+  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261222-vcf-gcb-i8"><\/script>');
+  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261222-vcf-gcb-i8"><\/script>');
 })();
 </script>
 <script>
@@ -1862,31 +1747,10 @@ engine._initP
     return row * SIZE + col;
   }
 
-  // BD1 redraws the full SVG before notifying us of the source of the change.
-  let addedStone = -1;
-  window.addEventListener("vcf-board-changed", ({detail}) => {
-    const index = addedStone;
-    addedStone = -1;
-    // Both directions highlight the last move of the resulting line.
-    if (detail.source === "record-navigation") {
-      const {history, basePly} = window.VCFWorkbenchRecord.snapshot();
-      if (history.length > basePly) {
-        stoneEls[history.at(-1).index]?.classList.add("stone-placed");
-      }
-      return;
-    }
-    if (index >= 0 && (detail.source === "manual" || detail.source === "puzzle-setup")) {
-      stoneEls[index]?.classList.add("stone-placed");
-    }
-  });
-
   function renderBoard(arr, next = 1) {
-    addedStone = -1;
     const source = arr && typeof arr.length === "number" ? arr : [];
     for (let i = 0; i < 225; i++) {
-      const stone = Number(source[i]);
-      if (!board[i] && (stone === 1 || stone === 2)) addedStone = i;
-      board[i] = stone === 1 || stone === 2 ? stone : 0;
+      board[i] = Number(source[i]) === 1 ? 1 : Number(source[i]) === 2 ? 2 : 0;
       drawStone(i);
     }
     nextColor = next === 2 ? 2 : 1;
@@ -1980,13 +1844,7 @@ engine._initP
   let displayRoute = [];
   let displayColor = 1;
   let displayPly = 0;
-  let fullRoute = [];
-  let offset = 0;
-  vcfLayer.id = "answer-overlay";
   function renderVCFRoute() {
-    window.dispatchEvent(new CustomEvent("5db-playback", {
-      detail:{moves:fullRoute, ply:displayPly, color:displayColor, offset}
-    }));
     while (vcfLayer.firstChild) vcfLayer.firstChild.remove();
     for (let i = 0; i < displayPly; i++) {
       const idx = displayRoute[i];
@@ -2001,17 +1859,16 @@ engine._initP
       t.setAttribute("x", cx); t.setAttribute("y", cy);
       t.setAttribute("text-anchor", "middle");
       t.setAttribute("dominant-baseline", "central");
-      t.setAttribute("font-family", "Arial,sans-serif");
-      t.setAttribute("font-size", offset + i + 1 >= 100 ? 15 : 20);
+      t.setAttribute("font-size", CELL * 0.38);
       t.setAttribute("font-weight", "bold");
       t.setAttribute("fill", color===1?"#fff":"#000");
-      t.textContent = offset + i + 1;
+      t.textContent = i + 1;
       g.appendChild(t);
     }
   }
 
   window._clearVCF = () => {
-    fullRoute = displayRoute = [];
+    displayRoute = [];
     displayPly = 0;
     renderVCFRoute();
   };
@@ -2019,11 +1876,6 @@ engine._initP
     displayRoute = Array.from(moves || [], Number)
       .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < SIZE * SIZE);
     displayColor = firstColor === 2 ? 2 : 1;
-    // BD1 supplies only the visible prefix for grouped playback, even at ply zero.
-    fullRoute = vcfGroups?.[vcfGroupIdx] || displayRoute;
-    const snapshot = window.VCFWorkbenchRecord?.snapshot();
-    const played = snapshot ? snapshot.history.length - (snapshot.basePly || 0) : 0;
-    offset = Math.max(0, played - Number(document.getElementById("vcf-record-number-reduce-value").value || 0));
     displayPly = displayRoute.length;
     renderVCFRoute();
   };
@@ -4799,10 +4651,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <!-- VCF 題目產生器：固定載入順序，不再由功能檔動態插入腳本 -->
 <script src="emoji/emoji.js"></script>
 <script src="eval/EvaluatorJScript.js"></script>
-<script src="eval/EvaluatorCore.js?v=20261223-lazy-smp-1"></script>
+<script src="eval/EvaluatorCore.js?v=20261222-vcf-gcb-i8"></script>
 <script src="eval/Evaluator.js"></script>
 <script src="rapfi/vcf-bitboard-generator-compat.js"></script>
-<script src="makevcf-generator-core.js?v=20261223-lazy-smp-1"></script>
+<script src="makevcf-generator-core.js?v=20261222-vcf-gcb-i8"></script>
 <script src="makevcf-generator-base.js"></script>
 <script src="makevcf-generator-layer.js"></script>
 <script src="makevcf-generator-validate.js"></script>
@@ -4816,7 +4668,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
-<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261223-lazy-smp-1"></script>
+<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261222-vcf-gcb-i8"></script>
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
@@ -4824,313 +4676,13 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-layout.js?v=20261217-db-label-byte"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261223-lazy-smp-1"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261222-vcf-gcb-i8"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
-<script src="rapfi/vcf-record-tools.js?v=20261223-strip"></script>
+<script src="rapfi/vcf-record-tools.js?v=20261217-multi-text"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
 <!-- 根工作台不啟動舊的優化搜尋覆寫 -->
 <script src="makevcf-optimized-search-v2.js"></script>
 
-<script>
-(async function bindModeSwitch() {
-  const record = window.VCFWorkbenchRecord;
-  const buttons = [...document.querySelectorAll('#mode-switch button')];
-  const draft = mode => 'bd1-workspace-draft:' + mode;
-  let switching = false;
-
-  function sync() {
-    const {mode} = record.workspace();
-    for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(mode === button.dataset.switch));
-    }
-  }
-
-  async function switchTo(mode) {
-    const current = record.workspace().mode;
-    if (switching || current === mode) return;
-    switching = true;
-    try {
-      const saved = localStorage.getItem(draft(mode));
-      const doc = saved && JSON.parse(saved);
-      if (doc) {
-        FiveDB.validate(doc);
-        if (doc.mode !== mode) throw new Error('草稿模式不符');
-      }
-      if (current) {
-        localStorage.setItem(draft(current), JSON.stringify(record.export5DBDocument()));
-      }
-      const ok = doc
-        ? await record.import5DBDocument(doc, {preserveMarks:true})
-        : record.startWorkspace(mode);
-      if (!ok) throw new Error('工作區尚未就緒');
-      localStorage.removeItem(draft(mode));
-    } catch (error) {
-      window.alert('無法切換模式，請檢查草稿及瀏覽器儲存空間。' + error.message);
-    } finally {
-      switching = false;
-      sync();
-    }
-  }
-
-  await record.ensureActive();
-  window.addEventListener('vcf-workspace-mode-changed', sync);
-  for (const button of buttons) {
-    button.addEventListener('click', () => switchTo(button.dataset.switch));
-  }
-  if (!record.workspace().mode) await switchTo('record');
-  sync();
-})();
-</script>
-<script>
-(async function installMoveStrip() {
-  const record = window.VCFWorkbenchRecord;
-  const track = document.getElementById("move-track");
-  const stones = document.getElementById("move-stones");
-  const back = document.getElementById("move-back");
-  const forward = document.getElementById("move-forward");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const pitch = 40;
-  let route = [];
-  let current = 0;
-  let reset = true;
-
-  // Remember which continuation was visited at each fork. BD1 remains the
-  // sole owner of the board and resolves the actual next move on every step.
-  const choices = new Map();
-  window.addEventListener("vcf-workspace-mode-changed", () => {
-    choices.clear();
-    reset = true;
-  });
-
-  const tools = document.getElementById("answer-tools");
-  const selector = document.getElementById("answer-group");
-  const calcSelect = document.getElementById("vcf-calculation-group-select");
-  let answer = null;
-  document.getElementById("answer-exit").onclick = () => document.getElementById("btn-clear-vcf").click();
-  selector.onchange = () => {
-    calcSelect.value = selector.value;
-    calcSelect.dispatchEvent(new Event("change", {bubbles:true}));
-  };
-  window.addEventListener("5db-playback", ({detail}) => {
-    const active = detail.moves.length > 0;
-    if (!active && !answer) return;
-    if (active !== Boolean(answer)) {
-      stopCoast();
-      drag = null;
-      reset = true;
-      tools.hidden = !active;
-      for (const node of document.querySelectorAll("#board-svg,#vcf-record-navigation,#vcf-record-title,#vcf-record-comment-input")) {
-        node.toggleAttribute("inert", active);
-      }
-    }
-    if (!active) {
-      answer = null;
-      record.invalidate();
-      return;
-    }
-    const sameLine = answer?.moves === detail.moves && answer.offset === detail.offset && answer.color === detail.color;
-    answer = detail;
-    const {moves, ply, color, offset} = detail;
-    if (!sameLine) {
-      selector.hidden = !(vcfGroups?.length > 1);
-      selector.replaceChildren(...(vcfGroups || []).map((line,i) =>
-        new Option("第 " + (i+1) + " 組 · " + line.length + " 手", String(i))));
-      selector.value = String(vcfGroupIdx);
-    }
-    back.disabled = !ply;
-    forward.disabled = ply === moves.length;
-    paint(sameLine ? route : Array.from(moves, (_,i) => ({stone:i%2 ? 3-color : color})), ply, sameLine, 0, offset);
-  });
-
-  function update({detail}) {
-    if (answer) return;
-    const {ply, canPrev, canNext, selectedNextMove} = detail;
-    back.disabled = !canPrev;
-    forward.disabled = !canNext;
-    const {history, basePly} = record.snapshot();
-    let moves = history.slice(basePly);
-    const samePrefix = !reset && moves.every((m,i) => i >= route.length ||
-      (m.index === route[i].index && m.stone === route[i].stone));
-    const sameLine = samePrefix && ply <= route.length &&
-      selectedNextMove === (route[ply]?.index ?? null) && canNext === (route.length > ply) &&
-      (!ply || route[ply-1].branches === detail.nextBranchCount);
-    if (sameLine && current === ply) return;
-
-    let key = "";
-    for (const m of moves) {
-      choices.set(key, m.index);
-      key += "/" + m.index;
-    }
-    if (canNext) choices.set(key, selectedNextMove);
-
-    // Reuse the displayed line during navigation, including inertial scrolling.
-    // A new move at the end cannot introduce a fork on the existing line.
-    if (sameLine) {
-      moves = route;
-    } else if (samePrefix && !canNext && ply === route.length + 1) {
-      route.forEach((m,i) => { moves[i].branches = m.branches; });
-      if (ply > 1) moves[ply-2].branches = 1;
-      moves[ply-1].branches = 0;
-    } else if (ply || canNext) {
-      const doc = record.export5DBDocument();
-      let node = doc.root;
-      doc.currentPath.forEach((branch,i) => {
-        node = node.children[branch];
-        moves[i].branches = node.children.length;
-      });
-      while (node.children.length) {
-        node = node.children.find(child => child.move === choices.get(key)) || node.children[0];
-        moves.push({index:node.move, stone:node.stone, branches:node.children.length});
-        key += "/" + node.move;
-      }
-    }
-
-    paint(moves, ply, sameLine, detail.nextBranchCount, 0);
-  }
-
-  function paint(moves, ply, sameLine, branches, offset) {
-    // Position 0 is empty. Stone 1 sits one pitch to its right.
-    if (!sameLine) {
-      stones.replaceChildren(...moves.map((move,i) => {
-        const item = document.createElement("span");
-        item.dataset.side = move.stone;
-        if (move.branches > 1) item.classList.add("has-branches");
-        item.textContent = offset+i+1;
-        return item;
-      }));
-    }
-    if (reset || Math.abs(current-ply)>1 || reduced.matches) {
-      stones.style.transition = "none";
-    } else {
-      stones.style.removeProperty("transition");
-    }
-    stones.style.transform = 'translate(' + ((0.5-ply)*pitch) + 'px,-50%)';
-    track.setAttribute("aria-valuemax",moves.length);
-    track.setAttribute("aria-valuenow",ply);
-    track.setAttribute("aria-valuetext",ply + " / " + moves.length +
-      (branches > 1 ? "，" + branches + " 個分支" : ""));
-    route = moves;
-    current = ply;
-    reset = false;
-  }
-
-  function step(direction) {
-    if ((direction < 0 ? back : forward).disabled) return;
-    if (answer) {
-      if (vcfGroups?.length) {
-        document.getElementById(direction < 0 ? "btn-vcf-calc-step-prev" : "btn-vcf-calc-step-next").click();
-      } else {
-        const pos = window.VCFOverlayPlayback.step(direction);
-        if (pos) setStatus("VCF 解答 · " + pos.ply + " / " + pos.total);
-      }
-      return;
-    }
-    document.getElementById(direction < 0 ? "btn-vcf-step-prev" : "btn-vcf-step-next").click();
-  }
-  back.onclick = () => step(-1);
-  forward.onclick = () => step(1);
-  track.addEventListener("keydown", event => {
-    const dir = {ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[event.key];
-    if (!dir) return;
-    event.preventDefault();
-    step(dir);
-  });
-
-  let wheel = 0, lastWheel = 0;
-  // Capture above the SVG so BD1's own wheel listener cannot step twice.
-  for (const area of [track,document.querySelector(".vcf-board-wrap")]) area.addEventListener("wheel", event => {
-    if (event.ctrlKey || !event.deltaY || (back.disabled && forward.disabled)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const now = performance.now();
-    if (now-lastWheel > 160 || wheel*event.deltaY < 0) wheel = 0;
-    lastWheel = now;
-    wheel += event.deltaY * (event.deltaMode === 0 ? 1 : 40);
-    if (Math.abs(wheel) >= 35) {
-      step(Math.sign(wheel));
-      wheel = 0;
-    }
-  }, {capture:true,passive:false});
-
-  let drag = null;
-  let coastTimer = 0;
-  function stopCoast() {
-    clearTimeout(coastTimer);
-    coastTimer = 0;
-  }
-  for (const type of ["pointerdown","keydown","wheel","visibilitychange","vcf-workspace-mode-changed"]) {
-    window.addEventListener(type, stopCoast, {capture:true, passive:true});
-  }
-  window.addEventListener("blur", stopCoast);
-
-  // Measure the last part of the swipe so a pause before release cancels momentum.
-  function sample(event) {
-    const points = drag.points;
-    points.push({x:event.clientX, t:event.timeStamp});
-    while (points.length > 1 && event.timeStamp - points[0].t > 110) points.shift();
-  }
-  function coast(velocity) {
-    let speed = Math.abs(velocity); // CSS pixels per millisecond
-    if (speed < 0.55 || reduced.matches) return;
-    // Keep fine control on slow drags and give fast flicks more momentum.
-    speed += Math.max(0, speed - 1) * 0.8;
-    const direction = -Math.sign(velocity);
-    // Exponential drag: the speed drops by one pitch / decay per move.
-    // Schedule each crossing instead of imposing a fixed number of moves.
-    const decay = 190;
-    function schedule() {
-      const nextSpeed = speed - pitch / decay;
-      if (nextSpeed < 0.16 || (direction < 0 ? back : forward).disabled) return;
-      const delay = decay * Math.log(speed / nextSpeed);
-      coastTimer = setTimeout(() => {
-        coastTimer = 0;
-        const before = current;
-        step(direction);
-        if (current !== before + direction) return;
-        speed = nextSpeed;
-        schedule();
-      }, delay);
-    }
-    schedule();
-  }
-  track.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    track.setPointerCapture(event.pointerId);
-    drag = {id:event.pointerId,x:event.clientX,y:event.clientY,active:false,points:[]};
-    sample(event);
-  });
-  function slide(event) {
-    if (!drag || drag.id !== event.pointerId) return;
-    sample(event);
-    const dx = event.clientX - drag.x;
-    if (!drag.active && Math.abs(dx) <= Math.abs(event.clientY-drag.y)) return;
-    const count = Math.floor((Math.abs(dx)+pitch/2)/pitch);
-    if (!count) return;
-    drag.active = true;
-    const direction = -Math.sign(dx);
-    for (let n=0;n<count;n++) step(direction);
-    drag.x -= direction*count*pitch;
-  }
-  track.addEventListener("pointermove",slide);
-  track.addEventListener("pointerup", event => {
-    if (!drag || drag.id !== event.pointerId) return;
-    slide(event);
-    const first = drag.points[0];
-    if (event.pointerType === "touch" && drag.active) {
-      coast((event.clientX - first.x) / Math.max(16,event.timeStamp - first.t));
-    }
-    drag = null;
-  });
-  function cancelDrag(event) {
-    if (drag?.id === event.pointerId) drag = null;
-  }
-  track.addEventListener("pointercancel",cancelDrag);
-  track.addEventListener("lostpointercapture",cancelDrag);
-  await record.ensureActive();
-  window.addEventListener("vcf-record-state-changed",update);
-  record.invalidate();
-})();
-</script>
 </body>
 </html>

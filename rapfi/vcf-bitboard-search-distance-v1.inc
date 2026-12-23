@@ -25,21 +25,6 @@ struct DistanceSearchRunnerV1 {
     int attacker = BLACK;
     int rule = RENJU;
     int phase = 0;
-    int lane = 0;
-    const PairWeights &weights() const {
-        static constexpr PairWeights d({0,1,3,9,0}), e({0,1,5,25,0}),
-                                     f({0,1,2,4,0}), g({0,1,8,64,0});
-        switch (lane > 0 ? 1 + (lane - 1) % 7 : 0) {
-        case 1: return orderG;
-        case 2: return orderC;
-        case 3: return orderB;
-        case 4: return d;
-        case 5: return e;
-        case 6: return f;
-        case 7: return g;
-        default: return phase == 0 ? orderG : phase == 1 ? orderC : orderB;
-        }
-    }
     bool simplify = false;
     SearchContext *ctx = nullptr;
     LegacyTransTable *transTable = nullptr;
@@ -70,7 +55,7 @@ struct DistanceSearchRunnerV1 {
         SingleList &candidates = candidatesByDepth[
             std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
         scanCandidates<false>(position, attacker, rule, forcedPoint, previousAttack,
-                       buildScratch, candidates, weights());
+                       buildScratch, candidates, phase == 0 ? orderG : phase == 1 ? orderC : orderB);
         if (ply == 0) {
             rootCandidates = candidates.count;
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);
@@ -175,9 +160,6 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
     runner.attacker = attacker;
     runner.rule = rule;
     runner.phase = phase;
-#ifdef __EMSCRIPTEN__
-    runner.lane = EM_ASM_INT({ return Module["lazyLane"] | 0; });
-#endif
     runner.simplify = simplify != 0;
     runner.ctx = &ctx;
     runner.candidatesByDepth.resize(size_t(ctx.maxDepth / 2 + 2));

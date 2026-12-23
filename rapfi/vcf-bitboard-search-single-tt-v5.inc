@@ -18,40 +18,6 @@
 #include <unordered_set>
 #include <vector>
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-// Browser workers own separate Wasm heaps. Share only four-way exact entries.
-// A busy bucket is a miss, never a reason to wait or prune.
-EM_JS(int, vcfLazyTableAccess, (int index, const void *key, int write), {
-    var table = Module["lazyTable"];
-    var base = index * 78;
-    if (Atomics.compareExchange(table, base, 0, 1)) return 0;
-    try {
-        var gen = Module["lazyGeneration"];
-        var src = key >>> 2;
-        var free = 0;
-        for (var w = 0; w < 4; ++w) {
-            var pos = base + 2 + 19*w;
-            if (table[pos] !== gen) {
-                if (!free) free = pos;
-                continue;
-            }
-            if (table[pos+17] !== HEAP32[src+16] || table[pos+18] !== HEAP32[src+17]) continue;
-            var j = 0;
-            while (j < 16 && table[pos+1+j] === HEAP32[src+j]) ++j;
-            if (j === 16) return 1;
-        }
-        if (!write) return 0;
-        var target = free || base + 2 + 19*(table[base+1]++ & 3);
-        for (var k = 0; k < 18; ++k) table[target+1+k] = HEAP32[src+k];
-        table[target] = gen;
-        return free ? 2 : 3;
-    } finally {
-        Atomics.store(table, base, 0);
-    }
-});
-#endif
-
 namespace std {
 
 template<class Key, class Hash>
@@ -87,15 +53,8 @@ private:
         uint32_t generation = 0;
         uint64_t replacementCounter = 0;
 
-#ifdef __EMSCRIPTEN__
-        bool shared = false;
-#endif
         void beginSearch()
         {
-#ifdef __EMSCRIPTEN__
-            shared = EM_ASM_INT({ return Module["lazyTable"] ? 1 : 0; });
-            if (shared) { telemetry = {}; return; }
-#endif
             // Allocate lazily: non-search Wasm instances and scan Workers need not
             // reserve a 2^22-entry table at initialization.
             if (slots.empty()) {
@@ -185,16 +144,6 @@ private:
     const_iterator find(const Key &key) const
     {
         size_t i = mixHash(key.hash) & storage.bucketMask;
-#ifdef __EMSCRIPTEN__
-        if (storage.shared) {
-            static_assert(sizeof(Key)==72 && offsetof(Key,hash)==64);
-            static const Bits hit{};
-            storage.telemetry.probes++;
-            if (!vcfLazyTableAccess(int(i), &key, 0)) return nullptr;
-            storage.telemetry.hits++;
-            return &hit;
-        }
-#endif
         auto &b = storage.slots[i];
         storage.telemetry.probes++;
         for (size_t w = 0; w < WAY_COUNT; w++)
@@ -207,14 +156,6 @@ private:
     void insert(const Key &key)
     {
         size_t i = mixHash(key.hash) & storage.bucketMask;
-#ifdef __EMSCRIPTEN__
-        if (storage.shared) {
-            const int status = vcfLazyTableAccess(int(i), &key, 1);
-            storage.telemetry.writes += status >= 2;
-            storage.telemetry.replacements += status == 3;
-            return;
-        }
-#endif
         auto &b = storage.slots[i];
         for (size_t w = 0; w < WAY_COUNT; w++) {
             if (exactMatch(b, i, w, key))

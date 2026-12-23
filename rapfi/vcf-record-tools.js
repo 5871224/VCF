@@ -466,7 +466,6 @@
     const workspace = record.workspace() || {};
     const occupied = Number(record.currentBoard()[index]) !== 0;
     const setup = workspace.mode === "puzzle" && workspace.puzzlePhase === "setup";
-    if (occupied && workspace.mode === "record") return;
     const updated = setup
       ? record.placePuzzleSetupStone(index, occupied ? 0 : color)
       : occupied
@@ -483,7 +482,7 @@
     if (!workspace.mode) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      status("請先選擇打譜或題目");
+      status("請先選擇新增打譜或新增題目");
       return;
     }
     if (workspace.mode === "puzzle" && workspace.puzzlePhase === "setup") {
@@ -507,16 +506,16 @@
     if (point.index >= 0) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      // The workbench derives the next color from the
+      // In puzzle answers the workbench derives the next color from the
       // chosen attacker and the current 5DB branch, including after undo.
-      placeByMouse(point.index, 0);
+      placeByMouse(point.index, workspace.mode === "puzzle" ? 0 : 1);
     }
   }, true);
 
   function handleSecondaryBoardAction(point) {
     const workspace = global.VCFWorkbenchRecord?.workspace?.() || {};
     if (!workspace.mode) {
-      status("請先選擇打譜或題目");
+      status("請先選擇新增打譜或新增題目");
       return;
     }
     if (workspace.mode === "puzzle" && workspace.puzzlePhase === "setup") {
@@ -527,7 +526,7 @@
       removeMarker(point.index);
       return;
     }
-    if (state.editMode && workspace.mode === "puzzle" && point.index >= 0) {
+    if (state.editMode && point.index >= 0) {
       placeByMouse(point.index, 2);
       return;
     }
@@ -559,7 +558,7 @@
     const puzzleAnswer = workspace.mode === "puzzle" && workspace.puzzlePhase !== "setup";
     status(state.editMode
       ? (puzzleAnswer ? "解答編輯：左鍵依手順黑白交替、右鍵白子、再點已有手順棋子清除"
-        : workspace.mode === "record" ? "打譜模式：左鍵黑白交替，右鍵回上一步。" : "擺題模式：左鍵黑子、右鍵白子、再點已有棋子清除")
+        : "編輯模式：左鍵黑子、右鍵白子、再點已有棋子清除")
       : "瀏覽模式：左鍵次一手，右鍵前一手");
   });
 
