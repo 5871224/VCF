@@ -82,7 +82,7 @@ lacks("builder",["vcf-rapfi-db"]);
 lacks("deploy",["vcf-rapfi-db", "Rapfi DB bridge"]);
 has("recordTools",['board.addEventListener("pointerdown"',
   'board.addEventListener("contextmenu"', '!global.PointerEvent || event.pointerType === "touch"',
-  'placeByMouse(point.index, workspace.mode === "puzzle" ? 0 : 1)',
+  'placeByMouse(point.index, 0)',
   'placeByMouse(point.index, 2)', 'placeByMouse(point.index, 1)']);
 lacks("recordTools", ["passCorner", "appendPass", "左下角可 PASS"]);
 lacks("header", ["appendPass"]);
@@ -134,7 +134,7 @@ assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
 assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261218-export-dialog")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261217-multi-text"),
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261223-strip"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
 has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);
@@ -440,3 +440,6 @@ for (const [mode, corners, visible] of [
 }
 
 console.log("5DB workbench and deployment integration contract passed");
+
+has("html", ['id="move-strip"', 'id="answer-group"', 'id="answer-exit"', 'id="mode-switch"', 'stone-bounce', 'pan-y pinch-zoom', 'window.VCFOverlayPlayback.step(direction)']);
+has("recordTools", ['if (occupied && workspace.mode === "record") return;', 'workspace.mode === "puzzle" && point.index >= 0']);
