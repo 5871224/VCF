@@ -689,7 +689,7 @@
     if (!record) return;
     await load(Number(record.id));
     const name = record.file_name || record.title || "棋譜-" + record.id;
-    status("已載入「" + name + ".5db」，可編輯後按「儲存變更」。");
+    status("");
     dialog.close();
   }
   async function downloadSelectedRecords(dialog) {
