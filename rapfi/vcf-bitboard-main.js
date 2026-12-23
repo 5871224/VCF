@@ -218,7 +218,8 @@
     constructor() {
       this.rules = normalizeRules(2);
       this.main = new RpcWorker();
-      // 單次 VCF 只使用 main；批次掃點第一次呼叫時才建立 Worker 池，
+      this.helpers = [];
+      // 批次掃點第一次呼叫時才建立 Worker 池，
       // 避免頁面啟動時無條件載入最多 8 份 Wasm 引擎。
       this.pool = [];
       this.poolReady = null;
@@ -389,12 +390,78 @@
       return true;
     }
 
+    async fastSingle(data) {
+      const available = Math.max(1, Math.floor(Number(navigator.hardwareConcurrency) || 1));
+      const limit = Math.min(available, 6);
+      if (limit === 1 || this.race || data.totalNodeLimit)
+        return this.main.call("findVCF", data);
+      const race = this.race = { active: true, count: 1 };
+      clearTimeout(this.retire);
+      let shared = null;
+      if (global.crossOriginIsolated && typeof SharedArrayBuffer === "function") {
+        try {
+          const words = 78 * (1 << ((data.ttExponent || 20) - 2));
+          if (this.shared?.length !== words) this.shared = new Int32Array(new SharedArrayBuffer(words * 4));
+          this.sequence = (this.sequence || 0) + 4;
+          if (this.sequence >= 0x7ffffffc) { this.shared.fill(0); this.sequence = 4; }
+          shared = this.shared;
+        } catch (_) { this.shared = null; }
+      }
+      const args = { ...data, lazyTable: shared, lazyEpoch: this.sequence };
+      const primary = this.main.call("findVCF", args);
+      const tasks = [primary];
+      try {
+        for (let i = 1; i < limit; i++) {
+          let helper;
+          try { helper = this.helpers[i] ||= new RpcWorker({ runSmokeCheck: false }); }
+          catch (_) { break; }
+          tasks.push(helper.ready.then(() => {
+            if (!race.active || helper.pending.size) return null;
+            race.count++;
+            return helper.callRaw("findVCF", {
+              ...args, lazyLane: i, cooperativePause: false, pauseToken: null,
+              ttExponent: shared ? data.ttExponent : 18,
+            });
+          }).then(result => race.active && result?.winMoves?.length ? result : primary,
+            () => {
+              if (this.helpers[i] === helper) {
+                helper.terminate();
+                delete this.helpers[i];
+              }
+              return primary;
+            }));
+        }
+        const result = await Promise.race(tasks);
+        if (result?.lazyLane) this.main.requestStopSingle();
+        return { ...result, lazyWorkers: race.count, lazyShared: Boolean(shared) };
+      } finally {
+        this.stopHelpers();
+        this.race = null;
+        this.retire = setTimeout(() => {
+          this.helpers.forEach(worker => worker.terminate());
+          this.helpers = [];
+          this.shared = null;
+        }, 60000);
+      }
+    }
+
+    stopHelpers() {
+      if (!this.race) return;
+      this.race.active = false;
+      this.helpers.forEach(worker => worker.requestStopSingle());
+    }
+
     async send(cmd, param = {}) {
       const requested = resolveRequest(cmd, param);
       const normalized = cmd === "setGameRules" ? requested : withConfiguredMaxNode(requested);
       switch (cmd) {
         case "setGameRules": return this.broadcastRules(normalizeRules(normalized.rules));
-        case "findVCF": return this.main.call("findVCF", { ...normalized, rules: this.rules });
+        case "findVCF": {
+          const data = { ...normalized, rules: this.rules };
+          if (data.mode === "single" && data.cooperativePause && data.distanceLimited)
+            return this.fastSingle(data);
+          return this.main.call("findVCF", data);
+        }
         case "isVCF": {
           const result = await this.main.call("isVCF", {
             arr: normalized.arr,
@@ -452,6 +519,9 @@ return {
     async cancel() {
       if (this.cancelPromise) return this.cancelPromise;
       this.cancelPromise = (async () => {
+        this.stopHelpers();
+        this.helpers.forEach(worker => worker.terminate());
+        this.helpers = [];
         this.main.terminate();
         this.pool.forEach(worker => worker.terminate());
         this.main = new RpcWorker();
@@ -476,8 +546,8 @@ return {
     workerCount: desiredWorkers,
     send: (cmd, param) => service.send(cmd, param),
     cancel: () => service.cancel(),
-    stopSingle: () => service.main.requestStopSingle(),
-    pauseSingle: () => service.main.controlPause("pauseSingle"),
+    stopSingle: () => (service.stopHelpers(), service.main.requestStopSingle()),
+    pauseSingle: () => (service.stopHelpers(), service.main.controlPause("pauseSingle")),
     resumeSingle: token => service.main.controlPause("resumeSingle", token),
     discardPausedSingle: token => service.main.discardPausedSingle(token),
     poolGetLevelPoints: param => service.poolGetLevelPoints(param),
