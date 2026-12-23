@@ -236,6 +236,7 @@ jobs:
         run: |
           import ftplib, json, os, posixpath
           from pathlib import Path
+          from tools.deploy_isolation import publish_isolation, verify_bd1_isolation
 
           def clean(value):
               return (value or '').strip('\r\n ').strip()
@@ -311,6 +312,7 @@ jobs:
                   print(f'Obsolete BD1 file absent or inaccessible: {rel}')
 
           ftp.cwd(target_dir)
+          publish_isolation(ftp, lambda: verify_bd1_isolation(local_root, vcf_sha))
           with deployment_file.open('rb') as fh:
               ftp.storbinary('STOR deployment.json', fh)
 
