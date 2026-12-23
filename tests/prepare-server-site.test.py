@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+import ftplib
 import subprocess
 import sys
 import tempfile
@@ -50,3 +51,36 @@ with tempfile.TemporaryDirectory() as raw_temp:
         raise AssertionError("5DB private cloud API was not copied")
 
 print("Server site preparation test passed")
+
+# Shared-memory policy must be scoped, idempotent and safe to roll back.
+sys.path.insert(0, str(ROOT))
+from tools.deploy_isolation import BLOCK, BEGIN, END, merge_rules, publish_isolation
+
+class FakeFTP:
+    def __init__(self, data): self.data = data
+    def retrbinary(self, command, callback):
+        if self.data is None: raise ftplib.error_perm("550 No such file or directory")
+        callback(self.data)
+    def storbinary(self, command, file): self.data = file.read()
+    def delete(self, name): self.data = None
+
+original = b"# Existing FTP-managed settings\r\nAddType application/wasm .wasm\r\n"
+assert merge_rules(original) == original + BLOCK
+assert merge_rules(merge_rules(original)) == merge_rules(original)
+assert b'Document-Isolation-Policy "isolate-and-credentialless"' in BLOCK
+assert b'vcf-bitboard-worker' in BLOCK
+assert b'Cross-Origin-Opener-Policy' not in BLOCK
+for malformed in (BEGIN, END, END + BEGIN, BEGIN + BEGIN + END):
+    try: merge_rules(malformed)
+    except ValueError: pass
+    else: raise AssertionError("Malformed isolation block must be rejected")
+for data in (None, original):
+    ftp = FakeFTP(data)
+    def fail(): raise RuntimeError("Header missing")
+    try: publish_isolation(ftp, fail)
+    except RuntimeError: pass
+    else: raise AssertionError("Header verification failure must be propagated")
+    assert ftp.data == data
+    publish_isolation(ftp, lambda: None)
+    assert ftp.data == merge_rules(data or b"")
+print("BD1 isolation policy preservation and rollback tests passed")
