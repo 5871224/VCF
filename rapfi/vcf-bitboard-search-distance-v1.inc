@@ -27,13 +27,16 @@ struct DistanceSearchRunnerV1 {
     int phase = 0;
     int lane = 0;
     const PairWeights &weights() const {
-        static constexpr PairWeights d({0,1,3,9,0}), e({0,1,5,25,0});
-        switch (lane) {
+        static constexpr PairWeights d({0,1,3,9,0}), e({0,1,5,25,0}),
+                                     f({0,1,2,4,0}), g({0,1,8,64,0});
+        switch (lane > 0 ? 1 + (lane - 1) % 7 : 0) {
         case 1: return orderG;
         case 2: return orderC;
         case 3: return orderB;
         case 4: return d;
         case 5: return e;
+        case 6: return f;
+        case 7: return g;
         default: return phase == 0 ? orderG : phase == 1 ? orderC : orderB;
         }
     }

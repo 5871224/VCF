@@ -392,7 +392,7 @@
 
     async fastSingle(data) {
       const available = Math.max(1, Math.floor(Number(navigator.hardwareConcurrency) || 1));
-      const limit = Math.min(available, 6);
+      const limit = available;
       if (limit === 1 || this.race || data.totalNodeLimit)
         return this.main.call("findVCF", data);
       const race = this.race = { active: true, count: 1 };
