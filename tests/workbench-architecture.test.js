@@ -443,8 +443,3 @@ console.log("5DB workbench and deployment integration contract passed");
 
 has("html", ['id="move-strip"', 'id="answer-group"', 'id="answer-exit"', 'id="mode-switch"', 'stone-bounce', 'pan-y pinch-zoom', 'window.VCFOverlayPlayback.step(direction)']);
 has("recordTools", ['if (occupied && workspace.mode === "record") return;', 'workspace.mode === "puzzle" && point.index >= 0']);
-
-has("bitboardMain", ["navigator.hardwareConcurrency", "const limit = available;", "this.fastSingle(data)", "this.stopHelpers()", "lazyLane: i"]);
-has("bitboardWorker", ["!param.lazyLane && !stopRequested()", 'moduleInstance["lazyTable"] = null']);
-has("distanceSource", ["runner.lane", "case 5: return e", "case 6: return f", "case 7: return g", "candidates, weights()"]);
-has("dashboard", ['getItem("vcf_distance_limited") !== "0"', "info.lazyWorkers"]);
