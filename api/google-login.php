@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Google Identity Services redirect POST. Only Sched verifies identity and sets the session.
+// Google Identity Services redirect POST. Shared pages use Sched. The legacy BD button has its own verifier.
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
@@ -20,6 +20,11 @@ if (!is_string($cookie) || $cookie === '' || !is_string($csrf) || !hash_equals($
     || !preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/D', $credential)) {
     http_response_code(403);
     exit('登入驗證資料缺少或已失效。<a href="/BD1/">返回 BD1</a>');
+}
+// Preserve the POST body for the separate legacy BD account system only.
+if (($_POST['state'] ?? '') === 'renju-legacy-bd') {
+    header('Location: /BD/api/gis-return.php', true, 307);
+    exit;
 }
 ?>
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8">
