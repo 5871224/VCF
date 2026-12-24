@@ -1327,12 +1327,13 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         <section class="vcf-section"><h3 class="vcf-section-title">棋盤操作</h3><div class="vcf-actions vcf-cols-4"><button id="btn-stop" class="vcf-danger-action" disabled>停止</button><button id="btn-continue">繼續搜尋</button><button id="btn-clear-vcf" class="vcf-muted-action">清除標記</button><button id="btn-clear" class="vcf-muted-action">清空棋盤</button></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">分析</h3><div class="vcf-inline"><div id="analysis-box">分析色：<label><input type="radio" name="acolor" value="1" checked> 黑</label><label><input type="radio" name="acolor" value="2"> 白</label></div><label class="vcf-rule-select-label">規則 <select id="vcf-rule-select" aria-label="VCF 計算規則"><option value="2">有禁</option><option value="1">無禁</option><option value="0">自由</option></select></label><label id="show-forbidden-label"><input id="show-forbidden" type="checkbox"> 顯示禁手</label></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">VCF 搜尋</h3>
-          <div class="vcf-actions vcf-cols-3">
+          <div class="vcf-actions vcf-cols-4">
             <button id="btn-fast-vcf" type="button" title="依目前分析色搜尋第一組 VCF">速找 VCF</button>
+            <button id="btn-fast-vcf-new" type="button" title="Lazy SMP，停止後無法續跑">速找VCF新</button>
             <button id="btn-shortest-vcf" type="button">最短 VCF</button>
             <label class="vcf-setting-toggle vcf-calculation-toggle"><input id="vcf-show-calculation-settings" type="checkbox">計算設定</label>
           </div>
-          <div id="vcf-calculation-settings-card" class="vcf-settings-card"><h3>計算設定</h3><div class="vcf-settings-grid"><label class="vcf-option-number">
+          <div id="vcf-calculation-settings-card" class="vcf-settings-card"><h3>計算設定</h3><div class="vcf-settings-grid"><label>新版執行緒 <select id="vcf-smp-threads"></select></label><label class="vcf-option-number">
       時間限制：
       <input id="vcf-multi-time-seconds" type="number" min="0" max="1048575" step="1" inputmode="numeric" value="30">
       秒
@@ -1409,7 +1410,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
             <span id="vcf-batch-selected">選取 0 / 0</span>
           </div>
           <div class="vcf-batch-row">
-            <label>版本 <select id="vcf-batch-versions"><option value="all">G／L／M 比較</option><option value="G">G（基準）</option><option value="L">L</option><option value="M">M</option></select></label>
+            <label>版本 <select id="vcf-batch-versions"><option value="all">G／L／M 比較</option><option value="compare">速找 VCF 舊／新</option><option value="G">G（基準）</option><option value="L">L</option><option value="M">M</option></select></label>
             <label>規則 <select id="vcf-batch-rules"><option value="2">有禁</option><option value="1">無禁</option><option value="0">自由</option></select></label>
             <label><input id="vcf-batch-distance" type="checkbox" checked>距離限制</label>
           </div>
@@ -1590,8 +1591,8 @@ for (const tab of document.querySelectorAll(".vcf-tab")) {
   if (entryName.includes(".")) return;
 
   window.__vcfRootBitboardWorkbench = true;
-  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261222-vcf-gcb-i8"><\/script>');
-  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261222-vcf-gcb-i8"><\/script>');
+  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261224-vcf-smp-1"><\/script>');
+  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261224-vcf-smp-1"><\/script>');
 })();
 </script>
 <script>
@@ -2221,6 +2222,7 @@ document.getElementById("btn-vcf-next").addEventListener("click", () => {
 
 document.getElementById("btn-stop").addEventListener("click", async () => {
   if (!searching) return;
+  if (window.VCFSmp?.manual.close()) return;
   if (window.engineAPI?.pauseSingle?.()) {
     document.getElementById("btn-stop").disabled = true;
     setStatus("正在暫停，等待搜尋檢查點回傳統計...");
@@ -4799,10 +4801,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <!-- VCF 題目產生器：固定載入順序，不再由功能檔動態插入腳本 -->
 <script src="emoji/emoji.js"></script>
 <script src="eval/EvaluatorJScript.js"></script>
-<script src="eval/EvaluatorCore.js?v=20261222-vcf-gcb-i8"></script>
+<script src="eval/EvaluatorCore.js?v=20261224-vcf-smp-1"></script>
 <script src="eval/Evaluator.js"></script>
 <script src="rapfi/vcf-bitboard-generator-compat.js"></script>
-<script src="makevcf-generator-core.js?v=20261222-vcf-gcb-i8"></script>
+<script src="makevcf-generator-core.js?v=20261224-vcf-smp-1"></script>
 <script src="makevcf-generator-base.js"></script>
 <script src="makevcf-generator-layer.js"></script>
 <script src="makevcf-generator-validate.js"></script>
@@ -4816,7 +4818,8 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
-<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261222-vcf-gcb-i8"></script>
+<script src="rapfi/vcf-smp.js?v=20261224-vcf-smp-1"></script>
+<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261224-vcf-smp-1"></script>
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
@@ -4824,7 +4827,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-layout.js?v=20261217-db-label-byte"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261222-vcf-gcb-i8"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261224-vcf-smp-1"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261223-strip"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>

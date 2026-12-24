@@ -74,7 +74,11 @@ private:
 
     struct Session {};
 
+#ifdef VCF_SMP
+    inline static thread_local Storage storage{};
+#else
     inline static Storage storage{};
+#endif
     inline static weak_ptr<Session> currentSession{};
 
     shared_ptr<Session> session;

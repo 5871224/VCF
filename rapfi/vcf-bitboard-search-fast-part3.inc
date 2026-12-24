@@ -27,6 +27,9 @@ struct SingleSearchDiagnostics {
     uint32_t rootCandidates = 0;
     uint32_t maxPly = 0;
 };
+#ifdef VCF_SMP
+thread_local
+#endif
 SingleSearchDiagnostics singleSearchDiagnostics {};
 
 // Only the interactive single search enables cooperative cancellation.
@@ -57,6 +60,9 @@ struct SearchContext {
 
     bool touch(int ply)
     {
+#ifdef VCF_SMP
+        if (!smpTouch(nodes)) { aborted = true; return false; }
+#endif
         maxPlySeen = std::max(maxPlySeen, ply);
         if (nodes >= maxNodes || ply > maxDepth) {
             aborted = true;
@@ -113,6 +119,9 @@ struct CompactPositionHasher {
     }
 };
 
+#ifdef VCF_SMP
+#include "vcf-smp-table.inc"
+#else
 class LegacyTransTable {
 public:
     explicit LegacyTransTable(int maxDepth)
@@ -141,6 +150,8 @@ public:
 private:
     std::vector<std::unordered_set<CompactPosition, CompactPositionHasher>> byPly;
 };
+
+#endif
 
 bool routeValidOld(Position position, int attacker, int rule, const std::vector<uint8_t> &route)
 {
@@ -278,7 +289,11 @@ template<class List> struct SearchRunner {
         if constexpr (std::is_same_v<List, CandidateList>)
             scanCandidates(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
         else
+#ifdef VCF_SMP
+            scanCandidates<false>(position, attacker, rule, forcedPoint, center, buildScratch, candidates, smpOrder(orderB));
+#else
             scanCandidates<false>(position, attacker, rule, forcedPoint, center, buildScratch, candidates);
+#endif
         if (ply == 0) {
             rootCandidates = candidates.count;
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);

@@ -36,6 +36,8 @@ RAPFI_FILES = [
     "vcf-bitboard-main.js",
     "vcf-bitboard-worker.js",
     "vcf-batch-benchmark.js",
+    "vcf-smp.js",
+    "vcf-smp-worker.js",
     "vcf-bitboard-generator-compat.js",
     "rapfi-bitboard-dashboard.js",
     "vcf-shortest-vcf-ui.js",
@@ -89,6 +91,9 @@ def main() -> None:
         for source in matches:
             copy_file(source, engine_dir / source.name)
 
+    smp = ROOT / ".cache" / "vcf-bitboard-engine" / "vcf-bitboard-engine-smp.wasm"
+    if smp.is_file():
+        copy_file(smp, engine_dir / smp.name)
     (SITE / ".nojekyll").touch()
 
     forbidden = [
@@ -111,6 +116,7 @@ def main() -> None:
     required_tokens = [
         "vcf-bitboard-main.js",
         "vcf-batch-benchmark.js",
+        "vcf-smp.js",
         "makevcf-generator-core.js",
         "rapfi-bitboard-dashboard.js",
         "vcf-shortest-vcf-ui.js",

@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'makevcf-generator-*.js'
+      - 'rapfi/vcf-smp*'
+      - 'tools/build-smp.sh'
+      - 'tests/smp.test.cjs'
       - 'rapfi/vcf-pattern-engine.cpp'
       - 'rapfi/vcf-pattern-engine-optimized.cpp'
       - 'rapfi/vcf-forbidden-api.h'
@@ -29,6 +32,14 @@ env:
   EMSDK_VERSION: 3.1.74
 
 jobs:
+  smp-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: node --check rapfi/vcf-smp.js && node --check rapfi/vcf-smp-worker.js
+      - run: bash tools/build-smp.sh
+      - run: node tests/smp.test.cjs
   native-test:
     runs-on: ubuntu-latest
     steps:

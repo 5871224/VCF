@@ -161,6 +161,9 @@ const cacheVersion = asset => {
   return version;
 };
 const engineRevision = cacheVersion("rapfi/engine/vcf-bitboard-engine.js");
+assert.equal(cacheVersion("rapfi/vcf-smp.js"), engineRevision);
+has("html", ['id="btn-fast-vcf"', 'id="btn-fast-vcf-new"', 'id="vcf-smp-threads"', 'value="compare"']);
+has("builder", ["vcf-smp-worker.js", "vcf-bitboard-engine-smp.wasm"]);
 assert.equal(cacheVersion("rapfi/vcf-bitboard-main.js"), engineRevision);
 assert.equal(cacheVersion("rapfi/rapfi-bitboard-dashboard.js"), engineRevision);
 assert.equal(cacheVersion("makevcf-generator-core.js"), engineRevision);
