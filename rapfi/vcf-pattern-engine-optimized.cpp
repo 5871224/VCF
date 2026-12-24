@@ -818,3 +818,11 @@ int main()
     return result == 0 ? 0 : 1;
 }
 #endif
+
+#ifdef VCF_SMP_PATTERN
+extern "C" void prepareSmpPatterns() {
+    ensureInitialized();
+    (void)renjuBlackRootTable();
+    for (int i=0; i<TERNARY_KEY_COUNT; ++i) recursiveLineInfoForKey(i);
+}
+#endif

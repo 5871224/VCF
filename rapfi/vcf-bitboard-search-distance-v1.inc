@@ -55,7 +55,11 @@ struct DistanceSearchRunnerV1 {
         SingleList &candidates = candidatesByDepth[
             std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
         scanCandidates<false>(position, attacker, rule, forcedPoint, previousAttack,
+#ifdef VCF_SMP
+                       buildScratch, candidates, smpOrder(phase == 0 ? orderG : phase == 1 ? orderC : orderB));
+#else
                        buildScratch, candidates, phase == 0 ? orderG : phase == 1 ? orderC : orderB);
+#endif
         if (ply == 0) {
             rootCandidates = candidates.count;
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);

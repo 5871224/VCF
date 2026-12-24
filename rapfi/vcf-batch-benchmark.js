@@ -10,14 +10,17 @@
   const results = new Map();
   let summaryRun = null;
   const variants = ["G", "L", "M"];
-  const selectedVariants = () => $("vcf-batch-versions").value === "all" ? variants : [$("vcf-batch-versions").value];
+  const pair = ["舊","新"];
+  const comparing = () => summaryRun?.versions.includes("新");
+  const visibleVersions = () => comparing() ? pair : variants;
+  const selectedVariants = () => $("vcf-batch-versions").value === "compare" ? pair : $("vcf-batch-versions").value === "all" ? variants : [$("vcf-batch-versions").value];
   const resultFor = (item, version) => results.get(item.key)?.[version];
-  const firstResult = item => variants.map(v => resultFor(item, v)).find(Boolean);
+  const firstResult = item => visibleVersions().map(v => resultFor(item, v)).find(Boolean);
   const comparable = entries => entries.length > 0 && entries.every(r => !r.error &&
     r.status === entries[0].status && r.phase === entries[0].phase &&
     r.nodes === entries[0].nodes && r.route === entries[0].route);
   function combined(item, field) {
-    const entries=variants.map(v=>[v,resultFor(item,v)]).filter(([,r])=>r);
+    const entries=visibleVersions().map(v=>[v,resultFor(item,v)]).filter(([,r])=>r);
     if (!entries.length) return "";
     const format = value => field === "nodes" ? Number(value).toLocaleString("en-US") : String(value ?? "");
     if (entries.every(([,r])=>r[field]===entries[0][1][field])) return format(entries[0][1][field]);
@@ -132,23 +135,45 @@
   }
   function benchmarkSummary(run, resultMap) {
     if (!run) return "";
-    return run.versions.map(variant=>{
+    const compare = run.versions.includes("新");
+    const totals = [];
+    const lines = run.versions.map(variant=>{
       const entries=run.keys.map(key=>resultMap.get(key)?.[variant]).filter(Boolean);
       const valid=entries.filter(r=>!r.error && Number.isFinite(r.ms));
       const failures=entries.length-valid.length;
       const total=valid.reduce((sum,r)=>sum+r.ms,0);
       const state=entries.length===run.keys.length?"完成":run.finished?"未完成":"測速中";
+      if (compare) {
+        const solved = valid.filter(r=>r.status==="找到 VCF").length;
+        const nodes = valid.reduce((sum,r)=>sum+r.nodes,0);
+        totals.push(total);
+        return variant+(variant==="新"?"（"+run.threads+" 執行緒）":"")+" "+state+
+          "，解出 "+solved+"/"+run.keys.length+" 題，錯誤 "+failures+" 題，"+
+          total.toFixed(1)+" ms，"+nodes.toLocaleString()+" 節點，"+
+          Math.round(nodes*1000/Math.max(total,.001)).toLocaleString()+" 節點/秒";
+      }
       return variant+" "+state+" "+entries.length+"/"+run.keys.length+" 題"+
         (failures?"（錯誤 "+failures+" 題）":"")+
         "：總耗時 "+total.toFixed(1)+" ms";
     }).join("／");
+    if (compare && totals[1]>0 && run.keys.every(key=>pair.every(v=>resultMap.get(key)?.[v]?.status==="找到 VCF")))
+      return lines+" · 舊版耗時 ÷ 新版耗時 "+(totals[0]/totals[1]).toFixed(2)+" 倍";
+    return lines;
   }
   function render() {
+    if (global.VCFSmp) {
+      panel.querySelectorAll('th[data-sort^="ms"]').forEach((th,i)=>{
+        const v=visibleVersions()[i];
+        th.hidden=!v;
+        th.dataset.sort="ms"+(v||"M");
+        th.textContent=(v||"M")+" (ms)";
+      });
+    }
     const visible = currentItems();
     $("vcf-batch-table-body").innerHTML = visible.map((item, index) => {
-      const entries=variants.map(v=>resultFor(item,v)).filter(Boolean);
-      const ranked=comparable(entries)?entries.map(r=>r.ms).sort((a,b)=>a-b):[];
-      const timeCells=variants.map(v=>{
+      const entries=visibleVersions().map(v=>resultFor(item,v)).filter(Boolean);
+      const ranked=(comparing()?entries.every(r=>r.status==="找到 VCF"):comparable(entries))?entries.map(r=>r.ms).sort((a,b)=>a-b):[];
+      const timeCells=visibleVersions().map(v=>{
         const r=resultFor(item,v);
         const rank=r&&!r.error&&ranked.length>1?ranked.indexOf(r.ms)+1:0;
         const title=r? [r.status,r.phase,"測速次數："+(r.sampleCount||1),"節點："+r.nodes,"手順："+r.route].join("；"):"";
@@ -158,7 +183,7 @@
         "' " + (selected.has(item.key) ? "checked" : "") + "></td><td>" + (index + 1) +
         "</td><td>" + escapeHtml(item.fileName) + "</td><td><button type='button' class='vcf-batch-load-button' data-batch-load aria-label='載入棋譜' title='載入棋譜'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 7h18v14H3zM7 7V3h10v4M12 10v7m-3-3 3 3 3-3'/></svg></button>" + escapeHtml(item.title) +
         "</td><td>" + escapeHtml(combined(item,"status")) +
-        (entries.filter(r=>!r.error).length>1&&!comparable(entries.filter(r=>!r.error))?"（結果差異）":"") + "</td><td>" +
+        (entries.filter(r=>!r.error).length>1&&(comparing()?entries[0].status!==entries[1].status:!comparable(entries.filter(r=>!r.error)))?"（結果差異）":"") + "</td><td>" +
         escapeHtml(combined(item,"phase")) + "</td>" + timeCells + "<td>" +
         escapeHtml(combined(item,"nodes")) + "</td></tr>";
     }).join("");
@@ -223,6 +248,7 @@
   }
 
   function closeWorker() {
+    global.VCFSmp?.batch.close();
     if (worker) worker.terminate();
     worker = null;
     for (const reject of pending.values()) reject(new Error("已停止測速"));
@@ -264,6 +290,11 @@
     if (!initialized?.benchmarkCompact || !variants.every(v => initialized?.benchmarkVariants?.includes(v)))
       throw new Error("測速引擎版本不相容，請重新整理網頁");
   }
+  async function searchVariant(data) {
+    if (data.variant==="新") return global.VCFSmp.batch.search({...data,threads:summaryRun.threads});
+    if (data.variant==="舊") data.variant="L";
+    return await callWorker("benchmarkFindVCF",data);
+  }
   async function runSelected() {
     const queue = currentItems().filter(item => selected.has(item.key));
     if (!queue.length) throw new Error("請先選擇題目");
@@ -280,8 +311,10 @@
         || !Number.isInteger(settings.ttExponent) || settings.ttExponent < 18 || settings.ttExponent > 22)
       throw new Error("搜尋參數超出允許範圍");
     const chosenVersions=selectedVariants();
+    const threads = chosenVersions.includes("新") ? global.VCFSmp.count() : 1;
+    if (sortField.startsWith("ms") && comparing() !== chosenVersions.includes("新")) sortField="order";
     for (const item of queue) results.delete(item.key);
-    summaryRun = {keys:queue.map(item=>item.key),versions:[...chosenVersions],finished:false};
+    summaryRun = {keys:queue.map(item=>item.key),versions:[...chosenVersions],threads,finished:false};
     busy = true; stopped = false; render();
     let done = 0, found = 0;
     // Every permutation balances both position and immediate predecessor.
@@ -299,6 +332,7 @@
         if (stopped) break;
         const offset=index%orders.length;
         const order=orders.slice(offset).concat(orders.slice(0,offset)).flat();
+        if (chosenVersions.length===2 && index%2) order.reverse();
         let arr, side, loadError;
         try {
           const doc=await getDocument(item);
@@ -315,7 +349,7 @@
           for (const variant of chosenVersions) {
             if (stopped) break;
             setStatus("測速暖機："+variant+"（不計成績）");
-            await callWorker("benchmarkFindVCF",{
+            await searchVariant({
               arr,color:side,...settings,mode:"single",maxVCF:1,
               maxNode:Math.min(settings.maxNode,1000000),
               totalNodeLimit:true,variant,benchmarkCompact:true,
@@ -331,7 +365,7 @@
           let result;
           try {
             if (loadError) throw loadError;
-            const info=await callWorker("benchmarkFindVCF",{
+            const info=await searchVariant({
               arr,color:side,...settings,mode:"single",maxVCF:1,
               totalNodeLimit:true,variant,benchmarkCompact:true,
             });
@@ -340,7 +374,7 @@
             const last=attempts.find(x=>x.found)||attempts.at(-1);
             const hit=info.vcfCount>0;
             result={variant,status:hit?"找到 VCF":info.aborted?"達節點上限":"指定範圍內未找到",
-              phase:last?.name||"完整 DFS",ms:Number(info.elapsedMs||0),wallMs,
+              phase:last?.name||"完整 DFS",ms:comparing()?wallMs:Number(info.elapsedMs||0),wallMs,
               nodes:Number(info.nodeCount||0),maxPly:Number(info.maxPly||0),
               route:hit?(info.winMoves?.[0]||[]).map(k=>COLS[k%15]+(15-Math.floor(k/15))).join(" "):""};
           } catch(error) {

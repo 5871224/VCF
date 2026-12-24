@@ -110,6 +110,10 @@
 
   window.vcfRegisterBusyHook?.("workbench-settings", value => {
     const busy = Boolean(value);
+    for (const id of ["btn-fast-vcf-new","vcf-smp-threads"]) {
+      const control = document.getElementById(id);
+      if (control) control.disabled = busy;
+    }
     simplifyCheck.disabled = busy;
     distanceCheck.disabled = busy;
     pruningSelect.disabled = busy;
@@ -279,7 +283,12 @@
         discardPausedSearch("搜尋設定已變更，搜尋進度已清除");
     });
 
-  async function runSingleSearch(arr, color) {
+  document.getElementById("btn-fast-vcf-new")?.addEventListener("click", () => {
+    const arr = window._getArr();
+    if (!arr.slice(0,225).some(v => v>0)) return setStatus("請先擺子");
+    runSingleSearch(arr, getAColor(), true);
+  });
+  async function runSingleSearch(arr, color, useSmp = false) {
       discardPausedSearch();
       const session = { token: ++nextSingleToken, paused: false, fingerprint: singleFingerprint(arr) };
       singleSession = session;
@@ -297,7 +306,11 @@
       setStatus(`正在搜索 ${color===1?"黑子":"白子"} VCF${distanceLimited ? "（距離限制）" : ""}${simplify ? "並精簡手順" : ""}...`);
       try {
         const t0 = performance.now();
-        const info = await engine.findVCF({
+        const info = useSmp === true ? await window.VCFSmp.manual.search({
+          arr, color, rules:Number(document.getElementById("vcf-rule-select").value),
+          ttExponent:selectedSingleTtExponent(), simplify, distanceLimited,
+          maxDepth:calculationMaxDepth, maxNode:5000000,
+        }) : await engine.findVCF({
           arr,
           color,
           mode: "single",
@@ -319,6 +332,13 @@
           throw new Error("已中止，但引擎沒有回傳搜尋統計，請重新整理頁面確認新版引擎已載入");
         }
         renderSingleSearchDiagnostics(info);
+        if (info.threads) {
+          currentDiagnosticText = ["速找VCF新 · Lazy SMP · " + info.threads + " 執行緒",
+            window.vcfFormatPureEngineStats(info), "含啟動與通訊 " + (performance.now()-t0).toFixed(1) + " ms",
+            ...info.searchAttempts.map(a=>a.name+" · "+a.nodes.toLocaleString()+" 節點")].join("\n");
+          diagnosticText.textContent = currentDiagnosticText;
+          diagnosticPanel.hidden = false;
+        }
         if (info?.manualStopped) {
           setStatus(`已手動中止，未完整搜尋（${window.vcfFormatPureEngineStats(info)}）`);
         } else if (info && info.winMoves && info.winMoves[0] && info.winMoves[0].length) {
@@ -331,8 +351,11 @@
         }
       } catch (e) {
         if (singleSession !== session) return;
-        console.error(e);
-        setStatus("搜索失敗：" + (e && e.message || String(e)));
+        if (e.name === "AbortError") setStatus("新版搜尋已停止");
+        else {
+          console.error(e);
+          setStatus("搜索失敗：" + (e && e.message || String(e)));
+        }
       }
       if (singleSession !== session) return;
       singleSession = null;
