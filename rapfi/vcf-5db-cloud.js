@@ -5,8 +5,6 @@
   const FIVE_DB_API_URL = String(global.VCF_5DB_API_URL || "/BD1/api/5db.php");
 
   let authUser = null;
-  const redirectTest = global.location?.origin === "https://www.renju.org.tw" &&
-    new URLSearchParams(global.location.search).get("googleTest") === "redirect";
   let googleClientId = "";
   let googleScriptPromise = null;
   let googleButtonRendered = false;
@@ -947,7 +945,7 @@
         <div class="sched-email-auth-google" data-google-wrap><div class="sched-email-auth-google-button" data-google aria-label="Google 登入"></div></div>
         <button type="button" class="sched-email-auth-email-choice" data-email-choice aria-expanded="false">Email 登入</button>
       </div>
-      ${redirectTest ? '<p class="sched-email-auth-google-help">Google 整頁登入測試會離開棋盤，請先儲存棋譜。若無法登入，可用 Email 或 <a href="/BD1/?openExternalBrowser=1">在外部瀏覽器開啟</a>。</p>' : ""}
+      <p class="sched-email-auth-google-help">Google 登入會離開棋盤，請先儲存棋譜。若無法登入，可改用 Email。</p>
       <p class="sched-email-auth-google-help" data-google-error role="status" hidden>Google 登入暫時無法載入，請改用 Email 登入，或重新整理頁面。</p>
       <form class="sched-email-auth-form" data-form hidden>
         <label data-name-row hidden>姓名<input name="name" type="text" autocomplete="name" maxlength="100" required disabled></label>
@@ -1061,16 +1059,12 @@
     } catch (error) { showLoginError(dialog, error.message || "登入失敗"); }
     finally { setLoginBusy(dialog, false); }
   }
-  async function onGoogleCredential(response) {
-    const dialog = ensureLoginDialog();
-    if (loginBusy || !response?.credential) return;
-    showLoginError(dialog, "");
-    setLoginBusy(dialog, true);
+  function rememberGooglePage() {
     try {
-      await postLoginAction("auth_google", { id_token: response.credential });
-      await finishLogin(dialog);
-    } catch (error) { showLoginError(dialog, error.message || "Google 登入失敗"); }
-    finally { setLoginBusy(dialog, false); }
+      const page = new URL(location.href);
+      page.searchParams.delete("googleTest");
+      sessionStorage.setItem("renju.google.return", JSON.stringify({ url: page.href, time: Date.now() }));
+    } catch { /* The callback has a fixed fallback for restricted storage. */ }
   }
   function loadGoogleScript() {
     if (global.google?.accounts?.id) return Promise.resolve();
@@ -1089,10 +1083,11 @@
   function renderGoogleButton(dialog) {
     if (googleButtonRendered || !googleClientId || !global.google?.accounts?.id) return;
     const target = dialog.querySelector("[data-google]");
-    global.google.accounts.id.initialize(redirectTest
-      ? { client_id: googleClientId, ux_mode: "redirect", login_uri: "https://www.renju.org.tw/BD1/api/google-login.php" }
-      : { client_id: googleClientId, callback: onGoogleCredential });
-    global.google.accounts.id.renderButton(target, { type: "standard", size: "medium", text: "signin", shape: "rectangular", width: 90 });
+    global.google.accounts.id.initialize({
+      client_id: googleClientId, ux_mode: "redirect",
+      login_uri: "https://www.renju.org.tw/BD1/api/google-login.php"
+    });
+    global.google.accounts.id.renderButton(target, { click_listener: rememberGooglePage, type: "standard", size: "medium", text: "signin", shape: "rectangular", width: 90 });
     googleButtonRendered = true;
   }
   async function prepareGoogleLogin() {
