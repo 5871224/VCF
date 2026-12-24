@@ -40,6 +40,7 @@ def main() -> None:
 
     copy_file(ROOT / "rapfi" / "vcf-5db-cloud.js", site / "rapfi" / "vcf-5db-cloud.js")
     copy_file(ROOT / "api" / "5db.php", site / "api" / "5db.php")
+    copy_file(ROOT / "api" / "google-login.php", site / "api" / "google-login.php")
 
     html = index.read_text(encoding="utf-8")
     if MARKER in html or "</body>" not in html:
