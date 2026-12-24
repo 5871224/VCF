@@ -5,7 +5,7 @@ const files={
  html:read("index.html"),header:read("rapfi/rapfi-workbench-header.js"),
  recordTools:read("rapfi/vcf-record-tools.js"),
  layout:read("makevcf-layout.js"),codec:read("rapfi/5db-format.js"),
- cloud:read("rapfi/vcf-5db-cloud.js"),marks:read("rapfi/vcf-static-annotations.js"),
+ googleReturn:read("api/google-login.php"), cloud:read("rapfi/vcf-5db-cloud.js"),marks:read("rapfi/vcf-static-annotations.js"),
  server:read("api/5db.php"),builder:read("tools/prepare-pages-site.py"),
  srvbuild:read("tools/prepare-server-site.py"),deploy:read(".github/workflows/deploy-bd1.yml"),
  dashboard:read("rapfi/rapfi-bitboard-dashboard.js"),
@@ -64,7 +64,8 @@ has("cloud",["global.VCFCloud5DB = api","FIVE_DB_API_URL","cloudFetch(", "contro
  'file_name: name', "record.export5DBDocument()", '檔案名稱（不影響棋譜標題）',
  "auth_me","/Sched/api/index.php","credentials: \"same-origin\"",
  "sched-email-auth-heading","auth_email_login","auth_email_register","auth_email_forgot",
- "global.google.accounts.id.renderButton", "auth_google", "postLoginAction("]);
+ "global.google.accounts.id.renderButton", 'ux_mode: "redirect"', "postLoginAction("]);
+has("googleReturn", ["auth_google", "hash_equals(", "page.origin === location.origin", "sessionStorage.removeItem(key)"]);
 has("cloud", ["#vcf-shared-login-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;"]);
 lacks("cloud",["VCFCloudYXDB","createLZ4Frame","vcf_google_auth_token_v1",
  "admin_user_delete","admin_user_role","admin_user_status","bb-cloud-admin",
