@@ -26,7 +26,7 @@
       : "single";
     multiTimeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_time_seconds"), 0, 2097151, 30));
     multiNodeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_node_millions"), 0, 1023, 20));
-    singleTtExponentInput.value = String(clampInteger(localStorage.getItem("vcf_single_tt_exponent"), 18, 22, 20));
+    singleTtExponentInput.value = String(clampInteger(localStorage.getItem("vcf_single_tt_exponent"), 18, 23, 20));
   } catch (_) {
     multiTimeInput.value = "30";
     multiNodeInput.value = "20";
@@ -57,15 +57,15 @@
 
   const updateSingleTtCapacity = () => {
     const exponent = Number(singleTtExponentInput.value);
-    if (!Number.isInteger(exponent) || exponent < 18 || exponent > 22) {
-      singleTtCapacity.textContent = "（限 18～22）";
+    if (!Number.isInteger(exponent) || exponent < 18 || exponent > 23) {
+      singleTtCapacity.textContent = "（限 18～23）";
       return;
     }
     const entries = 2 ** exponent;
     const mib = entries * 76 / (1024 * 1024);
     singleTtCapacity.textContent = `＝ ${entries.toLocaleString("zh-TW")} 筆（約 ${mib.toLocaleString("zh-TW")} MiB；速找 VCF）`;
   };
-  const selectedSingleTtExponent = () => clampInteger(singleTtExponentInput.value, 18, 22, 20);
+  const selectedSingleTtExponent = () => clampInteger(singleTtExponentInput.value, 18, 23, 20);
   singleTtExponentInput.addEventListener("input", updateSingleTtCapacity);
   singleTtExponentInput.addEventListener("change", () => {
     const exponent = selectedSingleTtExponent();

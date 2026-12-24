@@ -7,9 +7,32 @@ if (!isMainThread) {
   require("../rapfi/vcf-smp-worker.js");
   parentPort.on("message",data=>self.onmessage({data}));
 } else {
+  // Exercise real worker scheduling (mock the ABI to avoid expensive cap-sized searches).
+  const vm = require("node:vm");
+  const context = vm.createContext({ performance, self: { postMessage() {} } });
+  vm.runInContext(fs.readFileSync("rapfi/vcf-smp-worker.js", "utf8"), context);
+  const caps = [];
+  context.mockMemory = new WebAssembly.Memory({initial: 1});
+  context.mockEngine = { solve(color, rules, phase, simplify, depth, cap) {
+    caps.push([phase, cap]);
+    new Uint32Array(context.mockMemory.buffer, 256, 5).set([cap, 1, 1, 0, 0]);
+    return 256;
+  }};
+  vm.runInContext("engine=mockEngine; memory=mockMemory; board=0; threads=6",context);
+  for (const [distanceLimited, totalNodeLimit, maxNode, expected] of [
+    [true,false,5000000,[[0,10000000],[1,20000000],[2,60000000],[3,60000000]]],
+    [true,true,100000000,[[0,10000000],[1,20000000],[2,60000000],[3,10000000]]],
+    [true,true,200000000,[[0,10000000],[1,20000000],[2,60000000],[3,60000000]]],
+    [false,false,5000000,[[3,5000000]]],
+  ]) {
+    caps.length=0;
+    context.query={arr:Array(225).fill(0),color:1,rules:2,maxDepth:200,distanceLimited,totalNodeLimit,maxNode};
+    vm.runInContext("search(query)",context);
+    assert.deepEqual(caps,expected);
+  }
   const mod = new WebAssembly.Module(fs.readFileSync(".cache/vcf-bitboard-engine/vcf-bitboard-engine-smp.wasm"));
   const memory = new WebAssembly.Memory({initial:3072,maximum:16384,shared:true});
-  const threads = 6, exponent = 20;
+  const threads = 6, exponent = 23;
   const workers = [];
   function spawn(extra) {
     const w = new Worker(__filename);

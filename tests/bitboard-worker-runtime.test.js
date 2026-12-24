@@ -126,9 +126,9 @@ function normalized(result) {
     throw new Error("single VCF diagnostics counters are inconsistent");
   }
 
-  // Identical tactical position must give the same answer across 2^18..2^22.
+  // Identical tactical position must give the same answer across 2^18..2^23.
   let sameVCF = null;
-  for (const exponent of [18, 19, 20, 21, 22, 20]) {
+  for (const exponent of [18, 19, 20, 21, 22, 23, 20]) {
     const result = await call("findVCF", {
       arr: singleBoard, color: 1, rules: 2, mode: "single",
       ttExponent: exponent, maxDepth: 11, maxNode: 25000,
@@ -147,10 +147,10 @@ function normalized(result) {
   try {
     await call("findVCF", {
       arr: singleBoard, color: 1, rules: 2, mode: "single",
-      ttExponent: 23, maxDepth: 11, maxNode: 25000,
+      ttExponent: 24, maxDepth: 11, maxNode: 25000,
     });
   } catch (error) {
-    rejectedExponent = /18～22/.test(String(error.message));
+    rejectedExponent = /18～23/.test(String(error.message));
   }
   if (!rejectedExponent) throw new Error("invalid transposition table exponent was accepted");
 
@@ -202,9 +202,9 @@ function normalized(result) {
   };
   try {
     for (const [maxNode, expected] of [
-      [200000000, [[0, 10000000], [1, 20000000], [2, 40000000], ["full", 200000000]]],
-      [20000000, [[0, 10000000], [1, 20000000], [2, 40000000], ["full", 20000000]]],
-      [25000, [[0, 10000000], [1, 20000000], [2, 40000000], ["full", 25000]]],
+      [200000000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],
+      [20000000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],
+      [25000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],
     ]) {
       budgets.length = 0;
       await call("findVCF", {
@@ -245,7 +245,8 @@ function normalized(result) {
     for (const [maxNode, expected, small] of [
       [1000000, [[0,1000000]], false],
       [20000000, [[0,10000000],[1,10000000]], false],
-      [100000000, [[0,10000000],[1,20000000],[2,40000000],["full",30000000]], false],
+      [100000000, [[0,10000000],[1,20000000],[2,60000000],["full",10000000]], false],
+      [200000000, [[0,10000000],[1,20000000],[2,60000000],["full",60000000]], false],
       [1000000, [[0,1000000],[1,999993],[2,999986],["full",999979]], true],
     ]) {
       batchBudgets.length = 0;
@@ -254,7 +255,7 @@ function normalized(result) {
         rules: 2, mode: "single", distanceLimited: true, totalNodeLimit: true,
         ttExponent: 20, maxDepth: 11, maxNode });
       if (JSON.stringify(batchBudgets) !== JSON.stringify(expected)
-          || result.nodeCount !== (small ? 24 : maxNode) || result.aborted !== !small)
+          || result.nodeCount !== (small ? 24 : Math.min(maxNode, 150000000)) || result.aborted !== !small)
         throw new Error("cumulative benchmark node limit mismatch: " + JSON.stringify({ batchBudgets, result }));
     }
   } finally {
