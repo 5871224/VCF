@@ -308,7 +308,7 @@
     if (![0, 1, 2].includes(settings.rules) || !Number.isSafeInteger(settings.maxNode)
         || settings.maxNode < 1 || settings.maxNode > 0xffffffff
         || !Number.isInteger(settings.maxDepth) || settings.maxDepth < 1 || settings.maxDepth > 224
-        || !Number.isInteger(settings.ttExponent) || settings.ttExponent < 18 || settings.ttExponent > 22)
+        || !Number.isInteger(settings.ttExponent) || settings.ttExponent < 18 || settings.ttExponent > 23)
       throw new Error("搜尋參數超出允許範圍");
     const chosenVersions=selectedVariants();
     const threads = chosenVersions.includes("新") ? global.VCFSmp.count() : 1;

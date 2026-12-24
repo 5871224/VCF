@@ -1,6 +1,6 @@
 // 單組 VCF 專用精確同型表。
 //
-// 單組 VCF 可在搜尋前選擇 2^18～2^22 筆表項，預設 2^20。
+// 單組 VCF 可在搜尋前選擇 2^18～2^23 筆表項，預設 2^20。
 // - bucket 數為表項數 / 4，仍採 4-way 與位元遮罩定址。
 // - Zobrist hash 先經 SplitMix64 finalizer。
 // - 以原始 Hash 為 tag，命中後仍完整比較黑、白 bitboard。
@@ -26,7 +26,7 @@ private:
     static constexpr size_t WAY_COUNT = 4;
     static constexpr int DEFAULT_EXPONENT = 20;
     static constexpr int MIN_EXPONENT = 18;
-    static constexpr int MAX_EXPONENT = 22;
+    static constexpr int MAX_EXPONENT = 23;
 
     // Separate 48-byte four-way metadata from the exact 64-byte positions.
     struct Bucket {
@@ -56,7 +56,7 @@ private:
         void beginSearch()
         {
             // Allocate lazily: non-search Wasm instances and scan Workers need not
-            // reserve a 2^22-entry table at initialization.
+            // reserve a 2^23-entry table at initialization.
             if (slots.empty()) {
                 slots.resize(bucketMask + 1);
                 bits.resize(size_t(1) << exponent);

@@ -1345,7 +1345,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
     </label>
 <label class="vcf-option-number" title="僅速找 VCF；同型表採四路組相連，容量為 2 的 N 次方">
       同型表：2 的
-      <input id="vcf-single-tt-exponent" type="number" min="18" max="22" step="1" inputmode="numeric" value="20" aria-label="同型表容量指數">
+      <input id="vcf-single-tt-exponent" type="number" min="18" max="23" step="1" inputmode="numeric" value="20" aria-label="同型表容量指數">
       次方
       <span id="vcf-single-tt-capacity" aria-live="polite">＝ 1,048,576 筆（76 MiB）</span>
     </label>
@@ -1591,8 +1591,8 @@ for (const tab of document.querySelectorAll(".vcf-tab")) {
   if (entryName.includes(".")) return;
 
   window.__vcfRootBitboardWorkbench = true;
-  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261224-vcf-smp-1"><\/script>');
-  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261224-vcf-smp-1"><\/script>');
+  document.write('<script src="rapfi/engine/vcf-bitboard-engine.js?v=20261224-vcf-smp-2"><\/script>');
+  document.write('<script src="rapfi/vcf-bitboard-main.js?v=20261224-vcf-smp-2"><\/script>');
 })();
 </script>
 <script>
@@ -4801,10 +4801,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <!-- VCF 題目產生器：固定載入順序，不再由功能檔動態插入腳本 -->
 <script src="emoji/emoji.js"></script>
 <script src="eval/EvaluatorJScript.js"></script>
-<script src="eval/EvaluatorCore.js?v=20261224-vcf-smp-1"></script>
+<script src="eval/EvaluatorCore.js?v=20261224-vcf-smp-2"></script>
 <script src="eval/Evaluator.js"></script>
 <script src="rapfi/vcf-bitboard-generator-compat.js"></script>
-<script src="makevcf-generator-core.js?v=20261224-vcf-smp-1"></script>
+<script src="makevcf-generator-core.js?v=20261224-vcf-smp-2"></script>
 <script src="makevcf-generator-base.js"></script>
 <script src="makevcf-generator-layer.js"></script>
 <script src="makevcf-generator-validate.js"></script>
@@ -4818,8 +4818,8 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
-<script src="rapfi/vcf-smp.js?v=20261224-vcf-smp-1"></script>
-<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261224-vcf-smp-1"></script>
+<script src="rapfi/vcf-smp.js?v=20261224-vcf-smp-2"></script>
+<script src="rapfi/rapfi-bitboard-dashboard.js?v=20261224-vcf-smp-2"></script>
 <script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
@@ -4827,7 +4827,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="makevcf-layout.js?v=20261217-db-label-byte"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261224-vcf-smp-1"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261224-vcf-smp-2"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261223-strip"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>

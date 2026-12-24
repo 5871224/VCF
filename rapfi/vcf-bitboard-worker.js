@@ -130,9 +130,9 @@ async function findVCF(param) {
   const requestedExponent = Number(param.ttExponent ?? 20);
   // This setting applies only to the single-VCF exact table; multi has its own table.
   if (mode === 0) {
-    if (!Number.isInteger(requestedExponent) || requestedExponent < 18 || requestedExponent > 22
+    if (!Number.isInteger(requestedExponent) || requestedExponent < 18 || requestedExponent > 23
         || !api.setSingleTTExponent || api.setSingleTTExponent(requestedExponent) !== 1) {
-      throw new RangeError("單組 VCF 同型表次方必須為 18～22");
+      throw new RangeError("單組 VCF 同型表次方必須為 18～23");
     }
   }
   moduleInstance.HEAPU8.fill(0, ptr.moves, ptr.moves + MAX_ROUTES * MAX_ROUTE_PLY);
@@ -205,8 +205,8 @@ async function findVCF(param) {
     }
 
     // The standalone probes use their own DFS and their own per-search TT
-    // generations. They are *not* negative proofs. The unchanged full search
-    // uses its original maxNode budget unless a benchmark requests a cumulative cap.
+    // generations. They are *not* negative proofs. The full search uses a fixed 60M stage budget, with a cumulative
+    // cap only when a benchmark requests it.
     combinedStats = { nodeCount: 0, elapsedMs: 0, routeCount: 0,
       candidateCount: 0, maxPly: 0, aborted: false, nodesPerSecond: 0 };
     combinedDiagnostics = { version: 1, countedNodes: 0, probes: 0,
@@ -240,8 +240,8 @@ async function findVCF(param) {
 
     const searchColor = Number(param.color) || 1;
     const searchRules = normalizeRules(param.rules ?? currentRules);
-    const remainingNodes = () => totalNodeLimit ? Math.max(0, maxNode - combinedStats.nodeCount) : maxNode;
-    for (const [phase, budget] of [[0, 10000000], [1, 20000000], [2, 40000000]]) {
+    const remainingNodes = () => totalNodeLimit ? Math.max(0, maxNode - combinedStats.nodeCount) : 60000000;
+    for (const [phase, budget] of [[0, 10000000], [1, 20000000], [2, 60000000]]) {
       const stageBudget = totalNodeLimit ? Math.min(budget, remainingNodes()) : budget;
       if (!stageBudget) break;
       stageName = "距離試探 " + (phase + 1);
@@ -256,7 +256,7 @@ async function findVCF(param) {
       stageName = "原始完整 DFS";
       count = await findModeV3(
         ptr.board, searchColor, searchRules, 0, simplify ? 1 : 0,
-        pruning, 1, maxDepth, remainingNodes(),
+        pruning, 1, maxDepth, Math.min(60000000, remainingNodes()),
         ptr.moves, ptr.lengths, MAX_ROUTE_PLY, ptr.stats,
       );
       accumulate("原始完整 DFS", count);

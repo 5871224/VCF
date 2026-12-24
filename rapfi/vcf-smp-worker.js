@@ -42,7 +42,7 @@ function search(q) {
   const searchAttempts = [];
   let nodeCount = 0, maxPly = 0, aborted = false, winMoves = [];
   for (let phase = q.distanceLimited ? 0 : 3; phase <= 3; phase++) {
-    let cap = phase === 3 ? q.maxNode : 10000000 << phase;
+    let cap = q.distanceLimited ? [10000000, 20000000, 60000000, 60000000][phase] : q.maxNode;
     if (q.totalNodeLimit) cap = Math.min(cap, q.maxNode - nodeCount);
     if (cap <= 0) { aborted = true; break; }
     const address = engine.solve(q.color, q.rules, phase, +!!q.simplify, q.maxDepth, cap);
