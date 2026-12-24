@@ -49,4 +49,12 @@ with tempfile.TemporaryDirectory() as raw_temp:
     if not (site / "api" / "5db.php").is_file():
         raise AssertionError("5DB private cloud API was not copied")
 
+    callback = site / "api" / "google-login.php"
+    if callback.read_bytes() != (ROOT / "api" / callback.name).read_bytes():
+        raise AssertionError("Google redirect callback missing or changed")
+    cloud = (site / "rapfi" / "vcf-5db-cloud.js").read_text()
+    for marker in ('get("googleTest") === "redirect"', 'callback: onGoogleCredential',
+                   'https://www.renju.org.tw/BD1/api/google-login.php'):
+        assert marker in cloud, marker
+
 print("Server site preparation test passed")
