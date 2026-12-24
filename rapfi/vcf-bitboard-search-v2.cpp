@@ -108,10 +108,12 @@ static int candidateDirectionScoreSelfTest()
 static int singleFourWayTransTableV5SelfTest()
 {
     using TestTable = std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>;
-    if (TestTable::configureExponent(17) || TestTable::configureExponent(23))
+    if (TestTable::configureExponent(17) || TestTable::configureExponent(24))
         return 4;
     if (!TestTable::configureExponent(22) || TestTable::configuredExponent() != 22)
         return 5;
+    if (!TestTable::configureExponent(23) || TestTable::configuredExponent() != 23)
+        return 8;
     if (!TestTable::configureExponent(18) || TestTable::configuredExponent() != 18)
         return 6;
     if (!TestTable::configureExponent(20) || TestTable::configuredExponent() != 20)
