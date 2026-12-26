@@ -140,8 +140,8 @@ const fetch = async (url, options = {}) => {
   if (u.includes("auth_email_login")) { emailLogins++; return {status:200,ok:true,json:async()=>({ok:true})}; }
   if (u.includes("auth_logout")) return { status:200, ok:true, json:async()=>({ok:true}) };
   if (u.includes("action=list")) { catalogRequests++; return { status:200,ok:true,json:async()=>({ok:true,records:[
-    {id:1,file_name:"新棋譜",title:"新版標題",record_count:2,compressed_size:250,preview:`15x15:${newBoard.board}`},
-    {id:2,file_name:"舊棋譜",title:"舊版標題",record_count:2,compressed_size:250},
+    {id:1,file_name:"新棋譜",title:"新版標題",record_count:10,compressed_size:10240,updated_at:"2026-12-01T10:00:00Z",preview:`15x15:${newBoard.board}`},
+    {id:2,file_name:"舊棋譜",title:"舊版標題",record_count:2,compressed_size:250,updated_at:"2026-12-02T10:00:00Z"},
   ],folders:[{id:7,name:"一般案",parent_id:0},{id:8,name:"進階",parent_id:7}]}) }; }
   if (u.includes("action=records_move")) {
     const ids = JSON.parse(options.body).ids;
@@ -226,6 +226,40 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   assert.equal(list.children[0].children[1].children[1].textContent,"新版標題");
   assert.equal(list.children[0].children.length, 6, "file row has no action buttons");
   assert.ok(!dialog._html.includes("data-batch-move") && !dialog._html.includes("<span>操作</span>"));
+  const ids = () => list.children.map(row => row.dataset.recordId);
+  for (const key of ["name", "title", "count", "size", "date"]) {
+    assert.ok(dialog.querySelector("[data-column-" + key + "]"), "each detail header has a column control");
+  }
+  await dialog.querySelector("[data-column-count]").click();
+  await dialog.querySelector("[data-sort-asc]").click();
+  assert.deepEqual(ids(), ["2", "1"], "count sorts numerically");
+  await dialog.querySelector("[data-sort-desc]").click();
+  assert.deepEqual(ids(), ["1", "2"], "descending count sorts numerically");
+  await dialog.querySelector("[data-column-size]").click();
+  await dialog.querySelector("[data-sort-asc]").click();
+  assert.deepEqual(ids(), ["2", "1"], "size sorts by bytes rather than formatted units");
+  await dialog.querySelector("[data-column-date]").click();
+  await dialog.querySelector("[data-sort-desc]").click();
+  assert.deepEqual(ids(), ["2", "1"], "date sorts chronologically");
+  await dialog.querySelector("[data-sort-clear]").click();
+  assert.deepEqual(ids(), ["1", "2"], "clear sort restores catalog order");
+  await dialog.querySelector("[data-select-all]").click();
+  await dialog.querySelector("[data-column-title]").click();
+  const search = dialog.querySelector("[data-column-search]");
+  search.value = "舊版"; search.listeners.input[0]();
+  assert.deepEqual(ids(), ["2"], "title search filters visible records");
+  assert.equal(dialog.querySelector("[data-selected-count]").textContent, "已選 1 / 1 份",
+    "filtered-out records are unselected");
+  await dialog.querySelector("[data-column-name]").click();
+  search.value = "新棋譜"; search.listeners.input[0]();
+  assert.equal(list.children[0].textContent, "沒有符合搜尋條件的棋譜。", "column filters combine");
+  await dialog.querySelector("[data-search-clear]").click();
+  assert.deepEqual(ids(), ["2"], "clearing one filter preserves the others");
+  await dialog.querySelector("[data-view-thumbnails]").click();
+  await dialog.querySelector("[data-view-details]").click();
+  assert.deepEqual(ids(), ["1", "2"], "switching to thumbnails clears filters");
+  await dialog.querySelector("[data-select-all]").click();
+  await dialog.querySelector("[data-select-all]").click();
   const allCheckbox = dialog.querySelector("[data-select-all]");
   assert.equal(allCheckbox.tag, "input");
   const firstCheckbox = list.children[0].children[2];
