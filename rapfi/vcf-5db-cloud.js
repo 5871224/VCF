@@ -316,7 +316,9 @@
     style.textContent = `
       #vcf-account-actions #bb-cloud-auth{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;padding:0}
       #bb-cloud-user{font-size:12px;color:#4f5d50}.bb-cloud-btn{min-height:36px;padding:7px 10px;border:1px solid #39744c;border-radius:6px;background:#fff;color:#19512d;font:inherit;font-size:13px;cursor:pointer}.bb-cloud-btn:disabled{opacity:.5;cursor:not-allowed}
-      #vcf-cloud-dialog{width:min(760px,calc(100vw - 24px));max-height:min(86vh,850px);border:1px solid #b9b09c;border-radius:12px;padding:0;box-shadow:0 16px 60px rgb(0 0 0 / 25%)}#vcf-cloud-dialog::backdrop{background:rgb(0 0 0 / 35%)}
+      #vcf-cloud-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(1480px,calc(100vw - 32px));height:min(92dvh,1000px);max-width:none;max-height:none;overflow:hidden;border:1px solid #d2d7df;border-radius:14px;padding:0;background:#fff;box-shadow:0 18px 70px rgb(15 23 42 / 25%)}
+      #vcf-cloud-dialog[open]{display:flex;flex-direction:column}
+      #vcf-cloud-dialog::backdrop{background:rgb(15 23 42 / 36%)}
       #vcf-shared-login-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:25px;border:0;border-radius:16px;background:#eee6de;color:#4f4339;box-shadow:0 28px 70px rgba(79,67,57,.24);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}
       #vcf-shared-login-dialog::backdrop{background:rgba(79,67,57,.55)}
       #vcf-shared-login-dialog [hidden]{display:none!important}
@@ -341,15 +343,23 @@
       #vcf-shared-login-dialog .sched-email-auth-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:20px}
       #vcf-shared-login-dialog .sched-email-auth-actions button{border:0;background:transparent;padding:4px;color:#725b48;font:inherit;cursor:pointer}
 
-      #vcf-cloud-dialog{width:min(1180px,calc(100vw - 20px));max-height:min(92dvh,940px)}
-      #vcf-cloud-dialog .vcf-cloud-body{display:flex;flex-direction:column;max-height:90dvh;min-height:320px}
-      #vcf-cloud-dialog .vcf-cloud-explorer{display:grid;grid-template-columns:minmax(190px,245px) minmax(0,1fr);min-height:260px;flex:1;overflow:hidden;border:1px solid #ddd5c5;border-radius:8px;background:#fff}
-      #vcf-cloud-dialog .vcf-cloud-tree-pane{display:flex;flex-direction:column;min-width:0;border-right:1px solid #ddd5c5;background:#faf8f2}
+      #vcf-cloud-dialog .vcf-cloud-body{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden;box-sizing:border-box}
+      #vcf-cloud-dialog .vcf-cloud-explorer{display:grid;grid-template-columns:clamp(180px,var(--vcf-cloud-folder-width,320px),max(180px,calc(100% - 368px))) 8px minmax(0,1fr);min-height:0;flex:1;overflow:hidden;border:1px solid #dfe3e8;border-radius:8px;background:#fff}
+      #vcf-cloud-dialog .vcf-cloud-tree-pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:#f7f8fa}
+      #vcf-cloud-dialog .vcf-cloud-splitter{display:grid;place-items:center;cursor:col-resize;touch-action:none;user-select:none;background:#e6e9ee;outline:none;position:relative}
+      #vcf-cloud-dialog .vcf-cloud-splitter::after{content:"";width:3px;height:34px;background:#a8b1bf;border-radius:4px}
+      #vcf-cloud-dialog .vcf-cloud-splitter:hover,#vcf-cloud-dialog .vcf-cloud-splitter:focus-visible,#vcf-cloud-dialog .vcf-cloud-splitter[data-dragging="true"]{background:#c9def0}
+      #vcf-cloud-dialog .vcf-cloud-splitter:hover::after,#vcf-cloud-dialog .vcf-cloud-splitter:focus-visible::after,#vcf-cloud-dialog .vcf-cloud-splitter[data-dragging="true"]::after{background:#376c99}
+      #vcf-cloud-dialog .vcf-cloud-explorer[data-resizing="true"]{user-select:none;cursor:col-resize}
       #vcf-cloud-dialog .vcf-cloud-tree-heading{padding:10px 12px;font-weight:700;font-size:13px;border-bottom:1px solid #e5ddcd}
       #vcf-cloud-dialog .vcf-cloud-tree{flex:1;overflow:auto;padding:6px;font-size:13px}
-      #vcf-cloud-dialog .vcf-cloud-tree-line{display:flex;align-items:center;gap:2px;margin:1px 0;min-height:30px;white-space:nowrap}
-      #vcf-cloud-dialog .vcf-cloud-tree-toggle{flex:0 0 22px;min-height:26px;border:0;background:transparent;cursor:pointer;padding:0}
-      #vcf-cloud-dialog .vcf-cloud-tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;min-height:29px;padding:4px 5px;border:0;border-radius:5px;background:transparent;color:#3d3a31;cursor:pointer;font:inherit}
+      #vcf-cloud-dialog .vcf-cloud-tree-line{display:flex;align-items:flex-start;gap:2px;margin:1px 0;min-height:32px}
+      #vcf-cloud-dialog .vcf-cloud-tree-toggle{display:grid;place-items:center;flex:0 0 24px;width:24px;min-height:32px;border:0;background:transparent;color:#64748b;cursor:pointer;padding:0}
+      #vcf-cloud-dialog .vcf-cloud-tree-toggle:disabled{cursor:default}
+      #vcf-cloud-dialog .vcf-cloud-tree-name{display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;text-align:left;min-height:32px;padding:6px 7px;border:0;border-radius:6px;background:transparent;color:#334155;cursor:pointer;font:inherit;line-height:1.45;white-space:normal}
+      #vcf-cloud-dialog .vcf-cloud-tree-label{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+      #vcf-cloud-dialog .vcf-cloud-folder-symbol{display:grid;place-items:center;flex:0 0 18px;color:#64748b;margin-top:1px}
+      #vcf-cloud-dialog .vcf-cloud-tree-name[aria-current="true"] .vcf-cloud-folder-symbol{color:#1d4d73}
       #vcf-cloud-dialog .vcf-cloud-tree-name:hover{background:#e9eef0}
       #vcf-cloud-dialog .vcf-cloud-tree-name[draggable="true"]{cursor:grab}
       #vcf-cloud-dialog .vcf-cloud-tree-name.vcf-cloud-drop-target{background:#bfe4c7;color:#164c32;outline:2px solid #329456;outline-offset:-2px}
@@ -364,7 +374,7 @@
       #vcf-cloud-dialog .vcf-cloud-file-tools button[aria-pressed="true"]{background:#dce9f4;border-color:#83a7c4;color:#1d4d73}
       #vcf-cloud-dialog .vcf-cloud-file-tools button:disabled{opacity:.45;cursor:default}
       #vcf-cloud-dialog .vcf-cloud-selected-count{font-size:12px;font-variant-numeric:tabular-nums}
-      #vcf-cloud-dialog .vcf-cloud-explorer-notice{font-size:12px;color:#655943;padding:0 16px 10px;min-height:14px;overflow-wrap:anywhere}
+      #vcf-cloud-dialog .vcf-cloud-explorer-notice{flex:none;font-size:12px;color:#655943;padding:0 16px 10px;min-height:14px;overflow-wrap:anywhere;max-height:64px;overflow:auto}
       #vcf-cloud-dialog .vcf-cloud-items-scroll{min-width:0;min-height:0;overflow:auto;flex:1}
       #vcf-cloud-dialog .vcf-cloud-list{max-height:none;overflow:visible;display:grid;gap:5px;padding:8px}
       #vcf-cloud-dialog .vcf-cloud-row{display:grid;gap:8px;align-items:center;min-width:0;padding:8px;border:1px solid #e3dccf;border-radius:7px;background:#fffdf8;cursor:default;user-select:none}
@@ -383,7 +393,10 @@
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-list{min-width:668px;gap:0;padding:0}
       #vcf-cloud-dialog .vcf-cloud-column{display:flex;align-items:center;gap:2px;white-space:nowrap;min-width:0}
       #vcf-cloud-dialog .vcf-cloud-column-icon{display:inline-grid;place-items:center;flex:0 0 22px;width:22px;height:24px;padding:2px;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;cursor:pointer}
-      #vcf-cloud-dialog .vcf-cloud-column-icon svg{width:16px;height:16px}
+      #vcf-cloud-dialog .vcf-cloud-ui-svg{display:block;flex:none;background:none;box-shadow:none;border:0;border-radius:0;filter:none;cursor:inherit;touch-action:auto;pointer-events:none;color:inherit}
+      #vcf-cloud-dialog .vcf-cloud-column-icon .vcf-cloud-ui-svg{width:17px;height:17px}
+      #vcf-cloud-dialog .vcf-cloud-tree-toggle .vcf-cloud-ui-svg{width:15px;height:15px}
+      #vcf-cloud-dialog .vcf-cloud-folder-symbol .vcf-cloud-ui-svg{width:18px;height:18px}
       #vcf-cloud-dialog .vcf-cloud-column-icon:hover,#vcf-cloud-dialog .vcf-cloud-column-icon[data-active="true"],#vcf-cloud-dialog .vcf-cloud-column-icon[aria-expanded="true"]{background:#e2effb;color:#276d9d;border-color:#92b5d4}
       #vcf-cloud-dialog .vcf-cloud-detail-panel{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0 0;border-top:1px solid #ddd2ba}
       #vcf-cloud-dialog .vcf-cloud-detail-panel[hidden]{display:none}
@@ -400,8 +413,8 @@
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-count{display:block;grid-column:4;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-size{display:block;grid-column:5;grid-row:1}
       #vcf-cloud-dialog [data-view="details"] .vcf-cloud-detail-date{display:block;grid-column:6;grid-row:1;font-size:11px}
-      #vcf-cloud-dialog .vcf-cloud-icon{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:5px;background:transparent;color:#4f4536;cursor:pointer;flex:none}
-      #vcf-cloud-dialog .vcf-cloud-icon svg{width:19px;height:19px;display:block}
+      #vcf-cloud-dialog .vcf-cloud-icon{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:#475569;cursor:pointer;flex:none}
+      #vcf-cloud-dialog .vcf-cloud-icon .vcf-cloud-ui-svg{width:23px;height:23px}
       #vcf-cloud-dialog .vcf-cloud-icon:disabled{opacity:.38;cursor:default}
       #vcf-cloud-dialog .vcf-cloud-icon:not(:disabled):hover{background:#e5eef6;border-color:#83a7c4}
       #vcf-cloud-dialog .vcf-cloud-icon[data-shared-delete]:not(:disabled):hover{color:#b52525}
@@ -410,7 +423,7 @@
       #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header>span{display:none}
       #vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-detail-header .vcf-cloud-select{margin:0 0 0 5px;grid-row:auto}
       #vcf-cloud-dialog .vcf-cloud-row:focus-visible{outline:2px solid #276d9d;outline-offset:-2px}
-      @media(max-width:650px){#vcf-cloud-dialog .vcf-cloud-body{min-height:0}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,170px) minmax(200px,1fr);max-height:70dvh}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-right:0;border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr))}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 70px 80px 132px}}
+      @media(max-width:760px){#vcf-cloud-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);border-radius:10px}#vcf-cloud-dialog .vcf-cloud-body{min-height:0;padding:10px;gap:8px}#vcf-cloud-dialog .vcf-cloud-explorer{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,28%) minmax(0,1fr)}#vcf-cloud-dialog .vcf-cloud-tree-pane{border-bottom:1px solid #ddd5c5}#vcf-cloud-dialog .vcf-cloud-splitter{display:none}#vcf-cloud-dialog [data-view="thumbnails"] .vcf-cloud-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr))}#vcf-cloud-dialog [data-view="details"] .vcf-cloud-row{grid-template-columns:26px minmax(140px,1.7fr) minmax(160px,2fr) 70px 80px 132px}}
       .vcf-cloud-body{padding:16px;display:grid;gap:12px}.vcf-cloud-folder-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.vcf-cloud-folder-toolbar label{display:flex;align-items:center;gap:6px;flex:1;min-width:150px}.vcf-cloud-folder-toolbar select{flex:1;min-width:100px;max-width:100%;padding:7px;border:1px solid #bbb0a0;border-radius:6px;background:#fff}.vcf-cloud-folder-toolbar button{padding:7px;border:1px solid #aaa;border-radius:6px;background:#fff;cursor:pointer}.vcf-cloud-folder-chooser{border:1px solid #b9b09c;border-radius:10px;padding:20px;max-width:min(440px,90vw)}.vcf-cloud-folder-chooser select{display:block;width:100%;padding:8px;margin:10px 0}.vcf-cloud-folder-chooser div{display:flex;justify-content:end;gap:8px}.vcf-cloud-folder-chooser button{padding:7px 14px}.vcf-cloud-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.vcf-cloud-head h3{margin:0}.vcf-cloud-list{display:grid;gap:8px;overflow:auto;max-height:55vh}.vcf-cloud-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid #ddd5c5;border-radius:8px;background:#fffdf8}.vcf-cloud-preview{width:112px;aspect-ratio:1/1;display:grid;place-items:center;border:1px solid #d0b98c;border-radius:5px;background:#edcf9d;overflow:hidden;font-size:11px;color:#666}.vcf-cloud-preview svg{display:block;width:100%;height:100%}.vcf-cloud-title{font-weight:700;overflow-wrap:anywhere}.vcf-cloud-meta{font-size:12px;color:#6b6559;margin-top:3px;overflow-wrap:anywhere}.vcf-cloud-head button{border:1px solid #aaa;border-radius:6px;background:#fff;padding:6px 8px;cursor:pointer}.vcf-cloud-empty{padding:18px;text-align:center;color:#6b6559;background:#f7f4ed;border-radius:8px}@media(max-width:600px){.vcf-cloud-row{grid-template-columns:88px minmax(0,1fr);gap:9px}.vcf-cloud-preview{width:88px}}
     `;
     document.head.appendChild(style);
@@ -593,13 +606,19 @@
       const expand = document.createElement("button");
       expand.className = "vcf-cloud-tree-toggle";
       expand.type = "button";
-      expand.textContent = children.length ? (expandedFolderIds.has(id) ? "▾" : "▸") : " ";
+      expand.innerHTML = children.length ? cloudIcon(expandedFolderIds.has(id) ? "chevronDown" : "chevronRight") : "";
       expand.disabled = !children.length;
       expand.setAttribute("aria-label", (expandedFolderIds.has(id) ? "收合 " : "展開 ") + name);
       const choose = document.createElement("button");
       choose.type = "button";
       choose.className = "vcf-cloud-tree-name";
-      choose.textContent = (id === 0 ? "📂 " : "📁 ") + name + " (" + (countByFolder.get(id) || 0) + ")";
+      const folderSymbol = document.createElement("span");
+      folderSymbol.className = "vcf-cloud-folder-symbol";
+      folderSymbol.innerHTML = cloudIcon(id === 0 || expandedFolderIds.has(id) ? "folderOpen" : "folder");
+      const folderLabel = document.createElement("span");
+      folderLabel.className = "vcf-cloud-tree-label";
+      folderLabel.textContent = name + " (" + (countByFolder.get(id) || 0) + ")";
+      choose.append(folderSymbol, folderLabel);
       choose.title = name;
       choose.setAttribute("aria-current", String(id === activeFolderId));
       choose.addEventListener("click", () => selectFolder(dialog, id));
@@ -642,7 +661,8 @@
           group.hidden = !group.hidden;
           node.setAttribute("aria-expanded", String(!group.hidden));
           expandedFolderIds[group.hidden ? "delete" : "add"](id);
-          expand.textContent = group.hidden ? "▸" : "▾";
+          expand.innerHTML = cloudIcon(group.hidden ? "chevronRight" : "chevronDown");
+          folderSymbol.innerHTML = cloudIcon(group.hidden && id !== 0 ? "folder" : "folderOpen");
           expand.setAttribute("aria-label", (group.hidden ? "展開 " : "收合 ") + name);
         });
       }
@@ -889,6 +909,88 @@
     renderFolderContents(dialog);
     explorerNotice(dialog, "資料夾已更新。");
   }
+  // UI icons are independent of the wood-styled board SVG and preview SVGs.
+  const cloudIconPaths = {
+    close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    folderOpen: '<path d="M3 18V7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2M3 18l3-7h14a1 1 0 0 1 .9 1.4l-2 5A2 2 0 0 1 17 19H5a2 2 0 0 1-2-1z"/>',
+    folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11v6m-3-3h6"/>',
+    edit: '<path d="M12 20H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8M10 14l-1 4 4-1 8-8-3-3zM16 8l3 3"/>',
+    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+    move: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 14h8m-3-3 3 3-3 3"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
+    chevronRight: '<path d="m9 5 7 7-7 7"/>',
+    chevronDown: '<path d="m5 9 7 7 7-7"/>',
+    search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+    sortAsc: '<path d="M7 19V5m-4 4 4-4 4 4M14 6h7m-7 5h6m-6 5h4"/>',
+    sortDesc: '<path d="M7 5v14m-4-4 4 4 4-4M14 6h4m-4 5h6m-6 5h7"/>',
+  };
+  function cloudIcon(name, filtered = false) {
+    return '<svg class="vcf-cloud-ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      cloudIconPaths[name] + (filtered ? '<circle cx="21" cy="3" r="2.2" fill="currentColor" stroke="none"/>' : '') + '</svg>';
+  }
+  function setupFolderSplitter(dialog) {
+    const explorer = dialog.querySelector("[data-explorer]");
+    const splitter = dialog.querySelector("[data-folder-splitter]");
+    const pane = dialog.querySelector("[data-folder-pane]");
+    const storageKey = "vcf_cloud_folder_width";
+    let preferred = 320;
+    try {
+      const saved = Number(global.localStorage?.getItem(storageKey));
+      if (Number.isFinite(saved) && saved >= 180) preferred = saved;
+    } catch (_) {}
+    const maxWidth = () => Math.max(180, explorer.clientWidth - 368);
+    const currentWidth = () => Math.round(pane.getBoundingClientRect().width || preferred);
+    const applyWidth = (width, persist = false) => {
+      preferred = Math.max(180, Math.min(maxWidth(), Math.round(width)));
+      explorer.style.setProperty("--vcf-cloud-folder-width", preferred + "px");
+      splitter.setAttribute("aria-valuemax", String(maxWidth()));
+      splitter.setAttribute("aria-valuenow", String(preferred));
+      if (persist) { try { global.localStorage?.setItem(storageKey, String(preferred)); } catch (_) {} }
+    };
+    explorer.style.setProperty("--vcf-cloud-folder-width", preferred + "px");
+    splitter.setAttribute("aria-valuenow", String(preferred));
+    let drag = null;
+    splitter.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || drag) return;
+      event.preventDefault();
+      drag = { id: event.pointerId, x: event.clientX, width: currentWidth() };
+      splitter.setPointerCapture(event.pointerId);
+      explorer.dataset.resizing = "true";
+      splitter.dataset.dragging = "true";
+    });
+    splitter.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId) return;
+      applyWidth(drag.width + event.clientX - drag.x);
+    });
+    const endDrag = event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      delete explorer.dataset.resizing;
+      delete splitter.dataset.dragging;
+      applyWidth(currentWidth(), true);
+      if (splitter.hasPointerCapture?.(event.pointerId)) splitter.releasePointerCapture(event.pointerId);
+    };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) splitter.addEventListener(type, endDrag);
+    splitter.addEventListener("keydown", event => {
+      const widths = { ArrowLeft: currentWidth() - 24, ArrowRight: currentWidth() + 24, Home: 180, End: maxWidth() };
+      if (!Object.hasOwn(widths, event.key)) return;
+      event.preventDefault();
+      applyWidth(widths[event.key], true);
+    });
+    splitter.addEventListener("dblclick", () => applyWidth(320, true));
+    // The CSS clamp keeps the two panes usable when the viewport shrinks.
+    const sync = () => {
+      if (!dialog.open || !splitter.getClientRects().length) return;
+      splitter.setAttribute("aria-valuemax", String(maxWidth()));
+      splitter.setAttribute("aria-valuenow", String(currentWidth()));
+    };
+    dialog.syncFolderSplitter = sync;
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(sync);
+      observer.observe(explorer);
+    }
+  }
   function setupDetailHeader(dialog) {
     const head = dialog.querySelector("[data-details-head]");
     const controls = new Map();
@@ -922,8 +1024,7 @@
         button.setAttribute("aria-expanded", String(openDetailColumn === column.key && !panel.hidden));
         button.setAttribute("data-active", String(sorted || filtered));
         button.title = column.label + "：排序與搜尋" + (sorted ? (detailSort.direction === 1 ? "（升冪）" : "（降冪）") : "") + (filtered ? "（已篩選）" : "");
-        const paths = sorted ? (detailSort.direction === 1 ? '<path d="M12 19V5m-5 5 5-5 5 5"/>' : '<path d="M12 5v14m-5-5 5 5 5-5"/>') : '<path d="M6 3v18m-3-15 3-3 3 3m-6 12 3 3 3-3"/><circle cx="16" cy="10" r="4"/><path d="m19 13 4 4"/>';
-        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + (filtered ? '<circle cx="20" cy="4" r="2" fill="currentColor" stroke="none"/>' : '') + '</svg>';
+        button.innerHTML = cloudIcon(sorted ? (detailSort.direction === 1 ? "sortAsc" : "sortDesc") : "search", filtered);
       }
       if (!panel.hidden) {
         label.textContent = detailColumns.find(column => column.key === openDetailColumn).label;
@@ -986,17 +1087,18 @@
     let dialog = document.getElementById("vcf-cloud-dialog");
     if (dialog) return dialog;
     dialog = document.createElement("dialog"); dialog.id = "vcf-cloud-dialog";
-    const icon = (path, label, data) => `<button type="button" class="vcf-cloud-icon" ${data} title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
-    dialog.innerHTML = `<div class="vcf-cloud-body"><div class="vcf-cloud-head"><h3>我的雲端棋譜</h3>${icon('<path d="m6 6 12 12M18 6 6 18"/>',"關閉","data-close")}</div>
+    const icon = (name, label, data) => `<button type="button" class="vcf-cloud-icon" ${data} title="${label}" aria-label="${label}">${cloudIcon(name)}</button>`;
+    dialog.innerHTML = `<div class="vcf-cloud-body"><div class="vcf-cloud-head"><h3>我的雲端棋譜</h3>${icon('close',"關閉","data-close")}</div>
       <div class="vcf-cloud-folder-toolbar">
-      ${icon('<path d="M3 5h6l2 3h10v12H3zM12 11v6m-3-3h6"/>',"新增子資料夾","data-folder-create")}
-      ${icon('<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',"重新命名","data-shared-rename")}
-      ${icon('<path d="M3 19V5h6l2 3h10l-3 11zM3 19l4-8h15l-4 8"/>',"載入所選棋譜","data-shared-load")}
-      ${icon('<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>',"下載所選棋譜","data-shared-download")}
-      ${icon('<path d="M3 5h6l2 3h10v12H3zM8 14h9m-3-3 3 3-3 3"/>',"移動","data-shared-move")}
-      ${icon('<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/>',"刪除","data-shared-delete")}
-      </div><div class="vcf-cloud-explorer"><aside class="vcf-cloud-tree-pane" aria-label="資料夾"><div class="vcf-cloud-tree-heading">資料夾</div><nav class="vcf-cloud-tree" data-tree role="tree" aria-label="資料夾樹"></nav></aside><section class="vcf-cloud-files" aria-label="所選資料夾的棋譜"><div class="vcf-cloud-files-toolbar"><span class="vcf-cloud-path" data-folder-path>根目錄</span><div class="vcf-cloud-file-tools"><span data-selected-count class="vcf-cloud-selected-count">已選 0 份</span><button type="button" data-view-thumbnails aria-pressed="true">縮圖</button><button type="button" data-view-details aria-pressed="false">詳細資料</button></div></div><div class="vcf-cloud-items-scroll" data-file-scroll data-view="thumbnails"><div class="vcf-cloud-detail-header" data-details-head><input type="checkbox" class="vcf-cloud-select" data-select-all aria-label="全選或取消全選" title="全選或取消全選"></div><div class="vcf-cloud-list" data-list></div></div></section></div></div>`;
+      ${icon('folderPlus',"新增子資料夾","data-folder-create")}
+      ${icon('edit',"重新命名","data-shared-rename")}
+      ${icon('folderOpen',"載入所選棋譜","data-shared-load")}
+      ${icon('download',"下載所選棋譜","data-shared-download")}
+      ${icon('move',"移動","data-shared-move")}
+      ${icon('trash',"刪除","data-shared-delete")}
+      </div><div class="vcf-cloud-explorer" data-explorer><aside class="vcf-cloud-tree-pane" id="vcf-cloud-folder-pane" data-folder-pane aria-label="資料夾"><div class="vcf-cloud-tree-heading">資料夾</div><nav class="vcf-cloud-tree" data-tree role="tree" aria-label="資料夾樹"></nav></aside><div class="vcf-cloud-splitter" data-folder-splitter role="separator" aria-label="調整資料夾欄寬" aria-controls="vcf-cloud-folder-pane" aria-orientation="vertical" aria-valuemin="180" tabindex="0" title="拖曳調整寬度，雙擊還原"></div><section class="vcf-cloud-files" aria-label="所選資料夾的棋譜"><div class="vcf-cloud-files-toolbar"><span class="vcf-cloud-path" data-folder-path>根目錄</span><div class="vcf-cloud-file-tools"><span data-selected-count class="vcf-cloud-selected-count">已選 0 份</span><button type="button" data-view-thumbnails aria-pressed="true">縮圖</button><button type="button" data-view-details aria-pressed="false">詳細資料</button></div></div><div class="vcf-cloud-items-scroll" data-file-scroll data-view="thumbnails"><div class="vcf-cloud-detail-header" data-details-head><input type="checkbox" class="vcf-cloud-select" data-select-all aria-label="全選或取消全選" title="全選或取消全選"></div><div class="vcf-cloud-list" data-list></div></div></section></div></div>`;
     setupDetailHeader(dialog);
+    setupFolderSplitter(dialog);
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
     dialog.querySelector("[data-folder-create]").addEventListener("click", () => {
       void runCloudToolbar(dialog, () => editFolder(dialog, "create"));
@@ -1534,7 +1636,7 @@
         status(`已另存新棋譜 #${result.id}：${result.recordCount} 個局面`);
       } catch (e) { status(e.message || String(e)); } finally { refreshAuthUI(); }
     });
-    openButton.addEventListener("click", async () => { openButton.disabled = true; try { const dialog = ensureDialog(); dialog.showModal(); await refreshDialog(dialog); } catch (e) { status(e.message || String(e)); } finally { refreshAuthUI(); } });
+    openButton.addEventListener("click", async () => { openButton.disabled = true; try { const dialog = ensureDialog(); dialog.showModal(); dialog.syncFolderSplitter?.(); await refreshDialog(dialog); } catch (e) { status(e.message || String(e)); } finally { refreshAuthUI(); } });
     refreshAuthUI();
     void prepareGoogleLogin();
     return true;
