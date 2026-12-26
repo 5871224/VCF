@@ -101,9 +101,9 @@
   }
 
   const markerLayer = ensureLayer("vcf-record-marker-layer");
-  const handLayer = ensureLayer("vcf-record-hand-layer");
+  const handLayer = board.querySelector("#vcf-record-hand-layer");
   const staticLayer = ensureLayer("vcf-static-annotation-layer");
-  board.insertBefore(staticLayer, handLayer);
+
 
   function rapfiHexCoord(char) {
     if (/^[0-9]$/.test(char)) return char.charCodeAt(0) - 48;
@@ -254,7 +254,7 @@
   }
 
   function renderHandNumbers() {
-    handLayer.replaceChildren();
+    handLayer.querySelectorAll("text").forEach(label => label.remove());
     if (!state.showNumbers) return;
     const snapshot = global.VCFWorkbenchRecord?.snapshot?.();
     const history = snapshot?.history || [];
@@ -278,14 +278,12 @@
       text.setAttribute("dominant-baseline", "central");
       text.setAttribute("font-size", label >= 100 ? "8" : label >= 10 ? "10" : "11");
       text.setAttribute("font-weight", "400");
-      text.dataset.handIndex = String(move);
-      text.style.transformOrigin = `${cx - board.viewBox.baseVal.x}px ${cy - board.viewBox.baseVal.y}px`;
       text.setAttribute("fill", Number(boardArray[move]) === 1 ? "#fff" : "#111");
       text.setAttribute("stroke", Number(boardArray[move]) === 1 ? "#111" : "#fff");
       text.setAttribute("stroke-width", "0.45");
       text.setAttribute("paint-order", "stroke");
       text.textContent = String(label);
-      handLayer.appendChild(text);
+      handLayer.querySelector(`[data-stone-index="${move}"]`)?.appendChild(text);
     }
   }
 
