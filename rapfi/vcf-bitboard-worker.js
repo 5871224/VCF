@@ -130,9 +130,9 @@ async function findVCF(param) {
   const requestedExponent = Number(param.ttExponent ?? 20);
   // This setting applies only to the single-VCF exact table; multi has its own table.
   if (mode === 0) {
-    if (!Number.isInteger(requestedExponent) || requestedExponent < 18 || requestedExponent > 23
+    if (!Number.isInteger(requestedExponent) || ((requestedExponent < 18 || requestedExponent > 23) && ![256,512,1024].includes(requestedExponent))
         || !api.setSingleTTExponent || api.setSingleTTExponent(requestedExponent) !== 1) {
-      throw new RangeError("單組 VCF 同型表次方必須為 18～23");
+      throw new RangeError("同型表容量無效（256、512、1024 MiB 或相容指數 18～23）");
     }
   }
   moduleInstance.HEAPU8.fill(0, ptr.moves, ptr.moves + MAX_ROUTES * MAX_ROUTE_PLY);

@@ -1,7 +1,6 @@
 // 單組 VCF 專用 J8 同型表。
 //
-// 單組 VCF 可在搜尋前選擇 2^18～2^23 筆表項，預設 2^20。
-// - bucket 數為表項數 / 4，仍採 4-way 與位元遮罩定址。
+// Four ways per 80 bytes. Legacy ABI values 18..23 retain mask indexing.
 // - Zobrist hash 先經 SplitMix64 finalizer。
 // - 以原始 Hash 為 tag，命中後比對第二組 64-bit Zobrist 值。
 // - 四路全滿時以全域循環方式覆蓋近期表項。
@@ -49,7 +48,11 @@ private:
         vector<Bucket> slots;
         vector<Secondary> bits;
         int exponent = DEFAULT_EXPONENT;
-        size_t bucketMask = ((size_t(1) << DEFAULT_EXPONENT) / WAY_COUNT) - 1;
+        size_t buckets = (size_t(1) << DEFAULT_EXPONENT) / WAY_COUNT;
+        size_t index(uint64_t mixed) const {
+            if (exponent <= MAX_EXPONENT) return mixed & (buckets - 1);
+            return (uint64_t(uint32_t(mixed)) * buckets) >> 32;
+        }
         uint32_t generation = 0;
         uint64_t replacementCounter = 0;
 
@@ -58,8 +61,8 @@ private:
             // Allocate lazily: non-search Wasm instances and scan Workers need not
             // reserve a 2^23-entry table at initialization.
             if (slots.empty()) {
-                slots.resize(bucketMask + 1);
-                bits.resize(size_t(1) << exponent);
+                slots.resize(buckets);
+                bits.resize(buckets * WAY_COUNT);
             }
             telemetry = {};
             generation++;
@@ -116,7 +119,8 @@ private:
 
     static bool configureExponent(int exponent)
     {
-        if (exponent < MIN_EXPONENT || exponent > MAX_EXPONENT || !currentSession.expired())
+        const bool mib = exponent == 256 || exponent == 512 || exponent == 1024;
+        if ((!mib && (exponent < MIN_EXPONENT || exponent > MAX_EXPONENT)) || !currentSession.expired())
             return false;
         if (storage.exponent == exponent)
             return true;
@@ -124,7 +128,8 @@ private:
         vector<Bucket>().swap(storage.slots);
         vector<Secondary>().swap(storage.bits);
         storage.exponent = exponent;
-        storage.bucketMask = ((size_t(1) << exponent) / WAY_COUNT) - 1;
+        storage.buckets = mib ? size_t(exponent) * 1048576 / (sizeof(Bucket) + WAY_COUNT * sizeof(Secondary))
+                              : (size_t(1) << exponent) / WAY_COUNT;
         return true;
     }
 
@@ -147,7 +152,7 @@ private:
 
     const_iterator find(const Key &key) const
     {
-        size_t i = mixHash(key.hash) & storage.bucketMask;
+        size_t i = storage.index(mixHash(key.hash));
         auto &b = storage.slots[i];
         storage.telemetry.probes++;
         for (size_t w = 0; w < WAY_COUNT; w++)
@@ -159,7 +164,7 @@ private:
     }
     void insert(const Key &key)
     {
-        size_t i = mixHash(key.hash) & storage.bucketMask;
+        size_t i = storage.index(mixHash(key.hash));
         auto &b = storage.slots[i];
         for (size_t w = 0; w < WAY_COUNT; w++) {
             if (keyMatch(b, i, w, key))
