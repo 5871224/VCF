@@ -347,6 +347,16 @@ static int distanceSearchV1SelfTest()
         || !distanceAllowedV1(CENTER + 5, CENTER, 5)
         || distanceAllowedV1(CENTER + 6, CENTER, 5))
         return 4;
+    // Three candidates imply radius four. Removing one must not widen
+    // the radius to five, and a distant winning move must survive.
+    SingleList probe {};
+    probe.items[0] = {CENTER + 5, CENTER + 6, 0};
+    probe.items[1] = {CENTER + 4, CENTER + 3, 0};
+    probe.items[2] = {CENTER - 7, NIL, 0};
+    probe.count = 3;
+    filterByDistance(probe, CENTER, 0);
+    if (probe.count != 2 || probe.items[0].idx != CENTER + 4 || !wins(probe.items[1]))
+        return 5;
     std::array<uint8_t, BOARD_CELLS> board {};
     for (int x : {5, 6, 7})
         board[7 * BOARD_SIZE + x] = BLACK;

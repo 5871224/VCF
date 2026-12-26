@@ -159,13 +159,44 @@ bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDe
 {
     if (nextPly >= maxDepth)
         return false;
-    position.board.play(attack, side);
-    position.board.play(defense, 3 - side);
+    // Only the exact key is needed on a hit. Never expose the partially
+    // updated board to candidate generation or legality checks.
+    auto &board = position.board;
+    const int other = 3 - side;
+    const auto oldHash = board.hash;
+    board.hash ^= ZOBRIST.stones[side][attack] ^ ZOBRIST.stones[other][defense];
+    auto &attackWord = (side == BLACK ? board.black : board.white)[attack >> 6];
+    auto &defenseWord = (side == BLACK ? board.white : board.black)[defense >> 6];
+    const uint64_t attackBit = uint64_t(1) << (attack & 63);
+    const uint64_t defenseBit = uint64_t(1) << (defense & 63);
+#ifdef VCF_SMP
+    auto &x = board.tri[trits[attack].word];
+    auto &y = board.tri[trits[defense].word];
+    // Save both before writing because the two cells can share a word.
+    const auto oldX = x, oldY = y;
+    x += trits[attack].power * side;
+    y += trits[defense].power * other;
+#else
+    attackWord |= attackBit;
+    defenseWord |= defenseBit;
+#endif
     if (table.has(position, nextPly)) {
-        position.board.undo(defense);
-        position.board.undo(attack);
+        board.hash = oldHash;
+#ifdef VCF_SMP
+        x = oldX;
+        y = oldY;
+#else
+        attackWord &= ~attackBit;
+        defenseWord &= ~defenseBit;
+#endif
         return false;
     }
+#ifdef VCF_SMP
+    attackWord |= attackBit;
+    defenseWord |= defenseBit;
+#endif
+    board.cells[attack] = uint8_t(side);
+    board.cells[defense] = uint8_t(other);
     position.pairMove<true, true>(attack, defense, side);
     return true;
 }
