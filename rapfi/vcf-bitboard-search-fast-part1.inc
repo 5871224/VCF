@@ -132,6 +132,9 @@ struct ZobristData {
 const ZobristData ZOBRIST;
 
 struct Board {
+#ifdef VCF_SMP
+    std::array<uint64_t, 6> tri {};
+#endif
     std::array<uint8_t, BOARD_CELLS> cells {};
     std::array<uint64_t, BIT_WORDS> black {};
     std::array<uint64_t, BIT_WORDS> white {};
@@ -140,6 +143,9 @@ struct Board {
     void clear()
     {
         cells.fill(EMPTY);
+#ifdef VCF_SMP
+        tri.fill(0);
+#endif
         black.fill(0);
         white.fill(0);
         hash = 0;
@@ -165,6 +171,9 @@ struct Board {
     void play(int idx, int side)
     {
         cells[idx] = uint8_t(side);
+#ifdef VCF_SMP
+        tri[trits[idx].word] += trits[idx].power * side;
+#endif
         const uint64_t bit = uint64_t(1) << (idx & 63);
         if (side == BLACK)
             black[idx >> 6] |= bit;
@@ -185,6 +194,9 @@ struct Board {
             white[idx >> 6] &= ~bit;
         hash ^= ZOBRIST.stones[side][idx];
         cells[idx] = EMPTY;
+#ifdef VCF_SMP
+        tri[trits[idx].word] -= trits[idx].power * side;
+#endif
     }
 };
 

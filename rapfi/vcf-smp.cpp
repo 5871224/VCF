@@ -1,6 +1,9 @@
 #include <atomic>
 #include <memory>
 #include <pthread.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #define VCF_SMP 1
 thread_local int smpLane;
 thread_local unsigned credit;
@@ -22,6 +25,10 @@ bool smpTouch(unsigned n) {
   }
   return false;
 }
+// Encode only cells empty in this search's initial position.
+struct TritLocation { uint64_t power; unsigned word; };
+static TritLocation trits[225];
+static unsigned keyWords, initialHeads;
 #include "vcf-bitboard-search-v2.cpp"
 extern "C" void prepareSmpPatterns();
 namespace {
@@ -67,8 +74,7 @@ API(initPool)(int n, int exponent) {
     return 0;
   prepareSmpPatterns();
   threads = n;
-  mask = (1u << (exponent - 2)) - 1;
-  buckets.reset(new SmpBucket[mask + 1]);
+  initialHeads = 1u << (exponent - 10);
   pthread_attr_t a;
   pthread_attr_init(&a);
   pthread_attr_setstacksize(&a, 4194304);
@@ -83,11 +89,23 @@ API(initPool)(int n, int exponent) {
 API(solve)
 (int color, int rule, int phase, int simplify, int depth, unsigned maxNodes) {
   if (!threads || color < 1 || color > 2 || rule < 0 || rule > 2 || phase < 0 ||
-      phase > 3 || depth < 1 || depth > 224 || !maxNodes || !++stamp)
+      phase > 3 || depth < 1 || depth > 224 || !maxNodes)
     return 0;
   for (auto c : cells)
     if (c > 2)
       return 0;
+  unsigned empty = 0;
+  uint64_t power = 1;
+  for (unsigned i = 0; i < 225; ++i) {
+    trits[i] = {};
+    if (cells[i]) continue;
+    if (empty % 40 == 0) power = 1;
+    trits[i] = {power, empty / 40};
+    power *= 3;
+    ++empty;
+  }
+  keyWords = (empty + 39) / 40;
+  for (auto &shard : shards) shard.reset();
   attack = color;
   ruleId = rule;
   phaseId = phase;
