@@ -101,6 +101,7 @@ struct SearchContext {
     }
 };
 
+// The shortest-route proof still uses exact bitboards.
 struct CompactPosition {
     std::array<uint64_t, BIT_WORDS> black {};
     std::array<uint64_t, BIT_WORDS> white {};
@@ -119,6 +120,11 @@ struct CompactPositionHasher {
     }
 };
 
+struct J8Key {
+    uint64_t hash, secondHash;
+};
+static_assert(sizeof(J8Key) == 16);
+
 #ifdef VCF_SMP
 #include "vcf-smp-table.inc"
 #else
@@ -134,7 +140,7 @@ public:
     bool has(const Position &position, int ply) const
     {
         const int bucket = std::min<int>(ply / 2, int(byPly.size()) - 1);
-        const CompactPosition key {position.board.black, position.board.white, position.board.hash};
+        const J8Key key {position.board.hash, position.board.secondHash};
         return byPly[bucket].find(key) != byPly[bucket].end();
     }
 
@@ -144,57 +150,37 @@ public:
         auto &set = byPly[bucket];
         if (set.empty())
             set.reserve(64);
-        set.insert({position.board.black, position.board.white, position.board.hash});
+        set.insert({position.board.hash, position.board.secondHash});
     }
 
 private:
-    std::vector<std::unordered_set<CompactPosition, CompactPositionHasher>> byPly;
+    std::vector<std::unordered_set<J8Key, CompactPositionHasher>> byPly;
 };
 
 #endif
 
-// The table reads only Board. I2 also claims a miss, so DFS must not probe it again.
+// The table reads only the two hashes. J8 also claims a miss, so DFS must not probe it again.
 bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDepth,
              int attack, int defense, int side)
 {
     if (nextPly >= maxDepth)
         return false;
-    // Only the exact key is needed on a hit. Never expose the partially
+    // Only the J8 key is needed on a hit. Never expose the partially
     // updated board to candidate generation or legality checks.
     auto &board = position.board;
     const int other = 3 - side;
     const auto oldHash = board.hash;
     board.hash ^= ZOBRIST.stones[side][attack] ^ ZOBRIST.stones[other][defense];
-    auto &attackWord = (side == BLACK ? board.black : board.white)[attack >> 6];
-    auto &defenseWord = (side == BLACK ? board.white : board.black)[defense >> 6];
-    const uint64_t attackBit = uint64_t(1) << (attack & 63);
-    const uint64_t defenseBit = uint64_t(1) << (defense & 63);
-#ifdef VCF_SMP
-    auto &x = board.tri[trits[attack].word];
-    auto &y = board.tri[trits[defense].word];
-    // Save both before writing because the two cells can share a word.
-    const auto oldX = x, oldY = y;
-    x += trits[attack].power * side;
-    y += trits[defense].power * other;
-#else
-    attackWord |= attackBit;
-    defenseWord |= defenseBit;
-#endif
+    const auto oldSecond = board.secondHash;
+    board.secondHash ^= ZOBRIST_SECOND.stones[side][attack]
+                      ^ ZOBRIST_SECOND.stones[other][defense];
     if (table.has(position, nextPly)) {
         board.hash = oldHash;
-#ifdef VCF_SMP
-        x = oldX;
-        y = oldY;
-#else
-        attackWord &= ~attackBit;
-        defenseWord &= ~defenseBit;
-#endif
+        board.secondHash = oldSecond;
         return false;
     }
-#ifdef VCF_SMP
-    attackWord |= attackBit;
-    defenseWord |= defenseBit;
-#endif
+    (side == BLACK ? board.black : board.white)[attack >> 6] |= uint64_t(1) << (attack & 63);
+    (side == BLACK ? board.white : board.black)[defense >> 6] |= uint64_t(1) << (defense & 63);
     board.cells[attack] = uint8_t(side);
     board.cells[defense] = uint8_t(other);
     position.pairMove<true, true>(attack, defense, side);

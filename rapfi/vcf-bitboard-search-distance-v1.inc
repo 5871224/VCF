@@ -127,7 +127,7 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
     uint16_t *outLengths, int maxMovesPerRoute, SearchStats *stats)
 {
     singleSearchDiagnostics = SingleSearchDiagnostics {};
-    std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>::clearTelemetry();
+    std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>::clearTelemetry();
     const double start = legacyNowMs();
     SearchContext ctx;
     ctx.startedMs = start;

@@ -84,7 +84,7 @@ int findModeImpl(const uint8_t *board,
                  SearchStats *stats)
 {
     singleSearchDiagnostics = SingleSearchDiagnostics {};
-    std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>::clearTelemetry();
+    std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>::clearTelemetry();
     const double start = legacyNowMs();
     SearchContext ctx;
     ctx.startedMs = start;
