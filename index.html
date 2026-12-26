@@ -1092,7 +1092,8 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
   #board-svg .stone-placed {
     transform-box:fill-box;
     transform-origin:center;
-    animation:stone-bounce 400ms ease-out;
+    animation:stone-bounce 0.4s ease-out;
+    will-change:transform;
   }
   /* Hand numbers sit above annotations, but scale around the exact stone centre. */
   #board-svg #vcf-record-hand-layer .stone-placed { transform-box:view-box; }
@@ -1228,21 +1229,21 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
       <path d="M464 22V498M22 464H498" stroke="#333" stroke-width="1"/>
       <path d="M498 22V498M22 498H498" stroke="#333" stroke-width="1"/>
 <g aria-hidden="true" pointer-events="none" fill="#333" font-family="Arial,sans-serif" font-size="12" text-anchor="middle" dominant-baseline="central">
-<text x="22" y="531">A</text><text x="-11" y="22">15</text>
-<text x="56" y="531">B</text><text x="-11" y="56">14</text>
-<text x="90" y="531">C</text><text x="-11" y="90">13</text>
-<text x="124" y="531">D</text><text x="-11" y="124">12</text>
-<text x="158" y="531">E</text><text x="-11" y="158">11</text>
-<text x="192" y="531">F</text><text x="-11" y="192">10</text>
-<text x="226" y="531">G</text><text x="-11" y="226">9</text>
-<text x="260" y="531">H</text><text x="-11" y="260">8</text>
-<text x="294" y="531">I</text><text x="-11" y="294">7</text>
-<text x="328" y="531">J</text><text x="-11" y="328">6</text>
-<text x="362" y="531">K</text><text x="-11" y="362">5</text>
-<text x="396" y="531">L</text><text x="-11" y="396">4</text>
-<text x="430" y="531">M</text><text x="-11" y="430">3</text>
-<text x="464" y="531">N</text><text x="-11" y="464">2</text>
-<text x="498" y="531">O</text><text x="-11" y="498">1</text>
+<text x="22" dominant-baseline="alphabetic" y="536">A</text><text text-anchor="end" x="-7" y="22">15</text>
+<text x="56" dominant-baseline="alphabetic" y="536">B</text><text text-anchor="end" x="-7" y="56">14</text>
+<text x="90" dominant-baseline="alphabetic" y="536">C</text><text text-anchor="end" x="-7" y="90">13</text>
+<text x="124" dominant-baseline="alphabetic" y="536">D</text><text text-anchor="end" x="-7" y="124">12</text>
+<text x="158" dominant-baseline="alphabetic" y="536">E</text><text text-anchor="end" x="-7" y="158">11</text>
+<text x="192" dominant-baseline="alphabetic" y="536">F</text><text text-anchor="end" x="-7" y="192">10</text>
+<text x="226" dominant-baseline="alphabetic" y="536">G</text><text text-anchor="end" x="-7" y="226">9</text>
+<text x="260" dominant-baseline="alphabetic" y="536">H</text><text text-anchor="end" x="-7" y="260">8</text>
+<text x="294" dominant-baseline="alphabetic" y="536">I</text><text text-anchor="end" x="-7" y="294">7</text>
+<text x="328" dominant-baseline="alphabetic" y="536">J</text><text text-anchor="end" x="-7" y="328">6</text>
+<text x="362" dominant-baseline="alphabetic" y="536">K</text><text text-anchor="end" x="-7" y="362">5</text>
+<text x="396" dominant-baseline="alphabetic" y="536">L</text><text text-anchor="end" x="-7" y="396">4</text>
+<text x="430" dominant-baseline="alphabetic" y="536">M</text><text text-anchor="end" x="-7" y="430">3</text>
+<text x="464" dominant-baseline="alphabetic" y="536">N</text><text text-anchor="end" x="-7" y="464">2</text>
+<text x="498" dominant-baseline="alphabetic" y="536">O</text><text text-anchor="end" x="-7" y="498">1</text>
 </g>
       <circle cx="124" cy="124" r="3" fill="#333"/>
       <circle cx="260" cy="124" r="3" fill="#333"/>
