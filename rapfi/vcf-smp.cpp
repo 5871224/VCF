@@ -1,3 +1,6 @@
+#ifdef __wasm_simd128__
+#include <wasm_simd128.h>
+#endif
 #include <atomic>
 #include <memory>
 #include <pthread.h>

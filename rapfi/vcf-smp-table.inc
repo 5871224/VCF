@@ -21,60 +21,88 @@ const PairWeights &smpOrder(const PairWeights &base) {
     return base;
   }
 }
-// 1024 shards, each with up to twelve 56 KiB slabs and 16K chain heads.
-// Reuse slabs across phases. At capacity, miss safely without evicting.
+// I2: four packed 18-bit tags + 14-bit one-based record IDs per group.
+// Never delete individual slots. A zero slot terminates a probe chain.
 struct alignas(64) SmpShard {
+  static constexpr unsigned bits = 14, mask = (1u << bits) - 1;
+  static constexpr unsigned limit = 12 * 1024;
+  static_assert(limit <= mask);
+  struct Group { uint32_t slot[4]; };
+  static_assert(sizeof(Group) == 16);
   std::atomic_flag busy = ATOMIC_FLAG_INIT;
-  uint32_t *head = nullptr;
+  Group *table = nullptr;
   uint64_t *blocks[12]{};
-  unsigned used = 0, capacity = 0;
+  unsigned used = 0, cap = 0;
   void reset() {
     used = 0;
-    if (head) std::memset(head, 0, capacity * sizeof(uint32_t));
+    if (table) std::memset(table, 0, cap * sizeof(Group));
   }
-  uint64_t *at(unsigned i) {
-    return blocks[(i-1) >> 10] + ((i-1) & 1023) * (keyWords+1);
+  uint64_t *at(unsigned id) {
+    --id;
+    return blocks[id >> 10] + (id & 1023) * keyWords;
+  }
+  bool grow() {
+    const unsigned size = cap ? cap * 2 : initialHeads / 4;
+    auto dst = static_cast<Group *>(std::calloc(size, sizeof(Group)));
+    if (!dst) return false;
+    for (unsigned i = 0; i < cap; ++i) {
+      for (auto entry : table[i].slot) {
+        if (!entry) break;
+        unsigned k = (entry >> bits) & (size - 1), lane = 0;
+        while (dst[k].slot[lane]) {
+          if (++lane == 4) {
+            lane = 0;
+            k = (k + 1) & (size - 1);
+          }
+        }
+        dst[k].slot[lane] = entry;
+      }
+    }
+    std::free(table);
+    table = dst;
+    cap = size;
+    return true;
   }
   bool claim(const Board &b) {
-    const uint32_t tag = uint32_t(b.hash >> 10);
+    const uint32_t packed = uint32_t(b.hash >> 12) << bits;
     while (busy.test_and_set(std::memory_order_acquire)) {}
     struct Unlock {
       std::atomic_flag &flag;
       ~Unlock() { flag.clear(std::memory_order_release); }
     } unlock{busy};
-    if (used == capacity) {
-      unsigned size = capacity ? capacity * 2 : initialHeads;
-      auto next = static_cast<uint32_t *>(std::calloc(size, sizeof(uint32_t)));
-      if (next) {
-        for (unsigned i = 1; i <= used; ++i) {
-          auto e = at(i);
-          auto &h = next[(e[0] >> 32) & (size-1)];
-          e[0] = (e[0] & 0xffffffff00000000ULL) | h;
-          h = i;
-        }
-        std::free(head);
-        head = next;
-        capacity = size;
-      } else if (!head) return false;
+    // Keep at least one empty slot even if growing the index fails.
+    if (used < limit && used >= cap * 3 && !grow() && !cap) return false;
+    unsigned k = (packed >> bits) & (cap - 1);
+    for (;; k = (k + 1) & (cap - 1)) {
+      auto &g = table[k];
+#ifdef __wasm_simd128__
+      const auto v = wasm_v128_load(g.slot);
+      auto tags = wasm_v128_and(v, wasm_i32x4_splat(~mask));
+      unsigned hits = wasm_i32x4_bitmask(wasm_i32x4_eq(tags, wasm_i32x4_splat(packed)));
+      unsigned empty = wasm_i32x4_bitmask(wasm_i32x4_eq(v, wasm_i32x4_splat(0)));
+#else
+      unsigned hits = 0, empty = 0;
+      for (unsigned j = 0; j < 4; ++j) {
+        hits |= unsigned((g.slot[j] & ~mask) == packed) << j;
+        empty |= unsigned(g.slot[j] == 0) << j;
+      }
+#endif
+      for (; hits; hits &= hits - 1) {
+        const unsigned id = g.slot[__builtin_ctz(hits)] & mask;
+        if (id && !std::memcmp(at(id), b.tri.data(), sizeof(uint64_t) * keyWords))
+          return true;
+      }
+      if (!empty) continue;
+      if (used >= limit || used >= cap * 3) return false;
+      auto &block = blocks[used >> 10];
+      if (!block) {
+        block = static_cast<uint64_t *>(std::malloc(7 * 1024 * sizeof(uint64_t)));
+        if (!block) return false;
+      }
+      g.slot[__builtin_ctz(empty)] = packed | (++used);
+      std::memcpy(at(used), b.tri.data(), sizeof(uint64_t) * keyWords);
+      return false;
     }
-    auto &h = head[tag & (capacity-1)];
-    for (unsigned i = h; i;) {
-      auto e = at(i);
-      if (e[0] >> 32 == tag && !std::memcmp(e+1, b.tri.data(), 8*keyWords))
-        return true;
-      i = uint32_t(e[0]);
-    }
-    if (used >= 12*1024 || used >= capacity) return false;
-    auto &block = blocks[used >> 10];
-    if (!block) {
-      block = static_cast<uint64_t *>(std::malloc(7*1024*sizeof(uint64_t)));
-      if (!block) return false;
-    }
-    auto e = at(++used);
-    e[0] = (uint64_t(tag) << 32) | h;
-    std::memcpy(e+1, b.tri.data(), 8*keyWords);
-    h = used;
-    return false;
   }
 };
 SmpShard shards[1024];
