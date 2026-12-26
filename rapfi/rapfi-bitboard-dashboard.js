@@ -6,8 +6,7 @@
   const pruningSelect = document.getElementById("vcf-multi-pruning");
   const multiTimeInput = document.getElementById("vcf-multi-time-seconds");
   const multiNodeInput = document.getElementById("vcf-multi-node-millions");
-  const singleTtExponentInput = document.getElementById("vcf-single-tt-exponent");
-  const singleTtCapacity = document.getElementById("vcf-single-tt-capacity");
+  const ttSizeSelect = document.getElementById("vcf-single-tt-mib");
   const addModeSelect = document.getElementById("vcf-add-search-mode");
 
   const clampInteger = (value, min, max, fallback) => {
@@ -26,11 +25,11 @@
       : "single";
     multiTimeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_time_seconds"), 0, 2097151, 30));
     multiNodeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_node_millions"), 0, 1023, 20));
-    singleTtExponentInput.value = String(clampInteger(localStorage.getItem("vcf_single_tt_exponent"), 18, 23, 20));
+    ttSizeSelect.value = ["512","1024"].includes(localStorage.getItem("vcf_tt_mib")) ? localStorage.getItem("vcf_tt_mib") : "256";
   } catch (_) {
     multiTimeInput.value = "30";
     multiNodeInput.value = "20";
-    singleTtExponentInput.value = "20";
+    ttSizeSelect.value = "256";
   }
 
   simplifyCheck.addEventListener("change", () => {
@@ -55,25 +54,10 @@
   multiTimeInput.addEventListener("change", () => normalizeLimitInput(multiTimeInput, "vcf_multi_time_seconds", 2097151, 30));
   multiNodeInput.addEventListener("change", () => normalizeLimitInput(multiNodeInput, "vcf_multi_node_millions", 1023, 20));
 
-  const updateSingleTtCapacity = () => {
-    const exponent = Number(singleTtExponentInput.value);
-    if (!Number.isInteger(exponent) || exponent < 18 || exponent > 23) {
-      singleTtCapacity.textContent = "（限 18～23）";
-      return;
-    }
-    const entries = 2 ** exponent;
-    const mib = entries * 20 / (1024 * 1024);
-    singleTtCapacity.textContent = `＝ ${entries.toLocaleString("zh-TW")} 筆（約 ${mib.toLocaleString("zh-TW")} MiB；速找 VCF）`;
-  };
-  const selectedSingleTtExponent = () => clampInteger(singleTtExponentInput.value, 18, 23, 20);
-  singleTtExponentInput.addEventListener("input", updateSingleTtCapacity);
-  singleTtExponentInput.addEventListener("change", () => {
-    const exponent = selectedSingleTtExponent();
-    singleTtExponentInput.value = String(exponent);
-    try { localStorage.setItem("vcf_single_tt_exponent", String(exponent)); } catch (_) {}
-    updateSingleTtCapacity();
+  const selectedSingleTtExponent = () => Number(ttSizeSelect.value);
+  ttSizeSelect.addEventListener("change", () => {
+    try { localStorage.setItem("vcf_tt_mib", ttSizeSelect.value); } catch (_) {}
   });
-  updateSingleTtCapacity();
 
   const selectedPruning = () => pruningSelect.value === "strict" ? "strict" : "fast";
   const pruningName = () => selectedPruning() === "fast" ? "高速剪枝" : "嚴格剪枝";
@@ -119,7 +103,7 @@
     pruningSelect.disabled = busy;
     multiTimeInput.disabled = busy;
     multiNodeInput.disabled = busy;
-    singleTtExponentInput.disabled = busy;
+    ttSizeSelect.disabled = busy;
     addModeSelect.disabled = busy;
   });
 
@@ -196,7 +180,7 @@
       "狀態：" + (info.paused ? "已暫停，可繼續搜尋" : info.manualStopped ? "手動中止，未完整搜尋" : info.aborted ? "達搜尋限制，未完整搜尋" : info.vcfCount ? "找到 VCF" : "完整搜尋，未找到 VCF"),
       "統計節點：" + format(d.countedNodes) + " / 引擎回報：" + format(info.nodeCount),
       "耗時：" + ((Number(info.elapsedMs) || 0) / 1000).toFixed(3) + " 秒；每秒節點：" + format(info.nodesPerSecond),
-      "同型表容量：2^" + d.ttExponent + " = " + format(2 ** d.ttExponent) + " 筆",
+      "同型表容量：" + (d.ttExponent === 1024 ? "1 G" : d.ttExponent + " MB"),
       "同型表查詢：" + format(d.probes),
       "同型表命中：" + format(d.hits) + "（" + percentage(d.hits, d.probes) + "）",
       "同型表寫入：" + format(d.writes),
@@ -276,7 +260,7 @@
       if (singleSession?.paused && singleSession.fingerprint !== singleFingerprint(window._getArr()))
         discardPausedSearch("盤面或設定已變更，搜尋進度已清除");
     });
-  for (const input of [simplifyCheck, distanceCheck, multiNodeInput, singleTtExponentInput,
+  for (const input of [simplifyCheck, distanceCheck, multiNodeInput, ttSizeSelect,
       ...document.querySelectorAll('input[name="rules"], input[name="acolor"]')])
     input.addEventListener("change", () => {
       if (singleSession?.paused && singleSession.fingerprint !== singleFingerprint(window._getArr()))

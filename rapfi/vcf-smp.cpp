@@ -28,7 +28,7 @@ bool smpTouch(unsigned n) {
   }
   return false;
 }
-static unsigned initialHeads;
+static unsigned shardCount;
 #include "vcf-bitboard-search-v2.cpp"
 extern "C" void prepareSmpPatterns();
 namespace {
@@ -70,11 +70,11 @@ void *worker(void *arg) {
 } // namespace
 #define API(name) extern "C" __attribute__((export_name(#name))) int name
 API(initPool)(int n, int exponent) {
-  if (threads || n < 1 || n > 8 || exponent < 18 || exponent > 23)
+  if (threads || n < 1 || n > 8 || (exponent != 256 && exponent != 512 && exponent != 1024))
     return 0;
   prepareSmpPatterns();
   threads = n;
-  initialHeads = 1u << (exponent - 10);
+  shardCount = unsigned(exponent) * 4; // 64 KiB index + 192 KiB keys per shard
   pthread_attr_t a;
   pthread_attr_init(&a);
   pthread_attr_setstacksize(&a, 4194304);
@@ -94,7 +94,7 @@ API(solve)
   for (auto c : cells)
     if (c > 2)
       return 0;
-  for (auto &shard : shards) shard.reset();
+  for (unsigned i = 0; i < shardCount; ++i) shards[i].reset();
   attack = color;
   ruleId = rule;
   phaseId = phase;

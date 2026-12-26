@@ -42,7 +42,7 @@ struct alignas(64) SmpShard {
     return blocks[id >> 10] + (id & 1023);
   }
   bool grow() {
-    const unsigned size = cap ? cap * 2 : initialHeads / 4;
+    const unsigned size = cap ? cap * 2 : 1024;
     auto dst = static_cast<Group *>(std::calloc(size, sizeof(Group)));
     if (!dst) return false;
     for (unsigned i = 0; i < cap; ++i) {
@@ -105,13 +105,13 @@ struct alignas(64) SmpShard {
     }
   }
 };
-SmpShard shards[1024];
+SmpShard shards[4096];
 
 class LegacyTransTable {
 public:
   explicit LegacyTransTable(int) {}
   bool has(const Position &p, int ply) const {
-    return ply && shards[p.board.hash & 1023].claim(p.board);
+    return ply && shards[p.board.hash & (shardCount - 1)].claim(p.board);
   }
   void store(const Position &, int) {}
 };

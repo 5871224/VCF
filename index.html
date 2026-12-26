@@ -1354,11 +1354,12 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
       <input id="vcf-multi-node-millions" type="number" min="0" max="1023" step="1" inputmode="numeric" value="20">
       百萬
     </label>
-<label class="vcf-option-number" title="僅速找 VCF；同型表採四路組相連，容量為 2 的 N 次方">
-      同型表：2 的
-      <input id="vcf-single-tt-exponent" type="number" min="18" max="23" step="1" inputmode="numeric" value="20" aria-label="同型表容量指數">
-      次方
-      <span id="vcf-single-tt-capacity" aria-live="polite">＝ 1,048,576 筆（20 MiB；速找 VCF）</span>
+<label class="vcf-option-number" title="速找 VCF 共用容量設定">
+      同型表：<select id="vcf-single-tt-mib" aria-label="同型表容量">
+        <option value="256">256 MB</option>
+        <option value="512">512 MB</option>
+        <option value="1024">1 G</option>
+      </select>
     </label>
 <label class="vcf-option-check" title="僅速找 VCF；先試分階段距離限制搜尋，未找到再用原本完整 DFS 搜尋，預設關閉。">
       <input id="vcf-distance-limited" type="checkbox">

@@ -54,7 +54,7 @@
         p.timer = setTimeout(() => fail(Error("新版引擎啟動逾時")),30000);
         moduleOnce().then(mod => {
           if (current!==p) return;
-          const memory = new WebAssembly.Memory({initial:3072,maximum:16384,shared:true});
+          const memory = new WebAssembly.Memory({initial:3072,maximum:32768,shared:true});
           function spawn(extra) {
             const worker = new Worker(asset("vcf-smp-worker.js"));
             p.workers.push(worker);

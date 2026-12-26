@@ -31,14 +31,14 @@ if (!isMainThread) {
     assert.deepEqual(caps,expected);
   }
   const mod = new WebAssembly.Module(fs.readFileSync(".cache/vcf-bitboard-engine/vcf-bitboard-engine-smp.wasm"));
-  const memory = new WebAssembly.Memory({initial:3072,maximum:16384,shared:true});
+  const memory = new WebAssembly.Memory({initial:3072,maximum:32768,shared:true});
   // Check the SIMD probe chain, resizing, stage resets and complete route in Wasm.
   const regression = process.argv[2] === "--single-097";
   if (!process.argv[2]) {
     require("node:child_process").execFileSync(process.execPath, [__filename, "--single-097"],
       {stdio:"inherit"});
   }
-  const threads = regression ? 1 : 6, exponent = regression ? 22 : 23;
+  const threads = regression ? 1 : 6, exponent = regression ? 256 : 1024;
   const workers = [];
   function spawn(extra) {
     const w = new Worker(__filename);
