@@ -612,10 +612,12 @@
     syncUI();
   });
 
-  settingsButton.addEventListener("click", () => {
-    settingsPanel.hidden = !settingsPanel.hidden;
-    settingsButton.classList.toggle("is-active", !settingsPanel.hidden);
-  });
+  function setRecordSettingsOpen(open) {
+    settingsPanel.hidden = !open;
+    settingsButton.classList.toggle("is-active", open);
+    settingsButton.setAttribute("aria-expanded", String(open));
+  }
+  settingsButton.addEventListener("click", () => setRecordSettingsOpen(settingsPanel.hidden));
 
   titleToggleButton.addEventListener("click", () => {
     state.showTitle = !state.showTitle;
@@ -646,15 +648,13 @@
   });
 
   reduceButton.addEventListener("click", () => {
-    settingsPanel.hidden = false;
-    settingsButton.classList.add("is-active");
+    setRecordSettingsOpen(true);
     reduceInput.focus();
     reduceInput.select();
   });
 
   hideFirstButton.addEventListener("click", () => {
-    settingsPanel.hidden = false;
-    settingsButton.classList.add("is-active");
+    setRecordSettingsOpen(true);
     hideInput.focus();
     hideInput.select();
   });

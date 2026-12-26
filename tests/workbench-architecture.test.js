@@ -16,6 +16,22 @@ const files={
 };
 function has(which, tokens) { for(const t of tokens) assert.ok(files[which].includes(t),which+": missing "+t); }
 function lacks(which,tokens) {for(const t of tokens) assert.ok(!files[which].includes(t),which+": obsolete "+t);}
+const navigationToolbar = files.html.match(/<div id="vcf-record-navigation-actions"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "";
+const settingsPanelStart = files.html.indexOf('<div id="vcf-record-settings-panel"');
+const markerPanelStart = files.html.indexOf('<div id="vcf-static-marker-tools"');
+assert.ok(settingsPanelStart > 0 && markerPanelStart > settingsPanelStart, "settings panel directly follows navigation toolbar");
+const recordSettingsPanel = files.html.slice(settingsPanelStart, markerPanelStart);
+assert.ok(/id="vcf-record-settings-panel"[^>]* hidden>/.test(recordSettingsPanel), "gear options are hidden by default");
+for (const id of ["btn-record-title-toggle","btn-record-comment-toggle","btn-record-flip","btn-record-rotate","btn-record-forbidden","btn-record-number-reduce","btn-record-number-hide-first"]) {
+  assert.ok(!navigationToolbar.includes('id="' + id + '"'), id + " must not appear in the main toolbar");
+  assert.ok(recordSettingsPanel.includes('id="' + id + '"'), id + " must be inside the gear settings");
+  assert.equal(files.html.split('id="' + id + '"').length, 2, id + " has a single markup source");
+}
+for (const id of ["btn-record-settings","btn-record-numbers","btn-record-edit","btn-record-marker","btn-vcf-step-prev","btn-vcf-branch-next"]) {
+  assert.ok(navigationToolbar.includes('id="' + id + '"'), id + " remains accessible in the main toolbar");
+}
+assert.ok(recordSettingsPanel.includes('id="vcf-record-number-reduce-value"') && recordSettingsPanel.includes('id="vcf-record-number-hide-value"'));
+has("recordTools", ["function setRecordSettingsOpen(open)", 'settingsButton.setAttribute("aria-expanded", String(open))']);
 const quickActionsStart = files.html.indexOf('<section id="bitboard-architecture-panel"');
 assert.ok(quickActionsStart > files.html.indexOf('<header class="vcf-app-header">')
   && quickActionsStart < files.html.indexOf('<div id="vcf-workspace-mode-slot"'),
