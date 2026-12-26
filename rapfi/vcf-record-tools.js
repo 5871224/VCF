@@ -279,7 +279,7 @@
       text.setAttribute("font-size", label >= 100 ? "8" : label >= 10 ? "10" : "11");
       text.setAttribute("font-weight", "400");
       text.dataset.handIndex = String(move);
-      text.style.transformOrigin = `${cx}px ${cy}px`;
+      text.style.transformOrigin = `${cx - board.viewBox.baseVal.x}px ${cy - board.viewBox.baseVal.y}px`;
       text.setAttribute("fill", Number(boardArray[move]) === 1 ? "#fff" : "#111");
       text.setAttribute("stroke", Number(boardArray[move]) === 1 ? "#111" : "#fff");
       text.setAttribute("stroke-width", "0.45");
@@ -322,8 +322,8 @@
     const viewBox = board.viewBox?.baseVal;
     const width = viewBox?.width || 520;
     const height = viewBox?.height || 520;
-    const x = (event.clientX - rect.left) * width / rect.width;
-    const y = (event.clientY - rect.top) * height / rect.height;
+    const x = (viewBox?.x || 0) + (event.clientX - rect.left) * width / rect.width;
+    const y = (viewBox?.y || 0) + (event.clientY - rect.top) * height / rect.height;
     const col = Math.round((x - PAD) / CELL);
     const row = Math.round((y - PAD) / CELL);
     const nearGrid = col >= 0 && col < BOARD_SIZE && row >= 0 && row < BOARD_SIZE
