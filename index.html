@@ -1095,8 +1095,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
     animation:stone-bounce 0.4s ease-out;
     will-change:transform;
   }
-  /* Hand numbers sit above annotations, but scale around the exact stone centre. */
-  #board-svg #vcf-record-hand-layer .stone-placed { transform-box:view-box; }
 }
 #move-strip {
   display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
@@ -1840,7 +1838,7 @@ engine._initP
   const svg = document.getElementById("board-svg");
   svg.addEventListener("dragstart", event => event.preventDefault());
   // Stone layer (placed stones)
-  const stoneLayer = el("g", {}, svg);
+  const stoneLayer = el("g", {id:"vcf-record-hand-layer"}, svg);
 
   // VCF overlay layer (on top, non-interactive)
   const vcfLayer = el("g", {"pointer-events":"none"}, svg);
@@ -1860,7 +1858,7 @@ engine._initP
     if (stoneEls[idx]) { stoneEls[idx].remove(); stoneEls[idx] = null; }
     if (!board[idx]) return;
     const { cx, cy } = pos(idx);
-    const g = el("g", {}, stoneLayer);
+    const g = el("g", {"data-stone-index":idx}, stoneLayer);
     el("circle", {cx, cy, r: CELL*0.46,
       fill: board[idx]===1?"#111":"#f5f5f5",
       stroke: board[idx]===1?"#000":"#555", "stroke-width":"1"}, g);
@@ -1868,10 +1866,8 @@ engine._initP
   }
 
 
-  // Both layers enter the same CSS animation in the same rendering cycle.
   function animateStone(index) {
     stoneEls[index]?.classList.add("stone-placed");
-    svg.querySelector(`#vcf-record-hand-layer text[data-hand-index="${index}"]`)?.classList.add("stone-placed");
   }
 
   // BD1 redraws the full SVG before notifying us of the source of the change.
@@ -4848,7 +4844,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261226-k5-j8"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
-<script src="rapfi/vcf-record-tools.js?v=20261227-board-margin"></script>
+<script src="rapfi/vcf-record-tools.js?v=20261227-grouped-hand"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
 <!-- 根工作台不啟動舊的優化搜尋覆寫 -->
