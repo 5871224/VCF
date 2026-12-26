@@ -202,6 +202,7 @@ function normalized(result) {
   };
   try {
     for (const [maxNode, expected] of [
+      [0xffffffff, [[0,0xffffffff],[1,0xffffffff],[2,0xffffffff],["full",0xffffffff]]],
       [200000000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],
       [20000000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],
       [25000, [[0, 10000000], [1, 20000000], [2, 60000000], ["full", 60000000]]],

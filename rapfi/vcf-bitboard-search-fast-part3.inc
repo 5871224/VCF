@@ -64,7 +64,7 @@ struct SearchContext {
         if (!smpTouch(nodes)) { aborted = true; return false; }
 #endif
         maxPlySeen = std::max(maxPlySeen, ply);
-        if (nodes >= maxNodes || ply > maxDepth) {
+        if ((maxNodes != UINT32_MAX && nodes >= maxNodes) || ply > maxDepth) {
             aborted = true;
             return false;
         }
@@ -97,6 +97,7 @@ struct SearchContext {
 
     uint32_t remaining() const
     {
+        if (maxNodes == UINT32_MAX) return UINT32_MAX;
         return maxNodes > nodes ? maxNodes - nodes : 0;
     }
 };

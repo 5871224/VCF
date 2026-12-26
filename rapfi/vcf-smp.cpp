@@ -19,6 +19,7 @@ bool smpTouch(unsigned n) {
   if (winner.load() != 8)
     return false;
   unsigned left = available.load();
+  if (left == UINT32_MAX) { credit = 511; return true; }
   while (left) {
     unsigned block = left > 512 ? 512 : left;
     if (available.compare_exchange_weak(left, left - block)) {

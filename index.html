@@ -1342,21 +1342,11 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
             <button id="btn-shortest-vcf" type="button">最短 VCF</button>
             <label class="vcf-setting-toggle vcf-calculation-toggle"><input id="vcf-show-calculation-settings" type="checkbox">計算設定</label>
           </div>
-          <div id="vcf-calculation-settings-card" class="vcf-settings-card"><h3>計算設定</h3><div class="vcf-settings-grid"><label>新版執行緒 <select id="vcf-smp-threads"></select></label><label class="vcf-option-number">
-      時間限制：
-      <input id="vcf-multi-time-seconds" type="number" min="0" max="1048575" step="1" inputmode="numeric" value="30">
-      秒
-    </label>
-<label class="vcf-option-number">
-      節點限制：
-      <input id="vcf-multi-node-millions" type="number" min="0" max="1023" step="1" inputmode="numeric" value="20">
-      百萬
-    </label>
-<label class="vcf-option-number" title="速找 VCF 共用容量設定">
+          <div id="vcf-calculation-settings-card" class="vcf-settings-card"><h3>計算設定</h3><div class="vcf-settings-grid"><label>新版執行緒 <select id="vcf-smp-threads"></select></label><label class="vcf-option-number" title="速找 VCF 共用容量設定">
       同型表：<select id="vcf-single-tt-mib" aria-label="同型表容量">
         <option value="256">256 MB</option>
         <option value="512">512 MB</option>
-        <option value="1024">1 G</option>
+        <option value="1024">1 GB</option>
       </select>
     </label>
 <label class="vcf-option-check" title="僅速找 VCF；先試分階段距離限制搜尋，未找到再用原本完整 DFS 搜尋，預設關閉。">

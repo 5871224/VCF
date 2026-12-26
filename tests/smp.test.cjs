@@ -20,6 +20,7 @@ if (!isMainThread) {
   }};
   vm.runInContext("engine=mockEngine; memory=mockMemory; board=0; threads=6",context);
   for (const [distanceLimited, totalNodeLimit, maxNode, expected] of [
+    [true,true,0xffffffff,[[0,0xffffffff],[1,0xffffffff],[2,0xffffffff],[3,0xffffffff]]],
     [true,false,5000000,[[0,10000000],[1,20000000],[2,80000000],[3,160000000]]],
     [true,true,100000000,[[0,10000000],[1,20000000],[2,70000000]]],
     [true,true,200000000,[[0,10000000],[1,20000000],[2,80000000],[3,90000000]]],

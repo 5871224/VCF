@@ -247,7 +247,7 @@ struct SearchContext {
     bool touch(int ply)
     {
         maxPlySeen = std::max(maxPlySeen, ply);
-        if (nodes >= maxNodes) {
+        if ((maxNodes != UINT32_MAX && nodes >= maxNodes)) {
             aborted = true;
             return false;
         }
