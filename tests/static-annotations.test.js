@@ -79,7 +79,7 @@ async function main() {
   assert.equal(store.list().map(x => x.text).join(""), "abc", "placed marks remain individual characters");
   place(3);
   assert.equal(store.list().length, 3, "empty input cannot create an extra mark");
-  assert.match(messages.at(-1), /請先輸入/);
+  assert.equal(messages.length, 0, "marker actions must preserve the search status");
 
   markerInput.value = "棋譜🙂";
   for (let i = 3; i <= 5; i++) place(i);
@@ -123,7 +123,7 @@ async function main() {
   context.arrowCheckbox.checked = true;
   place(60);
   place(60);
-  assert.match(messages.at(-1), /起點和終點不能相同/);
+  assert.equal(messages.length, 0, "invalid line must preserve the search status");
   assert.equal(context.pendingStart.y, 4, "invalid endpoint keeps starting point");
   const legacy = store.exportData();
   store.reset();
