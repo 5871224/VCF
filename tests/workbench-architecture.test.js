@@ -157,7 +157,7 @@ assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
 assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261218-export-dialog")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261227-hand-bounce"),
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261227-board-margin"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
 has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);
@@ -485,7 +485,7 @@ has("html", ['function animateStone(index)', 'stoneEls[index]?.classList.add("st
   'if (animateLast && i === displayPly - 1) g.classList.add("stone-placed");',
   'renderVCFRoute(true);']);
 has("recordTools", ['text.setAttribute("font-weight", "400")', 'text.dataset.handIndex = String(move)',
-  'text.style.transformOrigin = `${cx}px ${cy}px`']);
+  'text.style.transformOrigin = `${cx - board.viewBox.baseVal.x}px ${cy - board.viewBox.baseVal.y}px`']);
 lacks("recordTools", ['queueMicrotask(renderHandNumbers)']);
 const boardApply = files.header.match(/const applyCurrentBoard = [\s\S]*?\n    };/)?.[0] || "";
 assert.ok(boardApply.indexOf("setMainBoard(") >= 0 &&
