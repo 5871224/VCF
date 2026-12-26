@@ -378,22 +378,6 @@ body {
   opacity: 1;
 }
 
-.vcf-record-navigation-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  color: #46391f;
-  font-size: 13px;
-}
-
-.vcf-record-navigation-heading span {
-  color: var(--vcf-muted);
-  font-size: 12px;
-  text-align: right;
-}
-
 .vcf-calculation-group-row {
   display: flex;
   align-items: center;
@@ -604,8 +588,6 @@ body {
   #vcf-app-shell button { min-height: 40px; padding: 7px 6px; font-size: 13px; }
   #vcf-app-shell #import-canvases { grid-template-columns: 1fr; }
   #vcf-app-shell #status { margin-top: 9px; }
-  .vcf-record-navigation-heading { align-items: flex-start; flex-direction: column; }
-  .vcf-record-navigation-heading span { text-align: left; }
   .vcf-record-navigation-actions, .vcf-calculation-navigation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1264,7 +1246,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
         <button type="button" id="move-forward" aria-label="下一步" title="下一步" disabled></button>
       </div>
       <section id="vcf-record-navigation" class="vcf-record-navigation">
-        <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>使用棋盤下方的橘色橫條瀏覽 VCF 解答。</span></div>
         <div id="vcf-record-navigation-actions" class="vcf-record-navigation-actions">
           <button id="btn-vcf-step-prev" type="button" class="vcf-record-icon-button" title="前一手" aria-label="前一手"><img src="rapfi/record-svg/arrow_left.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-vcf-step-next" type="button" class="vcf-record-icon-button" title="次一手" aria-label="次一手"><img src="rapfi/record-svg/arrow_right.svg" alt="" draggable="false" width="28" height="28"></button>
