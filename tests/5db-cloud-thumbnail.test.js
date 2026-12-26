@@ -8,7 +8,7 @@ class Element {
     this.tag = tag; this.children = []; this.attrs = {};
     this.listeners = {}; this.parentNode = null; this.id = "";
     this.className = ""; this.hidden = false; this.disabled = false;
-    this._text = ""; this._html = ""; this.open = false; this.dataset = {}; this.style = {};
+    this._text = ""; this._html = ""; this.open = false; this.dataset = {}; this.style = { setProperty: (key, value) => { this.style[key] = String(value); } };
     this.classList = {
       add: name => { if (!this.className.split(" ").includes(name)) this.className = [this.className, name].filter(Boolean).join(" "); },
       remove: name => { this.className = this.className.split(" ").filter(x => x !== name).join(" "); },
@@ -42,7 +42,13 @@ class Element {
       const header = new Element(); header.attrs["data-details-head"] = "";
       const all = new Element("input"); all.attrs["data-select-all"] = ""; all.type = "checkbox"; header.append(all);
       const list = new Element(); list.attrs["data-list"] = ""; scroll.append(header, list);
-      this.append(head, toolbar, tree, path, buttons, scroll);
+      const explorer = new Element(); explorer.attrs["data-explorer"] = ""; explorer.clientWidth = 1200;
+      const pane = new Element(); pane.attrs["data-folder-pane"] = "";
+      pane.getBoundingClientRect = () => ({width: parseFloat(explorer.style["--vcf-cloud-folder-width"]) || 320});
+      const splitter = new Element(); splitter.attrs["data-folder-splitter"] = "";
+      splitter.getClientRects = () => [{}]; splitter.setPointerCapture = () => {};
+      pane.append(tree); explorer.append(pane, splitter, path, buttons, scroll);
+      this.append(head, toolbar, explorer);
     } else if (html.includes('class="sched-email-auth-heading"')) {
       const create = (parent, key, tag = "div") => {
         const node = new Element(tag); node.attrs[`data-${key}`] = ""; parent.append(node); return node;
@@ -167,7 +173,9 @@ class FakeObserver {
   disconnect() { this.targets=[]; }
   trigger() { this.callback(this.targets.map(target=>({target,isIntersecting:true}))); }
 }
+const storage = new Map();
 const window = {
+  localStorage: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)},
   FiveDB, VCFWorkbenchRecord:{workspace:()=>({mode:"record"})},
   addEventListener() {}, dispatchEvent() {},
 };
@@ -191,6 +199,22 @@ vm.runInNewContext(fs.readFileSync("rapfi/vcf-5db-cloud.js", "utf8"), {
   await document.getElementById("bb-cloud-open").click();
   const dialog = document.getElementById("vcf-cloud-dialog");
   assert.equal(dialog.open, true);
+  const explorer = dialog.querySelector("[data-explorer]");
+  const splitter = dialog.querySelector("[data-folder-splitter]");
+  assert.ok(splitter, "desktop explorer has a draggable separator");
+  assert.equal(explorer.style["--vcf-cloud-folder-width"], "320px");
+  splitter.listeners.pointerdown[0]({button:0, pointerId:7, clientX:320, preventDefault(){}});
+  splitter.listeners.pointermove[0]({pointerId:7, clientX:490});
+  assert.equal(explorer.style["--vcf-cloud-folder-width"], "490px", "drag changes folder width");
+  splitter.listeners.pointerup[0]({pointerId:7});
+  assert.equal(storage.get("vcf_cloud_folder_width"), "490", "drag remembers folder width");
+  splitter.listeners.keydown[0]({key:"Home", preventDefault(){}});
+  assert.equal(explorer.style["--vcf-cloud-folder-width"], "180px", "minimum width");
+  splitter.listeners.keydown[0]({key:"End", preventDefault(){}});
+  assert.equal(explorer.style["--vcf-cloud-folder-width"], "832px", "right pane retains room");
+  splitter.listeners.dblclick[0]();
+  assert.equal(explorer.style["--vcf-cloud-folder-width"], "320px", "double click restores default");
+  assert.ok(dialog._html.includes('vcf-cloud-ui-svg'), "toolbars use isolated SVG icon styling");
   const list = dialog.querySelector("[data-list]");
   assert.equal(list.children.length, 2, "both cloud files appear");
   const [fresh, previous] = list.children;
