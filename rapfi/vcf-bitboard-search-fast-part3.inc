@@ -153,6 +153,23 @@ private:
 
 #endif
 
+// The table reads only Board. I2 also claims a miss, so DFS must not probe it again.
+bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDepth,
+             int attack, int defense, int side)
+{
+    if (nextPly >= maxDepth)
+        return false;
+    position.board.play(attack, side);
+    position.board.play(defense, 3 - side);
+    if (table.has(position, nextPly)) {
+        position.board.undo(defense);
+        position.board.undo(attack);
+        return false;
+    }
+    position.pairMove<true>(attack, defense, side);
+    return true;
+}
+
 bool routeValidOld(Position position, int attacker, int rule, const std::vector<uint8_t> &route)
 {
     const int defender = 3 - attacker;
@@ -264,11 +281,11 @@ template<class List> struct SearchRunner {
         routes.insert(pos, std::move(route));
     }
 
-    bool dfs(Position &position, int ply, int lastDefense, int center, std::vector<uint8_t> &route)
+    bool dfs(Position &position, int ply, int lastDefense, int center, std::vector<uint8_t> &route, bool checked = false)
     {
         if (ctx->aborted || full() || ply >= ctx->maxDepth)
             return false;
-        if (transTable->has(position, ply))
+        if (!checked && transTable->has(position, ply))
             return false;
 
         const int defender = 3 - attacker;
@@ -326,16 +343,19 @@ template<class List> struct SearchRunner {
                 if (!pairable && !fullLegal(position, defense, defender, rule)) {
                     terminalWin = true;
                 } else if (ply + 2 <= ctx->maxDepth) {
-                    if (pairable)
-                        position.pairMove<true>(candidate.idx, defense, attacker);
-                    else
+                    if (pairable) {
+                        if (tryPair(position, *transTable, ply + 2, ctx->maxDepth,
+                                    candidate.idx, defense, attacker)) {
+                            route.push_back(uint8_t(defense));
+                            childWin = dfs(position, ply + 2, defense, candidate.idx, route, true);
+                            position.pairMove<false>(candidate.idx, defense, attacker);
+                        }
+                    } else {
                         position.play(defense, defender);
-                    route.push_back(uint8_t(defense));
-                    childWin = dfs(position, ply + 2, defense, candidate.idx, route);
-                    if (pairable)
-                        position.pairMove<false>(candidate.idx, defense, attacker);
-                    else
+                        route.push_back(uint8_t(defense));
+                        childWin = dfs(position, ply + 2, defense, candidate.idx, route);
                         position.undo(defense);
+                    }
                 }
             }
 
