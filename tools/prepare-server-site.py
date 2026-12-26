@@ -29,6 +29,7 @@ def compact_workbench(html: str) -> str:
             raise ValueError(f"compact workbench marker missing or duplicated: {old}")
         return source.replace(old, new, 1)
 
+    html = replace_once(html, '<html lang="zh-Hant">', '<html lang="zh-Hant" data-vcf-compact="1">')
     html = replace_once(html, "<head>", '<head>\n<base href="/BD1/">')
     # Keep the local file controls in the DOM for the shared handlers, but
     # preserve the existing 5db site's cloud-only header.

@@ -317,13 +317,14 @@
   const view = document.documentElement.dataset;
   const tabs = Array.from(document.querySelectorAll(".vcf-tab"));
   function activate(key) {
+    if (!tabs.some(tab => tab.dataset.tab === key)) key = "calculation";
     view.vcfTab = key;
     for (const tab of tabs) {
       const selected = tab.dataset.tab === key;
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    try { localStorage.setItem("vcf_workspace_tab", key); } catch (_) {}
+    try { localStorage.setItem(view.vcfCompact === "1" ? "vcf_workspace_tab_5db" : "vcf_workspace_tab", key); } catch (_) {}
     window.dispatchEvent(new CustomEvent("vcf-workbench-tab-changed", { detail: { tab: key } }));
   }
   for (const tab of tabs) {

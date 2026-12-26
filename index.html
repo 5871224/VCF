@@ -1034,8 +1034,10 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 (function restoreWorkbenchPresentation() {
   try {
     const view = document.documentElement.dataset;
-    const tab = localStorage.getItem("vcf_workspace_tab");
-    view.vcfTab = ["calculation", "generator", "import", "benchmark"].includes(tab) ? tab : "calculation";
+    const compact = view.vcfCompact === "1";
+    const tab = localStorage.getItem(compact ? "vcf_workspace_tab_5db" : "vcf_workspace_tab");
+    const availableTabs = compact ? ["calculation", "import"] : ["calculation", "generator", "import", "benchmark"];
+    view.vcfTab = availableTabs.includes(tab) ? tab : "calculation";
     for (const kind of ["calculation", "multi"]) {
       view[kind === "calculation" ? "vcfCalculationSettings" : "vcfMultiSettings"] =
         localStorage.getItem(`vcf_user_setting_v1:vcf-tab-panel-calculation:id:vcf-show-${kind}-settings`)

@@ -45,6 +45,9 @@ with tempfile.TemporaryDirectory() as raw_temp:
         raise AssertionError("BD1 must use the existing Sched login page")
 
     compact_html = (compact / "index.html").read_text(encoding="utf-8")
+    assert 'data-vcf-compact="1"' in compact_html
+    assert 'data-vcf-compact="1"' not in html
+    assert 'vcf_workspace_tab_5db' in compact_html
     assert '<base href="/BD1/">' in compact_html
     assert '<base href="/BD1/">' not in html
     for tab in ("calculation", "import"):
