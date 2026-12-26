@@ -16,10 +16,10 @@
         return side == BLACK ? packedCount[id]>>3 : packedCount[id]&7;
     }
 
-    template <bool put> void pairMove(int a, int b, int side)
+    template <bool put, bool prepared = false> void pairMove(int a, int b, int side)
     {
         const auto &c = pairTable.plans[pairTable.index[a][b]];
-        if (put) {
+        if (put && !prepared) {
             board.play(a, side);
             board.play(b, 3 - side);
         }

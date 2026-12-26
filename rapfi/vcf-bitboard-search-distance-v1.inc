@@ -34,11 +34,11 @@ struct DistanceSearchRunnerV1 {
     int rootCandidates = 0;
 
     bool dfs(Position &position, int ply, int lastDefense, int previousAttack,
-             std::vector<uint8_t> &route)
+             std::vector<uint8_t> &route, bool checked = false)
     {
         if (ctx->aborted || ply >= ctx->maxDepth)
             return false;
-        if (transTable->has(position, ply))
+        if (!checked && transTable->has(position, ply))
             return false;
 
         const int defender = 3 - attacker;
@@ -99,16 +99,19 @@ struct DistanceSearchRunnerV1 {
                 if (!pairable && !fullLegal(position, defense, defender, rule))
                     terminalWin = true;
                 else if (ply + 2 <= ctx->maxDepth) {
-                    if (pairable)
-                        position.pairMove<true>(candidate.idx, defense, attacker);
-                    else
+                    if (pairable) {
+                        if (tryPair(position, *transTable, ply + 2, ctx->maxDepth,
+                                    candidate.idx, defense, attacker)) {
+                            route.push_back(uint8_t(defense));
+                            childWin = dfs(position, ply + 2, defense, candidate.idx, route, true);
+                            position.pairMove<false>(candidate.idx, defense, attacker);
+                        }
+                    } else {
                         position.play(defense, defender);
-                    route.push_back(uint8_t(defense));
-                    childWin = dfs(position, ply + 2, defense, candidate.idx, route);
-                    if (pairable)
-                        position.pairMove<false>(candidate.idx, defense, attacker);
-                    else
+                        route.push_back(uint8_t(defense));
+                        childWin = dfs(position, ply + 2, defense, candidate.idx, route);
                         position.undo(defense);
+                    }
                 }
             }
 
