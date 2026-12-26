@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,9 +22,34 @@ def copy_file(source: Path, destination: Path) -> None:
     shutil.copy2(source, destination)
 
 
+def compact_workbench(html: str) -> str:
+    """Build the existing /5db/ view from the single deployed workbench source."""
+    def replace_once(source: str, old: str, new: str) -> str:
+        if source.count(old) != 1:
+            raise ValueError(f"compact workbench marker missing or duplicated: {old}")
+        return source.replace(old, new, 1)
+
+    html = replace_once(html, "<head>", '<head>\n<base href="/BD1/">')
+    # Keep the local file controls in the DOM for the shared handlers, but
+    # preserve the existing 5db site's cloud-only header.
+    start = '    <a class="bb-lab-link" href="rapfi/lab.html">'
+    html = replace_once(html, start, '    <div hidden>\n' + start)
+    end = '    <button id="bb-hard-refresh" type="button">'
+    pattern = re.escape(end) + r"[^<]*</button>"
+    html, count = re.subn(pattern, lambda m: m.group() + "\n    </div>", html)
+    if count != 1:
+        raise ValueError("compact workbench local controls marker is missing")
+    for tab in ("generator", "benchmark"):
+        html, count = re.subn(r'^[ \t]*<button id="vcf-tab-' + tab + r'"[^\n]*</button>\n', "", html, flags=re.M)
+        if count != 1:
+            raise ValueError(f"compact workbench tab marker is missing: {tab}")
+    return html
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--site", type=Path, required=True)
+    parser.add_argument("--compact-site", type=Path, help="artifact directory for the existing /5db/ entry")
     parser.add_argument("--api-url", required=True)
     parser.add_argument("--revision", required=True)
     args = parser.parse_args()
@@ -50,7 +76,14 @@ def main() -> None:
 <script>window.VCF_CLOUD_API_URL={json.dumps(args.api_url, ensure_ascii=False)};window.VCF_5DB_API_URL="/BD1/api/5db.php";</script>
 <script src="rapfi/vcf-5db-cloud.js?v={version}"></script>
 """
-    index.write_text(html.replace("</body>", block + "\n</body>", 1), encoding="utf-8", newline="\n")
+    server_html = html.replace("</body>", block + "\n</body>", 1)
+    index.write_text(server_html, encoding="utf-8", newline="\n")
+    if args.compact_site:
+        compact = args.compact_site.resolve()
+        if compact == site or site in compact.parents or ROOT == compact:
+            raise ValueError("compact artifact must not be inside the BD1 or source root")
+        compact.mkdir(parents=True, exist_ok=True)
+        (compact / "index.html").write_text(compact_workbench(server_html), encoding="utf-8", newline="\n")
 
     deployment = {
         "source": "5871224/VCF",

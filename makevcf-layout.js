@@ -10,10 +10,6 @@
   const recordCommentInput = document.getElementById("vcf-record-comment-input");
   const recordCommentMeta = document.getElementById("vcf-record-comment-meta");
   const calculationNavigation = document.getElementById("vcf-calculation-navigation");
-  const prevStepButton = document.getElementById("btn-vcf-step-prev");
-  const nextStepButton = document.getElementById("btn-vcf-step-next");
-  const previousBranchButton = document.getElementById("btn-vcf-branch-prev");
-  const nextBranchButton = document.getElementById("btn-vcf-branch-next");
   const calcPrevGroupButton = document.getElementById("btn-vcf-calc-group-prev");
   const calcNextGroupButton = document.getElementById("btn-vcf-calc-group-next");
   const calcPrevStepButton = document.getElementById("btn-vcf-calc-step-prev");
@@ -265,24 +261,6 @@
       }
     });
   }
-
-  prevStepButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateStep?.(-1)) return;
-    if (typeof setStatus === "function") setStatus("目前已是棋譜起點");
-  });
-  nextStepButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateStep?.(1)) return;
-    if (typeof setStatus === "function") setStatus("目前沒有下一手");
-  });
-
-  previousBranchButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateBranch?.(-1)) return;
-    if (typeof setStatus === "function") setStatus("已停在棋譜起點");
-  });
-  nextBranchButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateBranch?.(1)) return;
-    if (typeof setStatus === "function") setStatus("已停在棋譜末端");
-  });
 
   calcPrevGroupButton.addEventListener("click", () => switchCalculationGroup(calculationDisplay.groupIndex - 1));
   calcNextGroupButton.addEventListener("click", () => switchCalculationGroup(calculationDisplay.groupIndex + 1));

@@ -13,10 +13,11 @@
 
 ## 2. 正式入口
 
-唯一正式網址：
+正式網址（同一工作台來源）：
 
 ```text
-https://587.renju.org.tw/BD1/
+https://www.renju.org.tw/BD1/
+https://www.renju.org.tw/5db/（精簡版）
 ```
 
 正式路徑：
@@ -37,7 +38,7 @@ makevcf-generator-core.js
 ```
 
 - `/BD1/` 只以根 `index.html` 作為工作台入口；VCF repository 不再發布 GitHub Pages。
-- 根目錄 `index.html` 是唯一工作台 HTML 來源，不得建立第二套入口或公開別名。
+- 根目錄 `index.html` 是唯一工作台 HTML 來源；既有 `/5db/` 精簡入口由同一伺服器 artifact 產生並共用 `/BD1/` 資源，不得建立第二套追蹤 HTML 或其他公開別名。
 - `/rapfi/` 只作為引擎、Worker、UI 模組及明確命名的實驗室資源，不得建立另一份工作台 `index.html`。
 - 題目產生器不得共用或中止主分析 Worker。
 - 專案只維護瀏覽器版；不得重新加入 `app/`、`cpp/`、Electron、WebView2、Native executable 或桌面打包流程。
