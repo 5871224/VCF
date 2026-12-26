@@ -183,12 +183,21 @@ has("pairSource", [
   "orderG({1, 4, 16, 64, 0})",
   "orderC({0, 1, 4, 16, 0})",
   "orderB({0, 1, 2, 4, 0})",
-]);
-has("distanceSource", [
   "candidateCount > 20 ? 2 : candidateCount > 2 ? 4 : 5",
+  "distanceRadiusV1(phase, moves.count)",
+  "wins(move) || distanceAllowedV1(move.idx, center, radius)",
+  "distancePhase >= 0 && forcedPoint == NIL",
+  "filterByDistance(candidates, center, distancePhase)",
+  "if (delta[a.idx] != delta[b.idx])",
+  "tieScore(a.idx)",
+]);
+assert.ok(files.pairSource.indexOf("filterByDistance(candidates, center, distancePhase)") <
+          files.pairSource.indexOf("delta[c.idx] = pairOrderDelta"));
+assert.ok(files.pairSource.indexOf("if (delta[a.idx] != delta[b.idx])") <
+          files.pairSource.indexOf("tieScore(a.idx)"));
+has("distanceSource", [
   "phase == 0 ? orderG : phase == 1 ? orderC : orderB",
-  "ply > 0 && forcedPoint == NIL && hasReply(candidate)",
-  "!distanceAllowedV1(candidate.idx, previousAttack, radius)",
+  "ply == 0 ? -1 : phase",
 ]);
 has("dashboard", [
   "距離限制：", "未啟用（原始 DFS）",

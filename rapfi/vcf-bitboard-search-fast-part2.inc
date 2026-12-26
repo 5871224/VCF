@@ -467,6 +467,34 @@ inline int pairOrderDelta(const Position &p, const SingleCandidate &move,
     return delta;
 }
 
+int distanceRadiusV1(int phase, int candidateCount)
+{
+    // Exploratory ranges inspired by VCF Helper's staged distance concept;
+    // not claimed to be a literal reproduction of its proprietary engine.
+    if (phase >= 2) return 9;
+    int base = candidateCount > 20 ? 2 : candidateCount > 2 ? 4 : 5;
+    return phase == 1 ? std::min(9, base + 2) : base;
+}
+
+bool distanceAllowedV1(int candidate, int previousAttack, int radius)
+{
+    const int dx = std::abs(candidate % BOARD_SIZE - previousAttack % BOARD_SIZE);
+    const int dy = std::abs(candidate / BOARD_SIZE - previousAttack / BOARD_SIZE);
+    return std::max(dx, dy) <= radius;
+}
+
+// K5: freeze the radius before compaction. The first move, forced
+// counters and winning moves are exempt from distance pruning.
+inline void filterByDistance(SingleList &moves, int center, int phase)
+{
+    const int radius = distanceRadiusV1(phase, moves.count);
+    int kept = 0;
+    for (const auto move : moves)
+        if (wins(move) || distanceAllowedV1(move.idx, center, radius))
+            moves.items[kept++] = move;
+    moves.count = kept;
+}
+
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
 template<bool checkImmediate = true, class List>
@@ -477,7 +505,8 @@ void scanCandidates(Position &position,
                     int center,
                     CandidateBuildScratch &scratch,
                     List &candidates,
-                    const PairWeights &weights = orderB)
+                    const PairWeights &weights = orderB,
+                    int distancePhase = -1)
 {
     int touchedCount = 0;
     candidates.count = 0;
@@ -554,18 +583,28 @@ void scanCandidates(Position &position,
     }
 
     if constexpr (!checkImmediate) {
+        if (distancePhase >= 0 && forcedPoint == NIL)
+            filterByDistance(candidates, center, distancePhase);
         if (candidates.count < 2) return;
         // One signed value per legal attack, outside the per-depth buffer.
         int delta[BOARD_CELLS];
+        int16_t secondary[BOARD_CELLS];
+        auto tieScore = [&](int idx) {
+            auto &value = secondary[idx];
+            if (value < 0)
+                value = singleOrderScore(position, idx, attacker, center);
+            return value;
+        };
         for (auto &c : candidates) {
             delta[c.idx] = pairOrderDelta(position, c, attacker, weights);
-            c.score = singleOrderScore(position, c.idx, attacker, center);
+            secondary[c.idx] = -1;
         }
         const auto distance = [center](int idx) { return distanceKey(idx, center); };
         std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
             if (wins(a) != wins(b)) return wins(a);
             if (delta[a.idx] != delta[b.idx]) return delta[a.idx] > delta[b.idx];
-            if (a.score != b.score) return a.score > b.score;
+            const auto sa = tieScore(a.idx), sb = tieScore(b.idx);
+            if (sa != sb) return sa > sb;
             const int da = distance(a.idx), db = distance(b.idx);
             return da != db ? da < db : a.idx < b.idx;
         });

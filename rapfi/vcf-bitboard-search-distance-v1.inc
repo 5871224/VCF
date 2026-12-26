@@ -4,22 +4,6 @@
 // of no VCF. The Worker must fall back to the original full search.
 namespace {
 
-int distanceRadiusV1(int phase, int candidateCount)
-{
-    // Exploratory ranges inspired by VCF Helper's staged distance concept;
-    // not claimed to be a literal reproduction of its proprietary engine.
-    if (phase >= 2) return 9;
-    int base = candidateCount > 20 ? 2 : candidateCount > 2 ? 4 : 5;
-    return phase == 1 ? std::min(9, base + 2) : base;
-}
-
-bool distanceAllowedV1(int candidate, int previousAttack, int radius)
-{
-    const int dx = std::abs(candidate % BOARD_SIZE - previousAttack % BOARD_SIZE);
-    const int dy = std::abs(candidate / BOARD_SIZE - previousAttack / BOARD_SIZE);
-    return std::max(dx, dy) <= radius;
-}
-
 struct DistanceSearchRunnerV1 {
     const uint8_t *initialBoard = nullptr;
     int attacker = BLACK;
@@ -54,25 +38,22 @@ struct DistanceSearchRunnerV1 {
         const int forcedPoint = counter.count == 1 ? counter.points[0] : NIL;
         SingleList &candidates = candidatesByDepth[
             std::min<size_t>(size_t(ply / 2), candidatesByDepth.size() - 1)];
+        const auto &weights = phase == 0 ? orderG : phase == 1 ? orderC : orderB;
         scanCandidates<false>(position, attacker, rule, forcedPoint, previousAttack,
+                              buildScratch, candidates,
 #ifdef VCF_SMP
-                       buildScratch, candidates, smpOrder(phase == 0 ? orderG : phase == 1 ? orderC : orderB));
+                              smpOrder(weights),
 #else
-                       buildScratch, candidates, phase == 0 ? orderG : phase == 1 ? orderC : orderB);
+                              weights,
 #endif
+                              ply == 0 ? -1 : phase);
         if (ply == 0) {
             rootCandidates = candidates.count;
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);
         }
 
-        const int radius = distanceRadiusV1(phase, candidates.count);
         for (int i = 0; i < candidates.count; i++) {
             const auto candidate = candidates.items[i];
-            // Preserve all root candidates, forced counters and terminal wins.
-            // Only speculative intermediate one-defense attacks are restricted.
-            if (ply > 0 && forcedPoint == NIL && hasReply(candidate)
-                && !distanceAllowedV1(candidate.idx, previousAttack, radius))
-                continue;
             if (!ctx->touch(ply + 1))
                 break;
 
