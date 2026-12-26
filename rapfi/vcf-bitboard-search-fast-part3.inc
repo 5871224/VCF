@@ -166,7 +166,7 @@ bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDe
         position.board.undo(attack);
         return false;
     }
-    position.pairMove<true>(attack, defense, side);
+    position.pairMove<true, true>(attack, defense, side);
     return true;
 }
 
