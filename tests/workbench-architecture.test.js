@@ -16,6 +16,7 @@ const files={
 };
 function has(which, tokens) { for(const t of tokens) assert.ok(files[which].includes(t),which+": missing "+t); }
 function lacks(which,tokens) {for(const t of tokens) assert.ok(!files[which].includes(t),which+": obsolete "+t);}
+assert.ok(!files.html.includes("vcf-record-navigation-heading") && !files.html.includes("使用棋盤下方的橘色橫條瀏覽 VCF 解答。"), "navigation toolbar has no redundant heading or explanation");
 const navigationToolbar = files.html.match(/<div id="vcf-record-navigation-actions"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "";
 const settingsPanelStart = files.html.indexOf('<div id="vcf-record-settings-panel"');
 const markerPanelStart = files.html.indexOf('<div id="vcf-static-marker-tools"');
