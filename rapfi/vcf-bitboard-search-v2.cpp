@@ -1,7 +1,7 @@
 // VCF 搜尋以舊版 Evaluator 的 findVCF 流程為主；
 // 熱路徑另外維護 572 個五格視窗的增量狀態：
 // 每手只更新最多 20 個相關視窗，搜尋時只列舉有效的三／四／五子視窗。
-// 單組搜尋使用 2^18～2^23 表項可選的四路組相連精確同型表；多組 V3 使用自己的精確同型表，
+// 單組搜尋使用 2^18～2^23 表項可選的四路組相連 J8 同型表；多組 V3 使用自己的精確同型表，
 // 再依模式選擇嚴格完全同盤剪枝或高速勝型子集剪枝。
 //
 // 分檔僅為方便維護；inc 依序組成同一個翻譯單元。
@@ -107,7 +107,7 @@ static int candidateDirectionScoreSelfTest()
 
 static int singleFourWayTransTableV5SelfTest()
 {
-    using TestTable = std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>;
+    using TestTable = std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>;
     if (TestTable::configureExponent(17) || TestTable::configureExponent(24))
         return 4;
     if (!TestTable::configureExponent(22) || TestTable::configuredExponent() != 22)
@@ -119,16 +119,12 @@ static int singleFourWayTransTableV5SelfTest()
     if (!TestTable::configureExponent(20) || TestTable::configuredExponent() != 20)
         return 7;
 
-    CompactPosition base {};
-    base.black[0] = 1ULL << 5;
-    base.white[1] = 1ULL << 7;
-    base.hash = 0x123456789abcdef0ULL;
-
-    CompactPosition sameHashDifferentBoard = base;
-    sameHashDifferentBoard.white[1] ^= 1ULL << 9;
+    const J8Key base {0x123456789abcdef0ULL, 0x53279acb13579bdfULL};
+    J8Key sameHashDifferentBoard = base;
+    sameHashDifferentBoard.secondHash ^= 1ULL << 9;
 
     {
-        // 不同 Legacy ply bucket 必須共用同一張完整盤面表。
+        // 不同 Legacy ply bucket 必須共用同一張 J8 表。
         TestTable shallowBucket;
         TestTable deepBucket;
         shallowBucket.insert(base);
@@ -136,6 +132,10 @@ static int singleFourWayTransTableV5SelfTest()
             return 1;
         if (deepBucket.find(sameHashDifferentBoard) != deepBucket.end())
             return 2;
+        deepBucket.insert(sameHashDifferentBoard);
+        if (shallowBucket.find(sameHashDifferentBoard) == shallowBucket.end()
+            || shallowBucket.find(base) == shallowBucket.end())
+            return 9;
     }
 
     {
@@ -177,7 +177,7 @@ static int singleFourWayTransTableV5SelfTest()
 // Returns 1 for exponents 18..23; invalid values or an active search return 0.
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSetSingleTTExponent(int exponent)
 {
-    using SingleTT = std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>;
+    using SingleTT = std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>;
     return SingleTT::configureExponent(exponent) ? 1 : 0;
 }
 
@@ -190,7 +190,7 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbGetSingleSearchDiagnostics(uint3
     constexpr int WORDS = HEADER_WORDS + SINGLE_SEARCH_DEPTH_BUCKETS + BOARD_CELLS;
     if (!out || capacity < WORDS)
         return 0;
-    const auto tt = std::VcfSingleFourWayTransTableV5<CompactPosition, CompactPositionHasher>::readTelemetry();
+    const auto tt = std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>::readTelemetry();
     uint32_t totalNodes = 0;
     for (uint32_t count : singleSearchDiagnostics.depthNodes)
         totalNodes += count;
@@ -276,6 +276,7 @@ static int pairTransitionSelfTest()
     auto same = [](const Position &a, const Position &b) {
         return a.board.cells == b.board.cells && a.board.black == b.board.black &&
                a.board.white == b.board.white && a.board.hash == b.board.hash &&
+               a.board.secondHash == b.board.secondHash &&
                a.packedCount == b.packedCount && a.category == b.category && a.active == b.active;
     };
     for (const auto &window : WINDOW_TABLE.windows)
@@ -368,7 +369,7 @@ static int distanceSearchV1SelfTest()
                                           0, 0, 15, 100000,
                                           moves.data(), &length, MAX_ROUTE_PLY, &stats);
     const auto telemetry = std::VcfSingleFourWayTransTableV5<
-        CompactPosition, CompactPositionHasher>::readTelemetry();
+        J8Key, CompactPositionHasher>::readTelemetry();
     uint32_t counted = 0;
     for (uint32_t count : singleSearchDiagnostics.depthNodes)
         counted += count;
@@ -563,6 +564,7 @@ static uint32_t windowTransitionRandom32() { windowTransitionTestRng^=windowTran
 static bool windowTransitionEqualPosition(const Position &a,const Position &b) {
     if(a.board.cells!=b.board.cells || a.board.black!=b.board.black ||
        a.board.white!=b.board.white || a.board.hash!=b.board.hash ||
+       a.board.secondHash!=b.board.secondHash ||
        a.category!=b.category || a.active!=b.active) return false;
     for(int id=0;id<WINDOW_COUNT;++id)
         for(int side:{BLACK,WHITE})

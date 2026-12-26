@@ -21,7 +21,7 @@ const PairWeights &smpOrder(const PairWeights &base) {
     return base;
   }
 }
-// I2: four packed 18-bit tags + 14-bit one-based record IDs per group.
+// J8: four packed 18-bit tags + 14-bit one-based record IDs per group.
 // Never delete individual slots. A zero slot terminates a probe chain.
 struct alignas(64) SmpShard {
   static constexpr unsigned bits = 14, mask = (1u << bits) - 1;
@@ -31,15 +31,15 @@ struct alignas(64) SmpShard {
   static_assert(sizeof(Group) == 16);
   std::atomic_flag busy = ATOMIC_FLAG_INIT;
   Group *table = nullptr;
-  uint64_t *blocks[12]{};
+  J8Key *blocks[12]{};
   unsigned used = 0, cap = 0;
   void reset() {
     used = 0;
     if (table) std::memset(table, 0, cap * sizeof(Group));
   }
-  uint64_t *at(unsigned id) {
+  J8Key *at(unsigned id) {
     --id;
-    return blocks[id >> 10] + (id & 1023) * keyWords;
+    return blocks[id >> 10] + (id & 1023);
   }
   bool grow() {
     const unsigned size = cap ? cap * 2 : initialHeads / 4;
@@ -89,18 +89,18 @@ struct alignas(64) SmpShard {
 #endif
       for (; hits; hits &= hits - 1) {
         const unsigned id = g.slot[__builtin_ctz(hits)] & mask;
-        if (id && !std::memcmp(at(id), b.tri.data(), sizeof(uint64_t) * keyWords))
+        if (id && at(id)->hash == b.hash && at(id)->secondHash == b.secondHash)
           return true;
       }
       if (!empty) continue;
       if (used >= limit || used >= cap * 3) return false;
       auto &block = blocks[used >> 10];
       if (!block) {
-        block = static_cast<uint64_t *>(std::malloc(7 * 1024 * sizeof(uint64_t)));
+        block = static_cast<J8Key *>(std::malloc(1024 * sizeof(J8Key)));
         if (!block) return false;
       }
       g.slot[__builtin_ctz(empty)] = packed | (++used);
-      std::memcpy(at(used), b.tri.data(), sizeof(uint64_t) * keyWords);
+      *at(used) = {b.hash, b.secondHash};
       return false;
     }
   }

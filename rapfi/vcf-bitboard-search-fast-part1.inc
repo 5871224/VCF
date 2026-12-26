@@ -120,35 +120,29 @@ uint64_t splitmix64(uint64_t &state)
 struct ZobristData {
     std::array<std::array<uint64_t, BOARD_CELLS>, 3> stones {};
 
-    ZobristData()
+    explicit ZobristData(uint64_t seed)
     {
-        uint64_t seed = 0x5643462d4f4c4431ULL;
         for (int side = 0; side < 3; side++)
             for (int idx = 0; idx < BOARD_CELLS; idx++)
                 stones[side][idx] = splitmix64(seed);
     }
 };
 
-const ZobristData ZOBRIST;
+const ZobristData ZOBRIST(0x5643462d4f4c4431ULL);
+const ZobristData ZOBRIST_SECOND(1876321987ULL);
 
 struct Board {
-#ifdef VCF_SMP
-    std::array<uint64_t, 6> tri {};
-#endif
     std::array<uint8_t, BOARD_CELLS> cells {};
     std::array<uint64_t, BIT_WORDS> black {};
     std::array<uint64_t, BIT_WORDS> white {};
-    uint64_t hash = 0;
+    uint64_t hash = 0, secondHash = 0;
 
     void clear()
     {
         cells.fill(EMPTY);
-#ifdef VCF_SMP
-        tri.fill(0);
-#endif
         black.fill(0);
         white.fill(0);
-        hash = 0;
+        hash = secondHash = 0;
     }
 
     void load(const uint8_t *source)
@@ -171,15 +165,13 @@ struct Board {
     void play(int idx, int side)
     {
         cells[idx] = uint8_t(side);
-#ifdef VCF_SMP
-        tri[trits[idx].word] += trits[idx].power * side;
-#endif
         const uint64_t bit = uint64_t(1) << (idx & 63);
         if (side == BLACK)
             black[idx >> 6] |= bit;
         else
             white[idx >> 6] |= bit;
         hash ^= ZOBRIST.stones[side][idx];
+        secondHash ^= ZOBRIST_SECOND.stones[side][idx];
     }
 
     void undo(int idx)
@@ -193,10 +185,8 @@ struct Board {
         else
             white[idx >> 6] &= ~bit;
         hash ^= ZOBRIST.stones[side][idx];
+        secondHash ^= ZOBRIST_SECOND.stones[side][idx];
         cells[idx] = EMPTY;
-#ifdef VCF_SMP
-        tri[trits[idx].word] -= trits[idx].power * side;
-#endif
     }
 };
 

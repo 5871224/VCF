@@ -28,10 +28,7 @@ bool smpTouch(unsigned n) {
   }
   return false;
 }
-// Encode only cells empty in this search's initial position.
-struct TritLocation { uint64_t power; unsigned word; };
-static TritLocation trits[225];
-static unsigned keyWords, initialHeads;
+static unsigned initialHeads;
 #include "vcf-bitboard-search-v2.cpp"
 extern "C" void prepareSmpPatterns();
 namespace {
@@ -97,17 +94,6 @@ API(solve)
   for (auto c : cells)
     if (c > 2)
       return 0;
-  unsigned empty = 0;
-  uint64_t power = 1;
-  for (unsigned i = 0; i < 225; ++i) {
-    trits[i] = {};
-    if (cells[i]) continue;
-    if (empty % 40 == 0) power = 1;
-    trits[i] = {power, empty / 40};
-    power *= 3;
-    ++empty;
-  }
-  keyWords = (empty + 39) / 40;
   for (auto &shard : shards) shard.reset();
   attack = color;
   ruleId = rule;
