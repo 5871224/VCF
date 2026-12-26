@@ -34,6 +34,7 @@ thread_local bool multiStopAfterOpenFourV4 = false;
 MultiDecodedLimitsV4 decodeMultiLimitsV4(uint32_t encoded)
 {
     MultiDecodedLimitsV4 limits;
+    if (encoded == UINT32_MAX) encoded = MULTI_LIMIT_PACKED_FLAG_V4;
     if ((encoded & MULTI_LIMIT_PACKED_FLAG_V4) == 0) {
         limits.maxNodes = std::max<uint32_t>(1, encoded);
         limits.maxTimeSeconds = 0;
@@ -96,9 +97,9 @@ struct TimedSearchContextV4 : SearchContext {
     bool touch(int ply)
     {
         maxPlySeen = std::max(maxPlySeen, ply);
-        if (nodes >= maxNodes || ply > maxDepth) {
+        if ((maxNodes != UINT32_MAX && nodes >= maxNodes) || ply > maxDepth) {
             aborted = true;
-            if (nodes >= maxNodes)
+            if (maxNodes != UINT32_MAX && nodes >= maxNodes)
                 stopReason = MULTI_STOP_NODES_V4;
             return false;
         }
@@ -149,6 +150,14 @@ int multiTimeLimitV4SelfTest()
     if (unlimited.maxNodes != std::numeric_limits<uint32_t>::max()
         || unlimited.maxTimeSeconds != 0 || unlimited.stopAfterOpenFour)
         return 302;
+
+    // Simulate the 32-bit reporting boundary without traversing billions of nodes.
+    TimedSearchContextV4 timed;
+    SearchContext single;
+    timed.maxNodes = single.maxNodes = unlimited.maxNodes;
+    timed.nodes = single.nodes = UINT32_MAX;
+    if (single.remaining() != UINT32_MAX || !single.touch(1) || !timed.touch(1))
+        return 303;
 
     CandidateList candidates;
     candidates.count = 3;

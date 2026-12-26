@@ -42,7 +42,7 @@ std::vector<std::vector<uint8_t>> runMode(Position &position,
             rootCandidates = candidates;
             return routes;
         }
-        if (iteration.aborted || total.nodes >= total.maxNodes) {
+        if (iteration.aborted || (total.maxNodes != UINT32_MAX && total.nodes >= total.maxNodes)) {
             total.aborted = true;
             break;
         }

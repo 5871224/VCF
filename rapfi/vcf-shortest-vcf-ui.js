@@ -83,13 +83,6 @@
     sameTypeCheck.disabled = Boolean(value);
   });
 
-  const integerValue = (id, fallback, max) => {
-    const parsed = Math.trunc(Number(document.getElementById(id)?.value));
-    return Number.isFinite(parsed) ? Math.max(0, Math.min(max, parsed)) : fallback;
-  };
-  const packLimits = (seconds, millions) => (
-    0x80000000 + seconds * 1024 + millions
-  ) >>> 0;
   const formatInteger = value => Math.max(0, Math.round(Number(value) || 0)).toLocaleString("zh-TW");
   const showStatus = message => global.setStatus?.(message);
 
@@ -102,10 +95,7 @@
 
     const color = typeof getAColor === "function" ? getAColor() : 1;
     const colorName = color === 1 ? "黑" : "白";
-    const encodedLimits = packLimits(
-      integerValue("vcf-multi-time-seconds", 30, 2097151),
-      integerValue("vcf-multi-node-millions", 20, 1023),
-    );
+    const encodedLimits = 0x80000000;
     const started = performance.now();
     let timer = 0;
 

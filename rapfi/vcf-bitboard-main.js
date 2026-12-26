@@ -15,7 +15,6 @@
   const desiredWorkers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8));
   const LEGACY_DEFAULT_MAX_NODES = 5_000_000;
   const ENGINE_MAX_NODES = 0xffffffff;
-  const DEFAULT_NODE_MILLIONS = 20;
   const ENGINE_INIT_TIMEOUT_MS = 15000;
   const DIRECTION_X = [1, 0, 1, 1];
 
@@ -33,25 +32,6 @@
     return value === 0 || value === 1 || value === 2 ? value : 2;
   };
 
-  function configuredMaxNodes() {
-    let raw = null;
-    try {
-      raw = global.document?.getElementById("vcf-multi-node-millions")?.value;
-      if (raw == null || String(raw).trim() === "") {
-        raw = global.localStorage?.getItem("vcf_multi_node_millions");
-      }
-    } catch (_) {}
-
-    const hasConfiguredValue = raw != null && String(raw).trim() !== "";
-    const parsed = hasConfiguredValue ? Math.trunc(Number(raw)) : NaN;
-    const millions = Number.isFinite(parsed)
-      ? Math.max(0, Math.min(1023, parsed))
-      : DEFAULT_NODE_MILLIONS;
-    return millions > 0
-      ? Math.min(ENGINE_MAX_NODES, millions * 1_000_000)
-      : ENGINE_MAX_NODES;
-  }
-
   function withConfiguredMaxNode(param = {}) {
     const normalized = { ...param };
     const current = Number(normalized.maxNode);
@@ -59,7 +39,7 @@
         || !Number.isFinite(current)
         || current <= 0
         || current === LEGACY_DEFAULT_MAX_NODES) {
-      normalized.maxNode = configuredMaxNodes();
+      normalized.maxNode = ENGINE_MAX_NODES;
     }
     return normalized;
   }

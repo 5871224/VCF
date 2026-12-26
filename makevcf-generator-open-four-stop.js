@@ -12,9 +12,6 @@
   const PACKED_FLAG = 0x80000000;
   const OPEN_FOUR_FLAG = 0x40000000;
   const NODE_MASK = 0x000003ff;
-  const MAX_TIME_SECONDS = 0x000fffff;
-  const DEFAULT_TIME_SECONDS = 30;
-  const DEFAULT_NODE_MILLIONS = 20;
   const LEGACY_UNLIMITED_NODES = 0xffffffff;
 
   function storageGet(key) {
@@ -38,62 +35,13 @@
     return input ? input.checked : storedEnabled();
   }
 
-  function clampInteger(value, min, max, fallback) {
-    if (value == null || String(value).trim() === "") return fallback;
-    const parsed = Math.trunc(Number(value));
-    return Number.isFinite(parsed)
-      ? Math.max(min, Math.min(max, parsed))
-      : fallback;
-  }
-
   function selectedSearchLimits() {
-    const timeInput = global.document?.getElementById("vcf-multi-time-seconds") || null;
-    const nodeInput = global.document?.getElementById("vcf-multi-node-millions") || null;
-    const storedTime = storageGet("vcf_multi_time_seconds");
-    const storedNodes = storageGet("vcf_multi_node_millions");
-
-    // 在正式工作台／題目產生器使用欄位目前值；隔離測試或沒有介面的
-    // 呼叫端則保留原本傳入值，避免憑空套用頁面預設。
-    if (!timeInput && !nodeInput && storedTime == null && storedNodes == null) return null;
-
-    return {
-      timeSeconds: clampInteger(
-        timeInput?.value ?? storedTime,
-        0,
-        MAX_TIME_SECONDS,
-        DEFAULT_TIME_SECONDS,
-      ),
-      nodeMillions: clampInteger(
-        nodeInput?.value ?? storedNodes,
-        0,
-        NODE_MASK,
-        DEFAULT_NODE_MILLIONS,
-      ),
-    };
-  }
-
-  function normalizeTimeInput() {
-    const input = global.document?.getElementById("vcf-multi-time-seconds");
-    if (!input) return;
-    input.max = String(MAX_TIME_SECONDS);
-    if (!input.__openFourTimeLimitBound) {
-      input.addEventListener("input", normalizeTimeInput);
-      input.addEventListener("change", normalizeTimeInput);
-      Object.defineProperty(input, "__openFourTimeLimitBound", { value: true });
-    }
-    const value = Math.trunc(Number(input.value));
-    if (Number.isFinite(value) && value > MAX_TIME_SECONDS) {
-      input.value = String(MAX_TIME_SECONDS);
-      try {
-        global.localStorage?.setItem("vcf_multi_time_seconds", input.value);
-      } catch (_) {}
-    }
+    return {timeSeconds:0, nodeMillions:0};
   }
 
   function installControl() {
     const input = control();
     if (!input) return false;
-    normalizeTimeInput();
     input.checked = storedEnabled();
     input.addEventListener("change", () => {
       try { global.localStorage?.setItem(STORAGE_KEY, input.checked ? "1" : "0"); } catch (_) {}
@@ -108,44 +56,10 @@
     return Number(param?.maxVCF || 1) > 1;
   }
 
-  function encodeCallerLimits(value) {
-    const numeric = Number(value);
-    let encoded = Number.isFinite(numeric) ? Math.trunc(numeric) >>> 0 : 0;
-
-    // 舊主橋接以 0xffffffff 表示不限節點；它的 bit 31 雖然為 1，
-    // 但不是新版封裝值，必須先正規化成只有封裝旗標的不限格式。
-    if (encoded === LEGACY_UNLIMITED_NODES) {
-      return PACKED_FLAG;
-    }
-    if ((encoded & PACKED_FLAG) !== 0) return encoded;
-
-    const unlimited = !Number.isFinite(numeric) || numeric <= 0;
-    const nodeMillions = unlimited
-      ? 0
-      : Math.max(1, Math.min(NODE_MASK, Math.ceil(numeric / 1_000_000)));
-    return (PACKED_FLAG | nodeMillions) >>> 0;
-  }
-
   function encodeLimits(value, useOpenFourFlag) {
-    const selected = selectedSearchLimits();
-    let encoded;
-
-    if (selected) {
-      // 題目產生器舊流程即使仍傳入 500 萬等歷史預設，也必須以使用者
-      // 現在設定的時間／節點欄位覆蓋，0 分別代表不限時間／不限節點。
-      encoded = (
-        PACKED_FLAG +
-        selected.timeSeconds * 1024 +
-        selected.nodeMillions
-      ) >>> 0;
-    } else {
-      encoded = encodeCallerLimits(value);
-    }
-
-    // 每次請求都依目前勾選狀態重設 bit 30，避免沿用舊請求或超大時間值。
-    encoded = (encoded & ~OPEN_FOUR_FLAG) >>> 0;
-    if (useOpenFourFlag) encoded = (encoded | OPEN_FOUR_FLAG) >>> 0;
-    return encoded;
+    const encoded = control() || value === LEGACY_UNLIMITED_NODES ? PACKED_FLAG
+      : (value & PACKED_FLAG) ? value : PACKED_FLAG | Math.min(NODE_MASK, Math.ceil((value || 0)/1000000));
+    return ((encoded & ~OPEN_FOUR_FLAG) | (useOpenFourFlag ? OPEN_FOUR_FLAG : 0)) >>> 0;
   }
 
   function withOpenFourSetting(param) {

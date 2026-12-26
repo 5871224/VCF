@@ -143,7 +143,8 @@ async function findVCF(param) {
   let combinedDiagnostics = null;
   let searchAttempts = null;
   const distanceLimited = mode === 0 && param.distanceLimited === true;
-  const totalNodeLimit = distanceLimited && param.totalNodeLimit === true;
+  const unlimited = maxNode === 0xffffffff;
+  const totalNodeLimit = !unlimited && distanceLimited && param.totalNodeLimit === true;
   const cooperativeStop = mode === 0 && param.cooperativeStop === true;
   const cooperativePause = cooperativeStop && param.cooperativePause === true;
   const findDistance = cooperativeStop ? api.findDistanceV1Async : api.findDistanceV1;
@@ -205,8 +206,7 @@ async function findVCF(param) {
     }
 
     // The standalone probes use their own DFS and their own per-search TT
-    // generations. They are *not* negative proofs. The full search uses a fixed 60M stage budget, with a cumulative
-    // cap only when a benchmark requests it.
+    // A distance probe cannot prove that no solution exists.
     combinedStats = { nodeCount: 0, elapsedMs: 0, routeCount: 0,
       candidateCount: 0, maxPly: 0, aborted: false, nodesPerSecond: 0 };
     combinedDiagnostics = { version: 1, countedNodes: 0, probes: 0,
@@ -242,7 +242,7 @@ async function findVCF(param) {
     const searchRules = normalizeRules(param.rules ?? currentRules);
     const remainingNodes = () => totalNodeLimit ? Math.max(0, maxNode - combinedStats.nodeCount) : 60000000;
     for (const [phase, budget] of [[0, 10000000], [1, 20000000], [2, 60000000]]) {
-      const stageBudget = totalNodeLimit ? Math.min(budget, remainingNodes()) : budget;
+      const stageBudget = unlimited ? maxNode : totalNodeLimit ? Math.min(budget, remainingNodes()) : budget;
       if (!stageBudget) break;
       stageName = "距離試探 " + (phase + 1);
       count = await findDistance(
@@ -256,7 +256,7 @@ async function findVCF(param) {
       stageName = "原始完整 DFS";
       count = await findModeV3(
         ptr.board, searchColor, searchRules, 0, simplify ? 1 : 0,
-        pruning, 1, maxDepth, Math.min(60000000, remainingNodes()),
+        pruning, 1, maxDepth, unlimited ? maxNode : Math.min(60000000, remainingNodes()),
         ptr.moves, ptr.lengths, MAX_ROUTE_PLY, ptr.stats,
       );
       accumulate("原始完整 DFS", count);

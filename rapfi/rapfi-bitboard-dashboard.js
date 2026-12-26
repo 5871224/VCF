@@ -4,16 +4,9 @@
   const simplifyCheck = document.getElementById("vcf-simplify-route");
   const distanceCheck = document.getElementById("vcf-distance-limited");
   const pruningSelect = document.getElementById("vcf-multi-pruning");
-  const multiTimeInput = document.getElementById("vcf-multi-time-seconds");
-  const multiNodeInput = document.getElementById("vcf-multi-node-millions");
   const ttSizeSelect = document.getElementById("vcf-single-tt-mib");
   const addModeSelect = document.getElementById("vcf-add-search-mode");
 
-  const clampInteger = (value, min, max, fallback) => {
-    if (value == null || String(value).trim() === "") return fallback;
-    const parsed = Math.trunc(Number(value));
-    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
-  };
 
   try {
     simplifyCheck.checked = localStorage.getItem("vcf_simplify_route") === "1";
@@ -23,12 +16,8 @@
     addModeSelect.value = storedAddMode === "shortest" || storedAddMode === "shortest-one"
       ? "shortest-one"
       : "single";
-    multiTimeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_time_seconds"), 0, 2097151, 30));
-    multiNodeInput.value = String(clampInteger(localStorage.getItem("vcf_multi_node_millions"), 0, 1023, 20));
     ttSizeSelect.value = ["512","1024"].includes(localStorage.getItem("vcf_tt_mib")) ? localStorage.getItem("vcf_tt_mib") : "256";
   } catch (_) {
-    multiTimeInput.value = "30";
-    multiNodeInput.value = "20";
     ttSizeSelect.value = "256";
   }
 
@@ -45,15 +34,6 @@
     try { localStorage.setItem("vcf_add_search_mode", addModeSelect.value); } catch (_) {}
   });
 
-  const normalizeLimitInput = (input, key, max, fallback) => {
-    const value = clampInteger(input.value, 0, max, fallback);
-    input.value = String(value);
-    try { localStorage.setItem(key, String(value)); } catch (_) {}
-    return value;
-  };
-  multiTimeInput.addEventListener("change", () => normalizeLimitInput(multiTimeInput, "vcf_multi_time_seconds", 2097151, 30));
-  multiNodeInput.addEventListener("change", () => normalizeLimitInput(multiNodeInput, "vcf_multi_node_millions", 1023, 20));
-
   const selectedSingleTtExponent = () => Number(ttSizeSelect.value);
   ttSizeSelect.addEventListener("change", () => {
     try { localStorage.setItem("vcf_tt_mib", ttSizeSelect.value); } catch (_) {}
@@ -61,29 +41,18 @@
 
   const selectedPruning = () => pruningSelect.value === "strict" ? "strict" : "fast";
   const pruningName = () => selectedPruning() === "fast" ? "高速剪枝" : "嚴格剪枝";
-  const selectedTimeSeconds = () => normalizeLimitInput(multiTimeInput, "vcf_multi_time_seconds", 2097151, 30);
-  const selectedNodeMillions = () => normalizeLimitInput(multiNodeInput, "vcf_multi_node_millions", 1023, 20);
   const calculationMaxDepth = 200;
   // Batch benchmarks use the same live calculation settings, captured once per run.
   window.VCFCalculationSettings = {
     getBenchmarkLimits() {
-      const millions = selectedNodeMillions();
       return {
-        maxNode: millions > 0 ? millions * 1000000 : 0xffffffff,
+        maxNode: 0xffffffff,
         maxDepth: calculationMaxDepth,
         ttExponent: selectedSingleTtExponent(),
       };
     },
   };
-  const packMultiLimits = (timeSeconds, nodeMillions) => (
-    0x80000000 + timeSeconds * 1024 + nodeMillions
-  ) >>> 0;
-  const limitSummary = (timeSeconds, nodeMillions) => {
-    const timeText = timeSeconds > 0 ? `${timeSeconds} 秒` : "不限時間";
-    const nodeText = nodeMillions > 0 ? `${nodeMillions} 百萬節點` : "不限節點";
-    return `${timeText}／${nodeText}`;
-  };
-
+  const unlimitedMulti = 0x80000000;
   const notifyVcfResultChanged = () => {
     const routeLength = lastVCFMoves && typeof lastVCFMoves.length === "number" ? lastVCFMoves.length : 0;
     const groupCount = Array.isArray(vcfGroups) ? vcfGroups.length : 0;
@@ -101,8 +70,6 @@
     simplifyCheck.disabled = busy;
     distanceCheck.disabled = busy;
     pruningSelect.disabled = busy;
-    multiTimeInput.disabled = busy;
-    multiNodeInput.disabled = busy;
     ttSizeSelect.disabled = busy;
     addModeSelect.disabled = busy;
   });
@@ -135,7 +102,7 @@
           simplify: options.simplify ?? true,
           pruning: options.pruning || selectedPruning(),
           maxDepth: Math.max(1, Number(options.maxDepth) || calculationMaxDepth),
-          maxNode: Math.max(1, Number(options.maxNode) || 5000000),
+          maxNode: Math.max(1, Number(options.maxNode) || 0xffffffff),
         },
       };
     }, 50);
@@ -180,7 +147,7 @@
       "狀態：" + (info.paused ? "已暫停，可繼續搜尋" : info.manualStopped ? "手動中止，未完整搜尋" : info.aborted ? "達搜尋限制，未完整搜尋" : info.vcfCount ? "找到 VCF" : "完整搜尋，未找到 VCF"),
       "統計節點：" + format(d.countedNodes) + " / 引擎回報：" + format(info.nodeCount),
       "耗時：" + ((Number(info.elapsedMs) || 0) / 1000).toFixed(3) + " 秒；每秒節點：" + format(info.nodesPerSecond),
-      "同型表容量：" + (d.ttExponent === 1024 ? "1 G" : d.ttExponent + " MB"),
+      "同型表容量：" + (d.ttExponent === 1024 ? "1 GB" : d.ttExponent + " MB"),
       "同型表查詢：" + format(d.probes),
       "同型表命中：" + format(d.hits) + "（" + percentage(d.hits, d.probes) + "）",
       "同型表寫入：" + format(d.writes),
@@ -206,7 +173,7 @@
   let nextSingleToken = 0;
   const singleFingerprint = arr => JSON.stringify([
     Array.from(arr || []).slice(0, 225), simplifyCheck.checked, distanceCheck.checked,
-    selectedSingleTtExponent(), multiNodeInput.value,
+    selectedSingleTtExponent(),
     document.querySelector('input[name="rules"]:checked')?.value,
     document.querySelector('input[name="acolor"]:checked')?.value,
   ]);
@@ -260,7 +227,7 @@
       if (singleSession?.paused && singleSession.fingerprint !== singleFingerprint(window._getArr()))
         discardPausedSearch("盤面或設定已變更，搜尋進度已清除");
     });
-  for (const input of [simplifyCheck, distanceCheck, multiNodeInput, ttSizeSelect,
+  for (const input of [simplifyCheck, distanceCheck, ttSizeSelect,
       ...document.querySelectorAll('input[name="rules"], input[name="acolor"]')])
     input.addEventListener("change", () => {
       if (singleSession?.paused && singleSession.fingerprint !== singleFingerprint(window._getArr()))
@@ -293,7 +260,7 @@
         const info = useSmp === true ? await window.VCFSmp.manual.search({
           arr, color, rules:Number(document.getElementById("vcf-rule-select").value),
           ttExponent:selectedSingleTtExponent(), simplify, distanceLimited,
-          maxDepth:calculationMaxDepth, maxNode:5000000,
+          maxDepth:calculationMaxDepth, maxNode:0xffffffff,
         }) : await engine.findVCF({
           arr,
           color,
@@ -306,7 +273,7 @@
           pauseToken: session.token,
           maxVCF: 1,
           maxDepth: calculationMaxDepth,
-          maxNode: 5000000,
+          maxNode: 0xffffffff,
         });
         if (singleSession !== session) return;
         if (distanceLimited && info?.distanceLimited !== true) {
@@ -349,8 +316,6 @@
 
   window.vcfRegisterSearchHandler?.("single", "workbench-single", runSingleSearch, 50);
 
-  // 多組固定最多回傳 64 組；使用者只設定時間（秒）與節點（百萬）限制。
-  // 時間與節點輸入 0 代表不限制。C++ 每 524,288 節點檢查一次時間。
   async function runMultiSearch({ arr, color }) {
   if (!arr.slice(0, 225).some(v => v > 0)) {
     setStatus("請先擺好棋型");
@@ -360,11 +325,7 @@
   const cName = color === 1 ? "黑" : "白";
   const maxRoutes = 64;
   const maxDepth = calculationMaxDepth;
-  const maxTimeSeconds = selectedTimeSeconds();
-  const maxNodeMillions = selectedNodeMillions();
-  const maxNodeCount = maxNodeMillions > 0 ? maxNodeMillions * 1000000 : 0;
-  const encodedLimits = packMultiLimits(maxTimeSeconds, maxNodeMillions);
-  const limitsText = limitSummary(maxTimeSeconds, maxNodeMillions);
+  const encodedLimits = unlimitedMulti;
   const modeName = pruningName();
   const t0 = performance.now();
   let progressTimer = 0;
@@ -377,18 +338,13 @@
 
   const updateProgress = () => {
     const seconds = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(`搜索 ${cName} 多組 VCF（${modeName}，先去重後精簡）……已執行 ${seconds} 秒；固定最多 ${maxRoutes} 組；限制 ${limitsText}`);
+    setStatus(`搜索 ${cName} 多組 VCF（${modeName}，先去重後精簡）……已執行 ${seconds} 秒；固定最多 ${maxRoutes} 組`);
   };
 
   const buildLimitNotes = info => {
     const notes = [];
-    const nodeCount = Number(info?.nodeCount || 0);
-    const reachedNodes = Boolean(info?.aborted) && maxNodeCount > 0 && nodeCount >= maxNodeCount;
-    const reachedTime = Boolean(info?.aborted) && !reachedNodes && maxTimeSeconds > 0;
     if ((info?.vcfCount || 0) >= maxRoutes) notes.push(`已達 ${maxRoutes} 組回傳上限，可能仍有其他路線`);
-    if (reachedNodes) notes.push(`已達 ${maxNodeMillions} 百萬節點限制，搜尋未完整`);
-    else if (reachedTime) notes.push(`已達 ${maxTimeSeconds} 秒限制，搜尋未完整`);
-    else if (info?.aborted) notes.push("搜尋已中止，結果未完整");
+    if (info?.aborted) notes.push("搜尋已中止，結果未完整");
     return notes;
   };
 
@@ -461,7 +417,7 @@
   const attacker = Number(options.color) || 1;
   const placeColor = Number(options.placeColor || options.color) || attacker;
   const maxDepth = Math.max(1, Math.min(224, Number(options.maxDepth) || 200));
-  const maxNode = Math.max(1, Math.min(0xffffffff, Number(options.maxNode) || 5000000));
+  const maxNode = Math.max(1, Math.min(0xffffffff, Number(options.maxNode) || 0xffffffff));
   const sourceIndices = Array.isArray(options.indices)
     ? options.indices.filter(idx => Number.isInteger(idx) && idx >= 0 && idx < 225 && base[idx] === 0)
     : Array.from({ length: 225 }, (_, idx) => idx).filter(idx => base[idx] === 0);
@@ -550,19 +506,9 @@ async function runAddSearch(arr, placeColor) {
     const vcfName = color===1 ? "黑" : "白";
     const shortestMode = addModeSelect.value === "shortest-one";
     const modeName = shortestMode ? "最短" : "最速";
-    const maxTimeSeconds = selectedTimeSeconds();
-    const maxNodeMillions = selectedNodeMillions();
-    const maxNode = shortestMode
-      ? packMultiLimits(maxTimeSeconds, maxNodeMillions)
-      : maxNodeMillions > 0 ? maxNodeMillions * 1000000 : 0xffffffff;
-    const limitText = shortestMode
-      ? `每點 ${limitSummary(maxTimeSeconds, maxNodeMillions)}`
-      : maxNodeMillions > 0 ? `每點 ${maxNodeMillions} 百萬節點` : "每點不限節點";
-    const incompleteReason = shortestMode
-      ? "部分落點因限制中止，尚未完成最短證明"
-      : maxNodeMillions > 0
-        ? `部分落點已達每點 ${maxNodeMillions} 百萬節點限制`
-        : "部分落點已達引擎最大節點上限";
+    const maxNode = shortestMode ? unlimitedMulti : 0xffffffff;
+    const limitText = "每點不限時間與節點";
+    const incompleteReason = "部分落點搜尋未完成";
     const lightColor = "#7799ee";
     const darkColor = "#001188";
     setBusy(true);

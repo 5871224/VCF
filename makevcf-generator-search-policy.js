@@ -7,69 +7,19 @@
 (function installGeneratorSearchPolicy() {
   const MAX_GROUPS = 64;
   const MAX_DEPTH = 200;
-  const DEFAULT_TIME_SECONDS = 30;
-  const DEFAULT_NODE_MILLIONS = 20;
   const PACKED_LIMIT_FLAG = 0x80000000;
   const STATE_LIMIT = 96;
   const LINE_OVERLINE = 28;
   const BOTH_N = GEN_NO_BLACK | GEN_NO_WHITE;
 
-  function clampInteger(value, min, max, fallback) {
-    if (value == null || String(value).trim() === "") return fallback;
-    const parsed = Math.trunc(Number(value));
-    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
-  }
-
-  function readStoredInteger(key, max, fallback) {
-    try {
-      return clampInteger(localStorage.getItem(key), 0, max, fallback);
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  function readLimitInput(id, storageKey, max, fallback) {
-    const input = document.getElementById(id);
-    const stored = readStoredInteger(storageKey, max, fallback);
-    const value = clampInteger(input?.value, 0, max, stored);
-    if (input) input.value = String(value);
-    return value;
-  }
-
   function readSearchSettings() {
-    const timeSeconds = readLimitInput(
-      "vcf-multi-time-seconds",
-      "vcf_multi_time_seconds",
-      0x000fffff,
-      DEFAULT_TIME_SECONDS,
-    );
-    const nodeMillions = readLimitInput(
-      "vcf-multi-node-millions",
-      "vcf_multi_node_millions",
-      1023,
-      DEFAULT_NODE_MILLIONS,
-    );
-    return {
-      timeSeconds,
-      nodeMillions,
-      pruning: genSelectedPruning(),
-      maxNode: (PACKED_LIMIT_FLAG + timeSeconds * 1024 + nodeMillions) >>> 0,
-    };
+    return {timeSeconds:0, nodeMillions:0, pruning:genSelectedPruning(), maxNode:PACKED_LIMIT_FLAG};
   }
 
   genRegisterOptionProvider("search-policy", options => ({
     ...options,
     uniqueSearchSettings: readSearchSettings(),
   }));
-
-  genRegisterBusyHook("search-policy", {
-    after(value) {
-      for (const id of ["vcf-multi-time-seconds", "vcf-multi-node-millions"]) {
-        const input = document.getElementById(id);
-        if (input) input.disabled = Boolean(value);
-      }
-    },
-  });
 
   genRegisterFindRequestProvider("search-policy", request => {
     const active = genGetActiveOptions();

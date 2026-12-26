@@ -42,8 +42,9 @@ function search(q) {
   const searchAttempts = [];
   let nodeCount = 0, maxPly = 0, aborted = false, winMoves = [];
   for (let phase = q.distanceLimited ? 0 : 3; phase <= 3; phase++) {
-    let cap = q.distanceLimited ? [10000000, 20000000, 80000000, 160000000][phase] : q.maxNode;
-    if (q.totalNodeLimit) cap = Math.min(cap, q.maxNode - nodeCount);
+    const unlimited = q.maxNode === 0xffffffff;
+    let cap = !unlimited && q.distanceLimited ? [10000000, 20000000, 80000000, 160000000][phase] : q.maxNode;
+    if (!unlimited && q.totalNodeLimit) cap = Math.min(cap, q.maxNode - nodeCount);
     if (cap <= 0) { aborted = true; break; }
     const address = engine.solve(q.color, q.rules, phase, +!!q.simplify, q.maxDepth, cap);
     if (!address) throw Error("平行搜尋參數無效");
