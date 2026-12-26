@@ -243,6 +243,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .gen-black { background: #222; border: 2px solid #d02020; }
 .gen-white { background: #f8f8f8; border: 2px solid #d02020; }
 .gen-note { margin-top: 7px; text-align: center; color: #786a47; font-size: 12px; line-height: 1.45; }
+#board-svg, #board-svg * { -webkit-user-select:none; user-select:none; -webkit-user-drag:none; }
 #board-svg.gen-locked { pointer-events: none; opacity: .88; }
 
 :root {
@@ -1818,6 +1819,7 @@ engine._initP
   }
 
   const svg = document.getElementById("board-svg");
+  svg.addEventListener("dragstart", event => event.preventDefault());
   // Stone layer (placed stones)
   const stoneLayer = el("g", {}, svg);
 
