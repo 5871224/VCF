@@ -157,7 +157,7 @@ assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
 assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261218-export-dialog")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261227-toolbar"),
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261227-hand-bounce"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
 has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);
@@ -478,3 +478,20 @@ console.log("5DB workbench and deployment integration contract passed");
 
 has("html", ['id="move-strip"', 'id="answer-group"', 'id="answer-exit"', 'id="mode-switch"', 'stone-bounce', 'pan-y pinch-zoom', 'window.VCFOverlayPlayback.step(direction)']);
 has("recordTools", ['if (occupied && workspace.mode === "record") return;', 'workspace.mode === "puzzle" && point.index >= 0']);
+
+has("html", ['function animateStone(index)', 'stoneEls[index]?.classList.add("stone-placed")',
+  '#vcf-record-hand-layer text[data-hand-index=', 'animateStone(history.at(-1).index)',
+  'animateStone(index);', '#board-svg #vcf-record-hand-layer .stone-placed { transform-box:view-box; }',
+  'if (animateLast && i === displayPly - 1) g.classList.add("stone-placed");',
+  'renderVCFRoute(true);']);
+has("recordTools", ['text.setAttribute("font-weight", "400")', 'text.dataset.handIndex = String(move)',
+  'text.style.transformOrigin = `${cx}px ${cy}px`']);
+lacks("recordTools", ['queueMicrotask(renderHandNumbers)']);
+const boardApply = files.header.match(/const applyCurrentBoard = [\s\S]*?\n    };/)?.[0] || "";
+assert.ok(boardApply.indexOf("setMainBoard(") >= 0 &&
+  boardApply.indexOf("setMainBoard(") < boardApply.indexOf("notify();") &&
+  boardApply.indexOf("notify();") < boardApply.indexOf("emitBoardChanged(source);"),
+  "number layer must render before the stone animation event");
+const answerRender = files.html.match(/function renderVCFRoute\(animateLast = false\) \{[\s\S]*?\n  }/)?.[0] || "";
+assert.ok(answerRender.includes('t.setAttribute("font-weight", "400")') &&
+  answerRender.includes('g.appendChild(t);'), "answer stones and regular-weight numbers animate as one SVG group");

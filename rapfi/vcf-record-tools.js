@@ -277,7 +277,9 @@
       text.setAttribute("text-anchor", "middle");
       text.setAttribute("dominant-baseline", "central");
       text.setAttribute("font-size", label >= 100 ? "8" : label >= 10 ? "10" : "11");
-      text.setAttribute("font-weight", "800");
+      text.setAttribute("font-weight", "400");
+      text.dataset.handIndex = String(move);
+      text.style.transformOrigin = `${cx}px ${cy}px`;
       text.setAttribute("fill", Number(boardArray[move]) === 1 ? "#fff" : "#111");
       text.setAttribute("stroke", Number(boardArray[move]) === 1 ? "#111" : "#fff");
       text.setAttribute("stroke-width", "0.45");
@@ -707,7 +709,8 @@
     renderHandNumbers();
   });
   global.addEventListener("vcf-static-annotations-changed", () => renderStaticMarkers());
-  global.addEventListener("vcf-board-changed", () => queueMicrotask(renderHandNumbers));
+  // Record-state is emitted after the board redraw and before vcf-board-changed.
+  // Do not replace these labels again during the stone animation.
   global.addEventListener("vcf-workspace-mode-changed", syncUI);
   document.getElementById("show-forbidden")?.addEventListener("change", syncUI);
 

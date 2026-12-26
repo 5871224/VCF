@@ -1093,6 +1093,8 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
     transform-origin:center;
     animation:stone-bounce 400ms ease-out;
   }
+  /* Hand numbers sit above annotations, but scale around the exact stone centre. */
+  #board-svg #vcf-record-hand-layer .stone-placed { transform-box:view-box; }
 }
 #move-strip {
   display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
@@ -1136,7 +1138,7 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
   top:50%;transform:translate(-50%,-50%);width:34px;height:34px;
   border-radius:50%;border:2px solid #de600d;box-shadow:0 0 0 1px #fff;
 }
-#vcf-record-hand-layer text {font-family:Arial,sans-serif;font-size:20px}
+#vcf-record-hand-layer text {font-family:Arial,sans-serif;font-size:20px;font-weight:400}
 #vcf-record-hand-layer text[font-size="8"] {font-size:15px}
 #move-stones {
   position:absolute;left:50%;top:50%;display:flex;align-items:center;
@@ -1853,6 +1855,12 @@ engine._initP
     return row * SIZE + col;
   }
 
+  // Both layers enter the same CSS animation in the same rendering cycle.
+  function animateStone(index) {
+    stoneEls[index]?.classList.add("stone-placed");
+    svg.querySelector(`#vcf-record-hand-layer text[data-hand-index="${index}"]`)?.classList.add("stone-placed");
+  }
+
   // BD1 redraws the full SVG before notifying us of the source of the change.
   let addedStone = -1;
   window.addEventListener("vcf-board-changed", ({detail}) => {
@@ -1862,12 +1870,12 @@ engine._initP
     if (detail.source === "record-navigation") {
       const {history, basePly} = window.VCFWorkbenchRecord.snapshot();
       if (history.length > basePly) {
-        stoneEls[history.at(-1).index]?.classList.add("stone-placed");
+        animateStone(history.at(-1).index);
       }
       return;
     }
     if (index >= 0 && (detail.source === "manual" || detail.source === "puzzle-setup")) {
-      stoneEls[index]?.classList.add("stone-placed");
+      animateStone(index);
     }
   });
 
@@ -1974,7 +1982,7 @@ engine._initP
   let fullRoute = [];
   let offset = 0;
   vcfLayer.id = "answer-overlay";
-  function renderVCFRoute() {
+  function renderVCFRoute(animateLast = false) {
     window.dispatchEvent(new CustomEvent("5db-playback", {
       detail:{moves:fullRoute, ply:displayPly, color:displayColor, offset}
     }));
@@ -1984,6 +1992,7 @@ engine._initP
       const color = i % 2 === 0 ? displayColor : (displayColor === 1 ? 2 : 1);
       const { cx, cy } = pos(idx);
       const g = el("g", {}, vcfLayer);
+      if (animateLast && i === displayPly - 1) g.classList.add("stone-placed");
       // Stone with orange ring to distinguish from placed stones
       el("circle", {cx, cy, r: CELL*0.46,
         fill: color===1?"#222":"#f0f0f0",
@@ -1994,7 +2003,7 @@ engine._initP
       t.setAttribute("dominant-baseline", "central");
       t.setAttribute("font-family", "Arial,sans-serif");
       t.setAttribute("font-size", offset + i + 1 >= 100 ? 15 : 20);
-      t.setAttribute("font-weight", "bold");
+      t.setAttribute("font-weight", "400");
       t.setAttribute("fill", color===1?"#fff":"#000");
       t.textContent = offset + i + 1;
       g.appendChild(t);
@@ -2007,23 +2016,30 @@ engine._initP
     renderVCFRoute();
   };
   window._showVCF = (moves, firstColor) => {
-    displayRoute = Array.from(moves || [], Number)
+    const nextRoute = Array.from(moves || [], Number)
       .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < SIZE * SIZE);
-    displayColor = firstColor === 2 ? 2 : 1;
+    const nextDisplayColor = firstColor === 2 ? 2 : 1;
+    const changed = displayPly !== nextRoute.length || displayColor !== nextDisplayColor ||
+      nextRoute.some((move, i) => move !== displayRoute[i]);
+    displayRoute = nextRoute;
+    displayColor = nextDisplayColor;
     // BD1 supplies only the visible prefix for grouped playback, even at ply zero.
     fullRoute = vcfGroups?.[vcfGroupIdx] || displayRoute;
     const snapshot = window.VCFWorkbenchRecord?.snapshot();
     const played = snapshot ? snapshot.history.length - (snapshot.basePly || 0) : 0;
     offset = Math.max(0, played - Number(document.getElementById("vcf-record-number-reduce-value").value || 0));
     displayPly = displayRoute.length;
-    renderVCFRoute();
+    renderVCFRoute(changed);
   };
   window.VCFOverlayPlayback = {
     hasRoute() { return displayRoute.length > 0; },
     step(delta) {
       if (!displayRoute.length) return null;
-      displayPly = Math.max(0, Math.min(displayRoute.length, displayPly + Math.sign(Number(delta) || 0)));
-      renderVCFRoute();
+      const nextPly = Math.max(0, Math.min(displayRoute.length, displayPly + Math.sign(Number(delta) || 0)));
+      if (nextPly !== displayPly) {
+        displayPly = nextPly;
+        renderVCFRoute(true);
+      }
       return { ply: displayPly, total: displayRoute.length };
     },
   };
@@ -4819,7 +4835,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261226-k5-j8"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
-<script src="rapfi/vcf-record-tools.js?v=20261227-toolbar"></script>
+<script src="rapfi/vcf-record-tools.js?v=20261227-hand-bounce"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
 <!-- 根工作台不啟動舊的優化搜尋覆寫 -->
