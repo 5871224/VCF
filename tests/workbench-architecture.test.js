@@ -25,10 +25,15 @@ const recordSettingsPanel = files.html.slice(settingsPanelStart, markerPanelStar
 assert.ok(/id="vcf-record-settings-panel"[^>]* hidden>/.test(recordSettingsPanel), "gear options are hidden by default");
 for (const id of ["btn-record-title-toggle","btn-record-comment-toggle","btn-record-flip","btn-record-rotate","btn-record-forbidden","btn-record-number-reduce","btn-record-number-hide-first"]) {
   assert.ok(!navigationToolbar.includes('id="' + id + '"'), id + " must not appear in the main toolbar");
-  assert.ok(recordSettingsPanel.includes('id="' + id + '"'), id + " must be inside the gear settings");
+  for (const id of ["btn-vcf-step-prev","btn-vcf-step-next","btn-vcf-branch-prev","btn-vcf-branch-next","btn-record-copy"]) {
+  for (const file of ["html", "layout", "recordTools"]) assert.ok(!files[file].includes(id), id + " removed from " + file);
+}
+has("html", ['record.navigateStep(direction)', '#vcf-record-navigation-actions > :not(#btn-record-photo)']);
+has("recordTools", ['navigateStep?.(1)', 'navigateStep?.(-1)', 'board.cloneNode(true)', 'photoButton.addEventListener("click", screenshot)']);
+assert.ok(recordSettingsPanel.includes('id="' + id + '"'), id + " must be inside the gear settings");
   assert.equal(files.html.split('id="' + id + '"').length, 2, id + " has a single markup source");
 }
-for (const id of ["btn-record-settings","btn-record-numbers","btn-record-edit","btn-record-marker","btn-vcf-step-prev","btn-vcf-branch-next"]) {
+for (const id of ["btn-record-settings","btn-record-numbers","btn-record-edit","btn-record-marker","btn-record-photo","btn-record-delete-branch"]) {
   assert.ok(navigationToolbar.includes('id="' + id + '"'), id + " remains accessible in the main toolbar");
 }
 assert.ok(recordSettingsPanel.includes('id="vcf-record-number-reduce-value"') && recordSettingsPanel.includes('id="vcf-record-number-hide-value"'));
@@ -115,7 +120,7 @@ assert.ok(files.html.indexOf("棋盤操作") < files.html.indexOf('<h3 class="vc
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') > files.html.indexOf('id="btn-multi-vcf"'), "playback must follow multi VCF");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') < files.html.indexOf('id="btn-block-vcf"'), "playback belongs inside multi VCF");
 
-has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261217-db-label-byte"]);
+has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261227-toolbar"]);
 lacks("html", ['id="vcf-calculation-badge"', 'id="vcf-calculation-navigation-state"', 'class="vcf-calculation-navigation-heading"', 'btn-import-camera-live', 'live-camera', 'LiveCamera', '手機拍照1']);
 has("html", ['id="btn-import-camera">手機拍照', 'btnImportCamera.addEventListener("click", () => openCameraPreview());', 'function captureCameraPreview()']);
 lacks("layout", ['getElementById("vcf-calculation-badge")', 'getElementById("vcf-calculation-navigation-state")']);
@@ -152,7 +157,7 @@ assert.ok(files.layout.includes('board.addEventListener("wheel"'), "VCF playback
 assert.ok(files.layout.includes("window.VCFOverlayPlayback.step(delta)"), "single VCF must use native SVG playback");
 assert.ok(files.html.includes("window.VCFOverlayPlayback = {"), "SVG renderer must own current route and step position");
 assert.ok(files.html.includes("rapfi/rapfi-workbench-header.js?v=20261218-export-dialog")
-  && files.html.includes("rapfi/vcf-record-tools.js?v=20261223-strip"),
+  && files.html.includes("rapfi/vcf-record-tools.js?v=20261227-toolbar"),
   "editor updates must invalidate cached scripts");
 has("html", ["function clearVCFAnalysisState()", 'if (event.detail?.source === "5db-import") {', 'lastParam = null;\n    clearVCFAnalysisState();']);
 has("header", ['node.text.startsWith("@BTXT@")', 'node.text = separator < 0 ? "" : node.text.slice(separator + 1);']);

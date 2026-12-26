@@ -10,10 +10,6 @@
   const recordCommentInput = document.getElementById("vcf-record-comment-input");
   const recordCommentMeta = document.getElementById("vcf-record-comment-meta");
   const calculationNavigation = document.getElementById("vcf-calculation-navigation");
-  const prevStepButton = document.getElementById("btn-vcf-step-prev");
-  const nextStepButton = document.getElementById("btn-vcf-step-next");
-  const previousBranchButton = document.getElementById("btn-vcf-branch-prev");
-  const nextBranchButton = document.getElementById("btn-vcf-branch-next");
   const calcPrevGroupButton = document.getElementById("btn-vcf-calc-group-prev");
   const calcNextGroupButton = document.getElementById("btn-vcf-calc-group-next");
   const calcPrevStepButton = document.getElementById("btn-vcf-calc-step-prev");
@@ -266,24 +262,6 @@
     });
   }
 
-  prevStepButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateStep?.(-1)) return;
-    if (typeof setStatus === "function") setStatus("目前已是棋譜起點");
-  });
-  nextStepButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateStep?.(1)) return;
-    if (typeof setStatus === "function") setStatus("目前沒有下一手");
-  });
-
-  previousBranchButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateBranch?.(-1)) return;
-    if (typeof setStatus === "function") setStatus("已停在棋譜起點");
-  });
-  nextBranchButton.addEventListener("click", () => {
-    if (window.VCFWorkbenchRecord?.navigateBranch?.(1)) return;
-    if (typeof setStatus === "function") setStatus("已停在棋譜末端");
-  });
-
   calcPrevGroupButton.addEventListener("click", () => switchCalculationGroup(calculationDisplay.groupIndex - 1));
   calcNextGroupButton.addEventListener("click", () => switchCalculationGroup(calculationDisplay.groupIndex + 1));
   calcGroupSelect.addEventListener("change", () => switchCalculationGroup(Number(calcGroupSelect.value)));
@@ -339,13 +317,14 @@
   const view = document.documentElement.dataset;
   const tabs = Array.from(document.querySelectorAll(".vcf-tab"));
   function activate(key) {
+    if (!tabs.some(tab => tab.dataset.tab === key)) key = "calculation";
     view.vcfTab = key;
     for (const tab of tabs) {
       const selected = tab.dataset.tab === key;
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    try { localStorage.setItem("vcf_workspace_tab", key); } catch (_) {}
+    try { localStorage.setItem(view.vcfCompact === "1" ? "vcf_workspace_tab_5db" : "vcf_workspace_tab", key); } catch (_) {}
     window.dispatchEvent(new CustomEvent("vcf-workbench-tab-changed", { detail: { tab: key } }));
   }
   for (const tab of tabs) {

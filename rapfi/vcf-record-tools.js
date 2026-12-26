@@ -58,9 +58,6 @@
     }
   }
 
-  const prevStepButton = document.getElementById("btn-vcf-step-prev");
-  const nextStepButton = document.getElementById("btn-vcf-step-next");
-  const copyRecordButton = document.getElementById("btn-record-copy");
   const photoButton = document.getElementById("btn-record-photo");
   const editButton = document.getElementById("btn-record-edit");
   const markerButton = document.getElementById("btn-record-marker");
@@ -256,45 +253,6 @@
     }
   }
 
-  function formatRecordMoveCoordinate(move) {
-    const index = Number(move?.index ?? move?.move ?? move);
-    if (!Number.isInteger(index) || index < 0 || index >= BOARD_CELLS) return "";
-    const col = index % BOARD_SIZE;
-    const row = Math.floor(index / BOARD_SIZE);
-    return `${String.fromCharCode(97 + col)}${BOARD_SIZE - row}`;
-  }
-
-  function currentRecordCoordinateText() {
-    const snapshot = global.VCFWorkbenchRecord?.snapshot?.();
-    const history = Array.isArray(snapshot?.history) ? snapshot.history : [];
-    const basePly = Math.max(0, Math.min(history.length, Number(snapshot?.basePly || 0)));
-    const coordinates = history.slice(basePly).map(formatRecordMoveCoordinate).filter(Boolean);
-    return { text: coordinates.join(""), pointCount: coordinates.length };
-  }
-
-  async function copyTextToClipboard(text) {
-    if (global.navigator?.clipboard?.writeText) {
-      await global.navigator.clipboard.writeText(text);
-      return;
-    }
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.left = "-9999px";
-    textarea.style.top = "0";
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    let copied = false;
-    try {
-      copied = typeof document.execCommand === "function" && document.execCommand("copy");
-    } finally {
-      textarea.remove();
-    }
-    if (!copied) throw new Error("瀏覽器不允許寫入剪貼簿");
-  }
-
   function renderHandNumbers() {
     handLayer.replaceChildren();
     if (!state.showNumbers) return;
@@ -336,7 +294,6 @@
       state.editMode = true;
       state.markerMode = false;
     }
-    copyRecordButton.disabled = !workspace.mode || puzzleSetup;
     editButton.classList.toggle("is-active", state.editMode);
     editButton.disabled = !workspace.mode || puzzleSetup;
     markerButton.classList.toggle("is-active", state.markerMode);
@@ -495,7 +452,7 @@
     if (!state.editMode) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      nextStepButton?.click();
+      if (!global.VCFWorkbenchRecord?.navigateStep?.(1)) status("目前沒有下一手");
       return;
     }
     if (state.markerMode) {
@@ -531,7 +488,7 @@
       placeByMouse(point.index, 2);
       return;
     }
-    prevStepButton?.click();
+    if (!global.VCFWorkbenchRecord?.navigateStep?.(-1)) status("目前已是棋譜起點");
   }
 
   // Mouse right-click is handled once on pointerdown. contextmenu only suppresses
@@ -571,21 +528,6 @@
     syncUI();
     refreshMarkerTools();
     status(state.markerMode ? "標記模式：選類型與顏色後點棋盤，右鍵可刪除" : "已離開標記模式");
-  });
-
-  copyRecordButton.addEventListener("click", async () => {
-    const { text, pointCount } = currentRecordCoordinateText();
-    if (!text) {
-      status("目前盤面沒有可複製的棋譜手順");
-      return;
-    }
-    try {
-      await copyTextToClipboard(text);
-      status(`已複製目前棋譜（${pointCount} 手）`);
-    } catch (error) {
-      console.error("複製棋譜失敗", error);
-      status(`複製棋譜失敗：${error?.message || error}`);
-    }
   });
 
   deleteBranchButton.addEventListener("click", () => {

@@ -1034,8 +1034,10 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
 (function restoreWorkbenchPresentation() {
   try {
     const view = document.documentElement.dataset;
-    const tab = localStorage.getItem("vcf_workspace_tab");
-    view.vcfTab = ["calculation", "generator", "import", "benchmark"].includes(tab) ? tab : "calculation";
+    const compact = view.vcfCompact === "1";
+    const tab = localStorage.getItem(compact ? "vcf_workspace_tab_5db" : "vcf_workspace_tab");
+    const availableTabs = compact ? ["calculation", "import"] : ["calculation", "generator", "import", "benchmark"];
+    view.vcfTab = availableTabs.includes(tab) ? tab : "calculation";
     for (const kind of ["calculation", "multi"]) {
       view[kind === "calculation" ? "vcfCalculationSettings" : "vcfMultiSettings"] =
         localStorage.getItem(`vcf_user_setting_v1:vcf-tab-panel-calculation:id:vcf-show-${kind}-settings`)
@@ -1247,11 +1249,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
       </div>
       <section id="vcf-record-navigation" class="vcf-record-navigation">
         <div id="vcf-record-navigation-actions" class="vcf-record-navigation-actions">
-          <button id="btn-vcf-step-prev" type="button" class="vcf-record-icon-button" title="前一手" aria-label="前一手"><img src="rapfi/record-svg/arrow_left.svg" alt="" draggable="false" width="28" height="28"></button>
-<button id="btn-vcf-step-next" type="button" class="vcf-record-icon-button" title="次一手" aria-label="次一手"><img src="rapfi/record-svg/arrow_right.svg" alt="" draggable="false" width="28" height="28"></button>
-<button id="btn-vcf-branch-prev" type="button" class="vcf-record-icon-button" title="前一個分支或起始點" aria-label="前一個分支或起始點"><img src="rapfi/record-svg/double_arrow_left.svg" alt="" draggable="false" width="28" height="28"></button>
-<button id="btn-vcf-branch-next" type="button" class="vcf-record-icon-button" title="次一個分支或末端" aria-label="次一個分支或末端"><img src="rapfi/record-svg/double_arrow_right.svg" alt="" draggable="false" width="28" height="28"></button>
-<button id="btn-record-copy" type="button" class="vcf-record-icon-button" title="複製目前棋譜" aria-label="複製目前棋譜" disabled><img src="rapfi/record-svg/copy.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-record-photo" type="button" class="vcf-record-icon-button" title="截圖" aria-label="截圖"><img src="rapfi/record-svg/photo.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-record-edit" type="button" class="vcf-record-icon-button" title="編輯模式" aria-label="編輯模式" disabled><img src="rapfi/record-svg/edit.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-record-marker" type="button" class="vcf-record-icon-button" title="標記模式" aria-label="標記模式" disabled><img src="rapfi/record-svg/font.svg" alt="" draggable="false" width="28" height="28"></button>
@@ -4817,12 +4814,12 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
 <script src="rapfi/vcf-legacy-record-formats.js?v=20261217-db-branch-color"></script>
-<script src="makevcf-layout.js?v=20261217-db-label-byte"></script>
+<script src="makevcf-layout.js?v=20261227-toolbar"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261226-k5-j8"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
-<script src="rapfi/vcf-record-tools.js?v=20261223-strip"></script>
+<script src="rapfi/vcf-record-tools.js?v=20261227-toolbar"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
 <!-- 根工作台不啟動舊的優化搜尋覆寫 -->
@@ -4916,7 +4913,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
       drag = null;
       reset = true;
       tools.hidden = !active;
-      for (const node of document.querySelectorAll("#board-svg,#vcf-record-navigation,#vcf-record-title,#vcf-record-comment-input")) {
+      for (const node of document.querySelectorAll("#board-svg,#vcf-record-navigation-actions > :not(#btn-record-photo),#vcf-record-navigation > :not(#vcf-record-navigation-actions),#vcf-record-title,#vcf-record-comment-input")) {
         node.toggleAttribute("inert", active);
       }
     }
@@ -5022,7 +5019,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
       }
       return;
     }
-    document.getElementById(direction < 0 ? "btn-vcf-step-prev" : "btn-vcf-step-next").click();
+    record.navigateStep(direction);
   }
   back.onclick = () => step(-1);
   forward.onclick = () => step(1);

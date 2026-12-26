@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory() as raw_temp:
     temp = Path(raw_temp)
     site = temp / "site"
     site.mkdir()
-    (site / "index.html").write_text("<!doctype html><body>VCF</body>", encoding="utf-8")
+    compact = temp / "compact"
+    (site / "index.html").write_bytes((ROOT / "index.html").read_bytes())
 
     subprocess.run(
         [
@@ -22,6 +23,8 @@ with tempfile.TemporaryDirectory() as raw_temp:
             str(ROOT / "tools" / "prepare-server-site.py"),
             "--site",
             str(site),
+            "--compact-site",
+            str(compact),
             "--api-url",
             "/Sched/api/index.php",
             "--revision",
@@ -40,6 +43,21 @@ with tempfile.TemporaryDirectory() as raw_temp:
             raise AssertionError(f"server site missing {token}")
     if "accounts.google.com/gsi/client" in html:
         raise AssertionError("BD1 must use the existing Sched login page")
+
+    compact_html = (compact / "index.html").read_text(encoding="utf-8")
+    assert 'data-vcf-compact="1"' in compact_html
+    assert 'data-vcf-compact="1"' not in html
+    assert 'vcf_workspace_tab_5db' in compact_html
+    assert '<base href="/BD1/">' in compact_html
+    assert '<base href="/BD1/">' not in html
+    for tab in ("calculation", "import"):
+        assert f'id="vcf-tab-{tab}"' in compact_html
+    for tab in ("generator", "benchmark"):
+        assert f'id="vcf-tab-{tab}"' in html and f'id="vcf-tab-{tab}"' not in compact_html
+    assert '<div hidden>\n    <a class="bb-lab-link" href="rapfi/lab.html">' in compact_html
+    assert 'id="bb-export-file"' in compact_html and 'id="bb-import-record"' in compact_html
+    for token in ('id="btn-record-photo"', 'id="vcf-record-settings-panel"', 'rapfi/vcf-5db-cloud.js?v=abc123'):
+        assert token in compact_html and token in html
 
     deployment = json.loads((site / "deployment.json").read_text(encoding="utf-8"))
     if deployment["revision"] != "abc123" or deployment["target"] != "BD1":
