@@ -131,7 +131,7 @@
     if (!d) return;
     const format = value => Math.round(Number(value) || 0).toLocaleString("zh-TW");
     const percentage = (n, total) => total ? (n / total * 100).toFixed(2) + "%" : "0%";
-    const rootLabel = idx => String.fromCharCode(65 + idx % 15) + String(Math.floor(idx / 15) + 1) + "（左上起算）";
+    const rootLabel = idx => String.fromCharCode(65 + idx % 15) + String(15 - Math.floor(idx / 15));
     const totalRoot = d.rootNodes.reduce((sum, item) => sum + item.nodes, 0);
     const lines = [
       "單組 VCF 搜尋診斷（原始座標，不旋轉棋盤）",
@@ -192,7 +192,7 @@
     if (!session || session.token !== event.detail?.token) return;
     session.paused = true;
     if (session.fingerprint !== singleFingerprint(window._getArr())) {
-      discardPausedSearch("盤面或設定已變更，搜尋進度已清除");
+      discardPausedSearch();
       setBusy(false);
       return;
     }
@@ -225,7 +225,7 @@
   for (const name of ["vcf-board-changed", "vcf-rule-changed"])
     window.addEventListener(name, () => {
       if (singleSession?.paused && singleSession.fingerprint !== singleFingerprint(window._getArr()))
-        discardPausedSearch("盤面或設定已變更，搜尋進度已清除");
+        discardPausedSearch(name === "vcf-board-changed" ? "" : "盤面或設定已變更，搜尋進度已清除");
     });
   for (const input of [simplifyCheck, distanceCheck, ttSizeSelect,
       ...document.querySelectorAll('input[name="rules"], input[name="acolor"]')])

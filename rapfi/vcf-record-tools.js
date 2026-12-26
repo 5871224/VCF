@@ -50,14 +50,6 @@
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...state, version: SETTINGS_VERSION })); } catch (_) {}
   }
 
-  function status(message) {
-    if (typeof global.setStatus === "function") global.setStatus(message);
-    else {
-      const node = document.getElementById("status");
-      if (node) node.textContent = message;
-    }
-  }
-
   const photoButton = document.getElementById("btn-record-photo");
   const editButton = document.getElementById("btn-record-edit");
   const markerButton = document.getElementById("btn-record-marker");
@@ -368,7 +360,7 @@
     const x = index % BOARD_SIZE;
     const y = Math.floor(index / BOARD_SIZE);
     if (selectedTool === "erase") {
-      if (!annotation.eraseAt(x, y)) status("此交點沒有可刪除的標記");
+      annotation.eraseAt(x, y);
       return;
     }
     if (selectedTool === "line") {
@@ -378,7 +370,7 @@
         return;
       }
       if (pendingStart.x === x && pendingStart.y === y) {
-        status("起點和終點不能相同");
+
         return;
       }
       annotation.setMark({ type: arrowCheckbox.checked ? "arrow" : "line", x: pendingStart.x, y: pendingStart.y, tx: x, ty: y, color: selectedColor });
@@ -394,9 +386,9 @@
     }
     const characters = Array.from(markerInput.value);
     mark.text = characters[0] || "";
-    if (!mark.text) { status("請先輸入要標記的文字"); return; }
+    if (!mark.text) return;
     if (annotation.appendText(mark)) markerInput.value = characters.slice(1).join("");
-    else status("文字標記無法新增，請確認內容或長度");
+
   }
   function removeMarker(index) {
     if (pendingStart) {
@@ -417,20 +409,17 @@
     if (index < 0 || index >= BOARD_CELLS) return;
     const record = global.VCFWorkbenchRecord;
     if (!record?.isActive?.()) {
-      status("5DB 棋盤初始化中，請稍候");
+
       return;
     }
     const workspace = record.workspace() || {};
     const occupied = Number(record.currentBoard()[index]) !== 0;
     const setup = workspace.mode === "puzzle" && workspace.puzzlePhase === "setup";
     if (occupied && workspace.mode === "record") return;
-    const updated = setup
-      ? record.placePuzzleSetupStone(index, occupied ? 0 : color)
-      : occupied
-        ? record.removeStoneAt(index)
-        : record.playAt(index, "manual", color);
-    if (!updated) status("目前棋盤狀態無法修改，請確認棋譜與編輯模式");
-    else if (occupied && !setup) status("已清除此手及其後續分支（其他分支保留）");
+    if (setup) record.placePuzzleSetupStone(index, occupied ? 0 : color);
+    else if (occupied) record.removeStoneAt(index);
+    else record.playAt(index, "manual", color);
+
   }
 
   board.addEventListener("click", event => {
@@ -440,7 +429,7 @@
     if (!workspace.mode) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      status("請先選擇打譜或題目");
+
       return;
     }
     if (workspace.mode === "puzzle" && workspace.puzzlePhase === "setup") {
@@ -452,7 +441,7 @@
     if (!state.editMode) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (!global.VCFWorkbenchRecord?.navigateStep?.(1)) status("目前沒有下一手");
+      global.VCFWorkbenchRecord?.navigateStep?.(1);
       return;
     }
     if (state.markerMode) {
@@ -473,7 +462,7 @@
   function handleSecondaryBoardAction(point) {
     const workspace = global.VCFWorkbenchRecord?.workspace?.() || {};
     if (!workspace.mode) {
-      status("請先選擇打譜或題目");
+
       return;
     }
     if (workspace.mode === "puzzle" && workspace.puzzlePhase === "setup") {
@@ -488,7 +477,7 @@
       placeByMouse(point.index, 2);
       return;
     }
-    if (!global.VCFWorkbenchRecord?.navigateStep?.(-1)) status("目前已是棋譜起點");
+    global.VCFWorkbenchRecord?.navigateStep?.(-1);
   }
 
   // Mouse right-click is handled once on pointerdown. contextmenu only suppresses
@@ -512,12 +501,7 @@
     if (!state.editMode) { state.markerMode = false; pendingStart = null; }
     persistSettings();
     syncUI();
-    const workspace = global.VCFWorkbenchRecord?.workspace?.() || {};
-    const puzzleAnswer = workspace.mode === "puzzle" && workspace.puzzlePhase !== "setup";
-    status(state.editMode
-      ? (puzzleAnswer ? "解答編輯：左鍵依手順黑白交替、右鍵白子、再點已有手順棋子清除"
-        : workspace.mode === "record" ? "打譜模式：左鍵黑白交替，右鍵回上一步。" : "擺題模式：左鍵黑子、右鍵白子、再點已有棋子清除")
-      : "瀏覽模式：左鍵次一手，右鍵前一手");
+
   });
 
   markerButton.addEventListener("click", () => {
@@ -527,19 +511,12 @@
     persistSettings();
     syncUI();
     refreshMarkerTools();
-    status(state.markerMode ? "標記模式：選類型與顏色後點棋盤，右鍵可刪除" : "已離開標記模式");
+
   });
 
   deleteBranchButton.addEventListener("click", () => {
-    if (!state.editMode) {
-      status("請先開啟編輯模式");
-      return;
-    }
-    if (!deleteCurrentAndFollowing()) {
-      status("目前已在棋譜起始點，沒有可刪除的棋子");
-      return;
-    }
-    status("已刪除目前棋子及其後續分支");
+    if (state.editMode) deleteCurrentAndFollowing();
+
   });
 
   numbersButton.addEventListener("click", () => {
@@ -574,11 +551,11 @@
   });
 
   flipButton.addEventListener("click", () => {
-    if (transformRecord(4)) status("棋譜已左右鏡像");
+    transformRecord(4);
   });
 
   rotateButton.addEventListener("click", () => {
-    if (transformRecord(1)) status("棋譜已順時針旋轉 90 度");
+    transformRecord(1);
   });
 
   forbiddenButton.addEventListener("click", () => {
@@ -691,10 +668,10 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(pngUrl), 0);
-      status("棋盤截圖已建立");
+
     } catch (error) {
       console.error("棋盤截圖失敗", error);
-      status(`截圖失敗：${error?.message || error}`);
+
     } finally {
       URL.revokeObjectURL(url);
     }

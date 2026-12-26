@@ -126,7 +126,7 @@
     calcNextStepButton.disabled = !hasResult || calculationDisplay.ply >= route.length;
   }
 
-  function renderCalculationDisplay({ updateStatus = true } = {}) {
+  function renderCalculationDisplay() {
     const route = currentCalculationRoute();
     if (!route.length) {
       window._clearVCF?.();
@@ -140,10 +140,7 @@
     window._showVCF?.(route.slice(0, ply), calculationDisplay.color);
     renderCalculationNextMoveMarkers(ply < route.length ? [route[ply]] : []);
     syncCalculationNavigation();
-    if (updateStatus && typeof setStatus === "function") {
-      const color = calculationDisplay.color === WHITE ? "白" : "黑";
-      setStatus(`展示計算：${color}方第 ${calculationDisplay.groupIndex + 1}/${calculationDisplay.groups.length} 組，第 ${ply}/${route.length} 手`);
-    }
+
     return true;
   }
 
@@ -280,15 +277,15 @@
     }
     if (!window.VCFOverlayPlayback?.hasRoute?.()) return;
     event.preventDefault();
-    const position = window.VCFOverlayPlayback.step(delta);
-    if (position && typeof setStatus === "function") {
-      setStatus(`VCF 路線展示：第 ${position.ply}/${position.total} 手`);
-    }
+    window.VCFOverlayPlayback.step(delta);
+
+
+
   }, { passive: false });
   window.addEventListener("vcf-result-changed", event => {
     if (event.detail?.hasResult && event.detail?.groupCount > 0 && captureCalculationResult()) {
       // 搜尋完成後只同步展示面板；保留搜尋本身的耗時、節點與速度完成提示。
-      renderCalculationDisplay({ updateStatus: false });
+      renderCalculationDisplay();
     } else {
       resetCalculationDisplay({ clearOverlay: false });
     }
