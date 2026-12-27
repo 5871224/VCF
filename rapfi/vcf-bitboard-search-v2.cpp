@@ -26,26 +26,21 @@
 #include "vcf-bitboard-search-distance-v1.inc"
 
 namespace {
-// Keep the scan board full for foul checks and immediate 4/5 labels. Each
-// placed position enters the same attacker-only runners as a single query.
-uint16_t scanSinglePoint(const uint8_t *board, int attacker, int rule, bool simplify,
-                         int maxDepth, uint32_t maxNodes, bool distance, SearchContext &total)
+// Failed probes fall through to runMode on the incremental scan position.
+uint16_t probeAddPoint(Position &position, const uint8_t *board, int attacker, int rule, bool simplify,
+                       int maxDepth, uint32_t maxNodes, SearchContext &total)
 {
     std::array<uint8_t, MAX_ROUTE_PLY> moves;
     uint16_t length = 0;
     SearchStats stats {};
-    for (int phase = distance ? 0 : 3; phase <= 3; ++phase) {
-        const int found = phase < 3
-            ? vcfBbFindDistanceV1(board, attacker, rule, simplify, phase, maxDepth,
-                                  maxNodes, moves.data(), &length, MAX_ROUTE_PLY, &stats)
-            : findModeImpl(board, attacker, rule, MODE_SINGLE, simplify, 1, maxDepth,
-                           maxNodes, moves.data(), &length, MAX_ROUTE_PLY, &stats);
+    for (int phase = 0; phase < 3; ++phase) {
+        const int found = runDistanceProbe(position, false, board, attacker, rule, simplify, phase, maxDepth,
+                                              maxNodes, moves.data(), &length, MAX_ROUTE_PLY, &stats);
         total.nodes = uint32_t(std::min<uint64_t>(UINT32_MAX, uint64_t(total.nodes) + stats.nodes));
         total.maxPlySeen = std::max(total.maxPlySeen, int(stats.maxPly));
-        // A failed distance probe never proves the point has no solution.
-        if (found > 0 || phase == 3) {
+        if (found > 0) {
             total.aborted |= stats.aborted != 0;
-            return found > 0 ? length : 0;
+            return length;
         }
     }
     return 0;

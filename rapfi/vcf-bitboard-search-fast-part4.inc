@@ -111,8 +111,8 @@ int findModeImpl(const uint8_t *board,
     return written;
 }
 
-uint16_t scanSinglePoint(const uint8_t *board, int attacker, int rule, bool simplify,
-                         int maxDepth, uint32_t maxNodes, bool distance, SearchContext &total);
+uint16_t probeAddPoint(Position &position, const uint8_t *board, int attacker, int rule, bool simplify,
+                         int maxDepth, uint32_t maxNodes, SearchContext &total);
 
 int scanPointsImpl(const uint8_t *board,
                    int attacker,
@@ -141,7 +141,7 @@ int scanPointsImpl(const uint8_t *board,
     }
 
     Position original;
-    original.load(board);
+    original.load(board, mode == MODE_SINGLE ? attacker : EMPTY);
     std::vector<int> scan;
     if (indices && indexCount > 0) {
         scan.reserve(indexCount);
@@ -169,10 +169,11 @@ int scanPointsImpl(const uint8_t *board,
             else if (after.count)
                 label = 4;
         }
-        if (!label && mode == MODE_SINGLE) {
-            label = scanSinglePoint(initialBoard.data(), attacker, rule, simplify != 0,
-                                    maxDepth, maxNodes, distance, total);
-        } else if (!label) {
+        if (!label && mode == MODE_SINGLE && distance) {
+            label = probeAddPoint(original, initialBoard.data(), attacker, rule, simplify != 0,
+                                    maxDepth, maxNodes, total);
+        }
+        if (!label) {
             SearchContext local;
             int rootCandidates = 0;
             const auto routes = runMode(original, initialBoard.data(), attacker, rule, mode,
