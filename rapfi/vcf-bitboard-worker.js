@@ -841,6 +841,8 @@ function getLevelPoints(param) {
   const simplify = mode !== 0 || Boolean(param.simplify);
   const pruning = pruningModeValue(param.pruning);
   let count;
+  if (mode === 0 && param.scanTT != null && api.setSingleTTExponent?.(param.scanTT) !== 1)
+    throw new RangeError("補子搜尋同型表容量無效");
   if (api.scanModeV3) {
     count = api.scanModeV3(
       ptr.board,
@@ -849,7 +851,7 @@ function getLevelPoints(param) {
       normalizeRules(param.rules ?? currentRules),
       mode,
       simplify ? 1 : 0,
-      pruning,
+      mode === 0 && param.distanceLimited === true ? 2 : pruning,
       indices.length ? ptr.indices : 0,
       indices.length,
       maxDepth,

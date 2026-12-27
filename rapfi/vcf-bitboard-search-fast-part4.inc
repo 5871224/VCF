@@ -111,6 +111,9 @@ int findModeImpl(const uint8_t *board,
     return written;
 }
 
+uint16_t scanSinglePoint(const uint8_t *board, int attacker, int rule, bool simplify,
+                         int maxDepth, uint32_t maxNodes, bool distance, SearchContext &total);
+
 int scanPointsImpl(const uint8_t *board,
                    int attacker,
                    int placeColor,
@@ -124,7 +127,8 @@ int scanPointsImpl(const uint8_t *board,
                    uint16_t *outIndices,
                    uint16_t *outLabels,
                    int maxResults,
-                   SearchStats *stats)
+                   SearchStats *stats,
+                   bool distance = false)
 {
     const double start = legacyNowMs();
     SearchContext total;
@@ -165,7 +169,10 @@ int scanPointsImpl(const uint8_t *board,
             else if (after.count)
                 label = 4;
         }
-        if (!label) {
+        if (!label && mode == MODE_SINGLE) {
+            label = scanSinglePoint(initialBoard.data(), attacker, rule, simplify != 0,
+                                    maxDepth, maxNodes, distance, total);
+        } else if (!label) {
             SearchContext local;
             int rootCandidates = 0;
             const auto routes = runMode(original, initialBoard.data(), attacker, rule, mode,

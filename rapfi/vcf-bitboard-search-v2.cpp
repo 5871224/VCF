@@ -25,6 +25,33 @@
 // 選用的距離限制快速探索；原有 runAtDepth / SearchRunner 不改動。
 #include "vcf-bitboard-search-distance-v1.inc"
 
+namespace {
+// Keep the scan board full for foul checks and immediate 4/5 labels. Each
+// placed position enters the same attacker-only runners as a single query.
+uint16_t scanSinglePoint(const uint8_t *board, int attacker, int rule, bool simplify,
+                         int maxDepth, uint32_t maxNodes, bool distance, SearchContext &total)
+{
+    std::array<uint8_t, MAX_ROUTE_PLY> moves;
+    uint16_t length = 0;
+    SearchStats stats {};
+    for (int phase = distance ? 0 : 3; phase <= 3; ++phase) {
+        const int found = phase < 3
+            ? vcfBbFindDistanceV1(board, attacker, rule, simplify, phase, maxDepth,
+                                  maxNodes, moves.data(), &length, MAX_ROUTE_PLY, &stats)
+            : findModeImpl(board, attacker, rule, MODE_SINGLE, simplify, 1, maxDepth,
+                           maxNodes, moves.data(), &length, MAX_ROUTE_PLY, &stats);
+        total.nodes = uint32_t(std::min<uint64_t>(UINT32_MAX, uint64_t(total.nodes) + stats.nodes));
+        total.maxPlySeen = std::max(total.maxPlySeen, int(stats.maxPly));
+        // A failed distance probe never proves the point has no solution.
+        if (found > 0 || phase == 3) {
+            total.aborted |= stats.aborted != 0;
+            return found > 0 ? length : 0;
+        }
+    }
+    return 0;
+}
+} // namespace
+
 // 共用完整候選流程驗證四方向加權與原盤不變。雙方向連接應優先於單方向連接；
 // 同方向重疊視窗只能取最佳一段，不能多次累加。
 static int candidateDirectionScoreSelfTest()
@@ -261,6 +288,11 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbScanPointsModeV3(const uint8_t *
                                                                      SearchStats *stats)
 {
     const uint32_t maxNodes = configureMultiLimitsV4(encodedLimits);
+    // In single scans only, pruning=2 requests three distance probes before full DFS.
+    if (mode == MODE_SINGLE && pruning == 2)
+        return scanPointsImpl(board, attacker, placeColor, rule, mode, simplify, indices,
+                              indexCount, maxDepth, maxNodes, outIndices, outLabels,
+                              maxResults, stats, true);
     return vcfBbScanPointsModeV3MultiInternal(board, attacker, placeColor, rule, mode,
                                                simplify, pruning, indices, indexCount,
                                                maxDepth, maxNodes, outIndices, outLabels,
@@ -335,6 +367,36 @@ static int singleForcedReplySelfTest()
             }
         }
     }
+    return 0;
+}
+
+static int addPointSingleSelfTest()
+{
+    for (int rule : {FREESTYLE, STANDARD, RENJU})
+        for (int attacker : {BLACK, WHITE})
+            for (int place : {BLACK, WHITE})
+                for (int distance : {0, 2}) {
+                    std::array<uint8_t, BOARD_CELLS> board {};
+                    const uint16_t idx = 0;
+                    for (int n : {0, 3}) {
+                        for (int x = 0; x < n; ++x) board[CENTER - x] = attacker;
+                        const auto before = board;
+                        uint16_t out = 999, length = 0, expectedLength = 0;
+                        SearchStats scan {}, direct {};
+                        int found = vcfBbScanPointsModeV3(board.data(), attacker, place, rule,
+                            MODE_SINGLE, 0, distance, &idx, 1, 15, 100000, &out, &length, 1, &scan);
+                        if (board != before || scan.aborted) return 1;
+                        auto placed = board;
+                        placed[idx] = place;
+                        std::array<uint8_t, MAX_ROUTE_PLY> route {};
+                        int expected = findModeImpl(placed.data(), attacker, rule, MODE_SINGLE, 0,
+                            1, 15, 100000, route.data(), &expectedLength, MAX_ROUTE_PLY, &direct);
+                        if (found != expected || found != (n != 0) ||
+                            (found && (out != idx || length != expectedLength))) return 2;
+                        if ((!distance && scan.nodes != direct.nodes) ||
+                            (distance && !found && scan.nodes != 4 * direct.nodes)) return 3;
+                    }
+                }
     return 0;
 }
 
@@ -714,6 +776,7 @@ static int matrixScopeSelfTest()
 
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
+    if (int rc = addPointSingleSelfTest()) return 740 + rc;
     if (int rc = pairTransitionSelfTest()) return 730 + rc;
     if (int rc = singleForcedReplySelfTest()) return 720 + rc;
     if(lastMoveFourDirectionSelfTest()) return 701;

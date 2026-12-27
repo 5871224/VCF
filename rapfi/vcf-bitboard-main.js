@@ -404,6 +404,13 @@
       const sourceIndices = Array.isArray(normalized.indices)
         ? normalized.indices.filter(idx => arr[idx] === 0)
         : Array.from({ length: 225 }, (_, idx) => idx).filter(idx => arr[idx] === 0);
+      // Each scan Worker owns an independent J8 table. Split the selected
+      // budget across the persistent pool, even when only some workers run.
+      const share = ([256, 512, 1024].includes(normalized.scanBudgetMiB)
+        ? normalized.scanBudgetMiB : 256) / pool.length;
+      // Four entries per 48-byte bucket plus four 8-byte secondary keys.
+      const scanTT = [1024, 512, 256].find(size => size <= share)
+        ?? Math.min(23, Math.floor(Math.log2(share * 1048576 / 20)));
       const chunks = Array.from({ length: pool.length }, () => []);
       sourceIndices.forEach((idx, i) => chunks[i % chunks.length].push(idx));
       const results = await Promise.all(pool.map((worker, i) => {
@@ -412,6 +419,7 @@
           ...normalized,
           arr,
           indices: chunks[i],
+          scanTT,
           rules: this.rules,
         });
       }));
