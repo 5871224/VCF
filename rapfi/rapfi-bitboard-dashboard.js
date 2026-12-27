@@ -85,7 +85,11 @@
       };
     }
     if (cmd === "getLevelPoints") {
-      return { pruning: param.pruning || selectedPruning() };
+      return {
+        pruning: param.pruning || selectedPruning(),
+        distanceLimited: param.distanceLimited ?? distanceCheck.checked,
+        scanBudgetMiB: selectedSingleTtExponent(),
+      };
     }
     return null;
   }, 50);

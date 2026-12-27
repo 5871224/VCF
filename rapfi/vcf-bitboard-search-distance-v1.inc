@@ -121,7 +121,7 @@ struct DistanceSearchRunnerV1 {
 
 // Exact same ABI result format as legacy single mode, with one extra 'phase'
 // input. The caller decides budgets and the exhaustive fallback policy.
-extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
+static int runDistanceProbe(Position &position, bool initialize,
     const uint8_t *board, int attacker, int rule, int simplify, int phase,
     int maxDepth, uint32_t maxNodes, uint8_t *outMoves,
     uint16_t *outLengths, int maxMovesPerRoute, SearchStats *stats)
@@ -141,8 +141,7 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
 
     ctx.maxDepth = std::clamp(maxDepth, 1, MAX_ROUTE_PLY);
     ctx.maxNodes = std::max<uint32_t>(1, maxNodes);
-    Position position;
-    position.load(board,attacker);
+    if (initialize) position.load(board, attacker);
     DistanceSearchRunnerV1 runner;
     runner.initialBoard = board;
     runner.attacker = attacker;
@@ -179,4 +178,14 @@ extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
     }
     writeStats(stats, ctx, start, written, candidateCount);
     return written;
+}
+
+extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbFindDistanceV1(
+    const uint8_t *board, int attacker, int rule, int simplify, int phase,
+    int maxDepth, uint32_t maxNodes, uint8_t *outMoves,
+    uint16_t *outLengths, int maxMovesPerRoute, SearchStats *stats)
+{
+    Position position;
+    return runDistanceProbe(position, true, board, attacker, rule, simplify, phase, maxDepth,
+                            maxNodes, outMoves, outLengths, maxMovesPerRoute, stats);
 }

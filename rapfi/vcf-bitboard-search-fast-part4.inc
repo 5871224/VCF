@@ -111,6 +111,9 @@ int findModeImpl(const uint8_t *board,
     return written;
 }
 
+uint16_t probeAddPoint(Position &position, const uint8_t *board, int attacker, int rule, bool simplify,
+                         int maxDepth, uint32_t maxNodes, SearchContext &total);
+
 int scanPointsImpl(const uint8_t *board,
                    int attacker,
                    int placeColor,
@@ -124,7 +127,8 @@ int scanPointsImpl(const uint8_t *board,
                    uint16_t *outIndices,
                    uint16_t *outLabels,
                    int maxResults,
-                   SearchStats *stats)
+                   SearchStats *stats,
+                   bool distance = false)
 {
     const double start = legacyNowMs();
     SearchContext total;
@@ -137,7 +141,7 @@ int scanPointsImpl(const uint8_t *board,
     }
 
     Position original;
-    original.load(board);
+    original.load(board, mode == MODE_SINGLE ? attacker : EMPTY);
     std::vector<int> scan;
     if (indices && indexCount > 0) {
         scan.reserve(indexCount);
@@ -164,6 +168,10 @@ int scanPointsImpl(const uint8_t *board,
                 label = 5;
             else if (after.count)
                 label = 4;
+        }
+        if (!label && mode == MODE_SINGLE && distance) {
+            label = probeAddPoint(original, initialBoard.data(), attacker, rule, simplify != 0,
+                                    maxDepth, maxNodes, total);
         }
         if (!label) {
             SearchContext local;
