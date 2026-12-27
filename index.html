@@ -2365,10 +2365,14 @@ document.getElementById("btn-level3").addEventListener("click", async () => {
   const cName = color===1 ? "黑" : "白";
   setBusy(true);
   try {
-    const t0 = performance.now();
-    setStatus(`檢查 ${cName} 盤面是否有 VCF...`);
-    const vcfResult = await engine.findVCF({ arr, color, maxVCF: 1, maxDepth: 200, maxNode: 5000000 });
-    if (!vcfResult) return;
+    const threads = Math.max(window.VCFSmp.count(), Math.min(2, navigator.hardwareConcurrency || 1));
+    setStatus(`Lazy SMP（${threads} 執行緒）檢查 ${cName} 盤面是否有 VCF...`);
+    const vcfResult = await window.VCFSmp.manual.search({
+      arr, color, threads, rules: Number(document.getElementById("vcf-rule-select").value),
+      ttExponent: Number(document.getElementById("vcf-single-tt-mib").value),
+      distanceLimited: false, simplify: false, maxDepth: 200, maxNode: 0xffffffff
+    });
+    if (!vcfResult || vcfResult.aborted) return setStatus("VCT 原盤檢查未完成，未進行選點");
     if (vcfResult.winMoves && vcfResult.winMoves[0] && vcfResult.winMoves[0].length) {
       lastVCFMoves = vcfResult.winMoves[0];
       lastVCFColor = color;
@@ -2390,6 +2394,8 @@ document.getElementById("btn-level3").addEventListener("click", async () => {
       const s5 = n5 ? `連五 ${n5} 個，` : "";
       setStatus(`${cName} 活三級別：${s5}四 ${n4} 個，VCF ${nV} 個（${formatPureEngineStats(combinePureEngineStats(vcfResult, data))}）`);
     } else { window._clearAnalysis(); setStatus(`${cName} 無活三級別選點（${formatPureEngineStats(combinePureEngineStats(vcfResult, data))}）`); }
+  } catch (error) {
+    setStatus(error?.name === "AbortError" ? "已停止 VCT 選點" : "VCT 選點失敗：" + error.message);
   } finally {
     setBusy(false);
   }
