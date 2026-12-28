@@ -1,12 +1,16 @@
-# BD1 五子棋工作台｜AI 開發交接手冊
+# 5DB 正式頁與 BD1 測試頁｜AI 開發交接手冊
 
 核對日期 2026-12-28（台灣） · [5871224/VCF](https://github.com/5871224/VCF) · [程式核對基準](https://github.com/5871224/VCF/tree/ada3a983be54cb1b84788aa1cb9cf1ab6983e0be)
 
-[正式工作台](https://www.renju.org.tw/BD1/) · [精簡棋譜介面](https://www.renju.org.tw/5db/) · [線上版本](https://www.renju.org.tw/BD1/deployment.json)
+對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/) · [部署版本](https://www.renju.org.tw/BD1/deployment.json)
 
 ## 1. 接手第一步
 
-讀完本檔，先查 [AGENTS.md](AGENTS.md) 與最新 main、develop、未合併 PR 及正式站 revision。上方基準指核對過的程式碼，線上實際版本須另外確認。用 git diff 檢查此後涉及的模組與文件，保留他人的未合併變更。
+BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放在 BD1，經確認要對外開放後才加入 5DB。兩頁共用來源與資源，每次改動都要確認 5DB 的入口、功能與棋譜操作未受影響。
+
+先查 tools/prepare-server-site.py 的 compact_workbench。5DB 使用 data-vcf-compact="1" 和指向 /BD1/ 的 base。部分控制項留在 DOM 供共用事件使用，新增按鈕、快捷鍵、分頁還原或背景工作不會自動隔離。測試專用功能需同時檢查可見性與初始化條件。修改 HTML 標記後跑 python tests/prepare-server-site.test.py，並分別開啟兩個入口確認。頁面隱藏不提供權限保護。
+
+讀完本檔，先查 [AGENTS.md](AGENTS.md) 與最新 main、develop、未合併 PR 及部署 revision。上方基準指核對過的程式碼，線上實際版本須另外確認。用 git diff 檢查此後涉及的模組與文件，保留他人的未合併變更。
 
 - [規格書.MD](規格書.MD) 是唯一產品規格。介面、搜尋參數、格式與預設行為到這裡查。
 - [檔案用途總覽.MD](檔案用途總覽.MD) 負責載入關係、檔案清單與正式／實驗用途。
@@ -114,7 +118,7 @@ node tests/smp.test.cjs
 1. 先檢查 develop 是否含其他工作。同步 main 後集中提交，在 develop 跑 CI，再開 develop 到 main 的 PR。檢查 workbench-ci.yml、vcf-generator-ci.yml、vcf-native-ci.yml 的觸發條件與實際結果。
 2. 測試通過後一次合併。main push 觸發 .github/workflows/deploy-bd1.yml，即使只改文件也要注意。不可中途取消 FTPS。
 3. tools/prepare-pages-site.py 依 allowlist 組裝靜態資源，tools/prepare-server-site.py 加入伺服器設定、PHP 與精簡入口。不可整個複製原始碼目錄或改寫追蹤檔。檢查 production 的 FTP_SERVER、FTP_USERNAME、FTP_PASSWORD 是否已設定，勿輸出值。
-4. Actions 成功後，以無快取方式取得 /BD1/deployment.json，比對 revision 和 main 合併 SHA。再檢查兩入口、腳本、Wasm、登入與讀檔。只有版本相符才回報上線。
+4. Actions 成功後，以無快取方式取得 /BD1/deployment.json，比對 revision 和 main 合併 SHA。再檢查兩入口、腳本、Wasm、登入與讀檔。另開 /5db/ 確認對外介面，不能只看 BD1 的版本號。
 5. 發布失敗先查第一個錯誤步驟。區分編譯、測試、上傳及遠端驗證。必要時在分支回復有問題的提交，重新走測試與 PR。程式回復不會自動回復資料庫。
 
 ## 11. 最小交付清單

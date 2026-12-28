@@ -2,9 +2,11 @@
 
 15×15 連珠／五子棋 VCF 局面分析與題目產生工具。
 
-唯一正式網站：<https://www.renju.org.tw/BD1/>
+對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/)
 
-根目錄 `index.html` 是唯一工作台來源；正式部署入口為 `/BD1/`。`/rapfi/` 只保存引擎、Worker、介面模組與明確命名的實驗室資源，不提供 `index.html` 入口。專案只維護瀏覽器版，不再包含 Electron、WebView2 或 Native 桌面包裝。
+BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放在 BD1，經確認要對外開放後才加入 5DB。兩頁共用來源與資源，每次改動都要確認 5DB 的入口、功能與棋譜操作未受影響。
+
+根目錄 `index.html` 是唯一工作台來源；`/5db/` 正式頁共用 `/BD1/` 資源。`/rapfi/` 只保存引擎、Worker、介面模組與明確命名的實驗室資源，不提供 `index.html` 入口。專案只維護瀏覽器版，不再包含 Electron、WebView2 或 Native 桌面包裝。
 
 ## 主要功能
 
@@ -21,7 +23,7 @@
 ## 正式架構
 
 ```text
-/BD1/（VCF main 的正式部署入口為 index.html）
+/BD1/（測試頁與共用資源，index.html）
   → rapfi/engine/vcf-bitboard-engine.js / .wasm
   → rapfi/vcf-bitboard-main.js
   → rapfi/vcf-bitboard-worker.js
