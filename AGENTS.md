@@ -1,5 +1,11 @@
 # VCF 專案開發規則
 
+## AI 接手與同步維護
+
+- 所有 AI 接手時，請先完整閱讀根目錄的 [BD1-HANDOFF.md](./BD1-HANDOFF.md)，再核對目前分支、相關原始碼與工作流程，才開始修改。
+- 每次修改程式，必須在同一批提交或 PR 同步更新該交接文件。更新受影響的章節、實際驗證方法及注意事項。若架構與操作未變，仍須更新相關檢查要點或核對基準。
+- 提交前比對程式與交接文件，移除過時資訊，禁止寫入密碼、金鑰、Cookie 值或個人棋譜。
+
 ## 1. 文件
 
 - [`規格書.MD`](規格書.MD) 是工作台、搜尋核心與題目產生器的唯一正式產品規格。
@@ -11,19 +17,16 @@
 - Markdown 只描述目前正式狀態；新規格取代舊規格時直接改寫或刪除舊內容，不保留版本沿革、淘汰方案或互相衝突的附註。
 - 修改完成前，搜尋根目錄及相關子目錄的 Markdown 與 workflow，確認沒有殘留已刪除文件的連結或舊數值。
 
-## 2. 正式入口
+## 2. 對外正式頁與測試頁
 
-正式網址（同一工作台來源）：
+對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/)
 
-```text
-https://www.renju.org.tw/BD1/
-https://www.renju.org.tw/5db/（精簡版）
-```
+BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放在 BD1，經確認要對外開放後才加入 5DB。兩頁共用來源與資源，每次改動都要確認 5DB 的入口、功能與棋譜操作未受影響。
 
-正式路徑：
+修改前檢查 `tools/prepare-server-site.py` 的 `compact_workbench`，驗證兩頁的顯示與功能隔離。以下為共用搜尋引擎路徑。
 
 ```text
-/BD1/（VCF main 的正式部署入口為 index.html）
+/BD1/（測試頁與共用資源，index.html）
   → rapfi/engine/vcf-bitboard-engine.js / .wasm
   → rapfi/vcf-bitboard-main.js
   → rapfi/vcf-bitboard-worker.js

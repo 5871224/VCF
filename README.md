@@ -2,9 +2,11 @@
 
 15×15 連珠／五子棋 VCF 局面分析與題目產生工具。
 
-唯一正式網站：<https://587.renju.org.tw/BD1/>
+對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/)
 
-根目錄 `index.html` 是唯一工作台來源；正式部署入口為 `/BD1/`。`/rapfi/` 只保存引擎、Worker、介面模組與明確命名的實驗室資源，不提供 `index.html` 入口。專案只維護瀏覽器版，不再包含 Electron、WebView2 或 Native 桌面包裝。
+BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放在 BD1，經確認要對外開放後才加入 5DB。兩頁共用來源與資源，每次改動都要確認 5DB 的入口、功能與棋譜操作未受影響。
+
+根目錄 `index.html` 是唯一工作台來源；`/5db/` 正式頁共用 `/BD1/` 資源。`/rapfi/` 只保存引擎、Worker、介面模組與明確命名的實驗室資源，不提供 `index.html` 入口。專案只維護瀏覽器版，不再包含 Electron、WebView2 或 Native 桌面包裝。
 
 ## 主要功能
 
@@ -21,7 +23,7 @@
 ## 正式架構
 
 ```text
-/BD1/（VCF main 的正式部署入口為 index.html）
+/BD1/（測試頁與共用資源，index.html）
   → rapfi/engine/vcf-bitboard-engine.js / .wasm
   → rapfi/vcf-bitboard-main.js
   → rapfi/vcf-bitboard-worker.js
@@ -44,6 +46,8 @@ makevcf-generator-core.js
 進行中的 FTPS 部署不會被新提交中途取消；最終以 GitHub Actions 成功與 `/BD1/deployment.json` 版本一致為準。
 
 ## 文件
+
+接手請先閱讀 [BD1 開發交接手冊](BD1-HANDOFF.md)，每次修改程式須同步更新。
 
 - [VCF 分析工具正式規格](規格書.MD)：工作台、搜尋與題目產生器的唯一產品規格。
 - [專案開發規則](AGENTS.md)：開發、文件維護、驗證與部署規則。
