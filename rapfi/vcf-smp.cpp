@@ -71,7 +71,8 @@ void *worker(void *arg) {
 } // namespace
 #define API(name) extern "C" __attribute__((export_name(#name))) int name
 API(initPool)(int n, int exponent) {
-  if (threads || n < 1 || n > 8 || (exponent != 256 && exponent != 512 && exponent != 1024))
+  if (threads || n < 1 || n > 8 ||
+      (exponent != 64 && exponent != 256 && exponent != 512 && exponent != 1024))
     return 0;
   prepareSmpPatterns();
   threads = n;

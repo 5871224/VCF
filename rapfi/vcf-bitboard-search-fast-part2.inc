@@ -1,9 +1,3 @@
-            }
-            packedCount[id] = uint8_t(black | (white<<3));
-            refresh(id);
-        }
-    }
-
     bool empty(int idx) const { return board.empty(idx); }
 
     uint8_t count(int id, int side) const
@@ -225,7 +219,7 @@ inline int occupiedRay(const std::array<uint64_t,BIT_WORDS> &bits,
     } else {
         for(int w=r.last;w>=r.first;--w) {
             const uint64_t missing=r.mask[w]&~bits[w];
-            if(missing)return (idx-(w*64+63-__builtin_clzll(missing)))/(-step)-1;
+            if(missing)return (idx-(w*64+msb64(missing)))/(-step)-1;
         }
     }
     return r.length;
@@ -262,7 +256,13 @@ Threat scanThreatThroughSingle(const Position &position, int lastMove, int side,
     for(int i=0;i<n;++i) {
         const int id=WINDOW_TABLE.byPoint[lastMove][i];
         if(position.category[id]!=four) continue;
-        scanThreatWindow(position,id,side,rule,threat);
+        const Window &window=WINDOW_TABLE.windows[id];
+        if (!exactWindowAllowed(position.board,window,side,rule)) continue;
+        for (uint8_t point:window.points)
+            if (position.board.cells[point]==EMPTY) {
+                threat.add(point);
+                break;
+            }
         if(threat.count>=2) break;
     }
     return threat;
@@ -354,7 +354,9 @@ struct SingleCandidate {
 static_assert(sizeof(SingleCandidate) == 3);
 
 template<class Entry> struct CandidateBuffer {
-    std::array<Entry, BOARD_CELLS> items {};
+    // scanCandidates writes [0,count) before any read; avoid zeroing 225 slots per depth.
+    CandidateBuffer() {}
+    std::array<Entry, BOARD_CELLS> items;
     int count = 0;
 
     Entry *begin() { return items.data(); }
@@ -567,7 +569,8 @@ void scanCandidates(Position &position,
         const CandidateAcc acc = scratch.acc[idx];
         // Reset only entries used by this scan; no 225-entry clear per node.
         scratch.acc[idx] = CandidateAcc {};
-        if (!position.empty(idx) || (!acc.immediate && !fullLegal(position, idx, attacker, rule)))
+        if (!acc.immediate && attacker == BLACK && rule == RENJU
+            && !fullLegal(position, idx, attacker, rule))
             continue;
         if constexpr (!checkImmediate) {
             candidates.items[candidates.count++] = {

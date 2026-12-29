@@ -74,6 +74,7 @@ BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放�
 - VCT 選點第一階段在原盤使用 Lazy SMP，直接完整 DFS，深度 200，距離、節點、時間不限。找到就展示，只有確定未找到才進第二階段依設定掃點。測停止與失敗時不可落入掃點。
 - 補黑／補白的最速模式由 Worker 分配不同候選，先在完整盤判禁、四與五，再補子後按指定攻方搜尋。每點不再另開 Lazy SMP。比較 VCT 時須分清原盤、補子盤與攻方。
 - rapfi/vcf-smp.js 讀取 vcf_smp_threads，選單上限取硬體緒數與 8 的較小值，自動最多 6。若無法多緒，檢查 crossOriginIsolated、SharedArrayBuffer、COOP／COEP、Worker 網址和 engine/vcf-bitboard-engine-smp.wasm 的下載回應。
+- 同型表選單含 64、256、512、1024 MiB，預設 64 MiB；舊單組 ABI 仍接受指數 18～23。新版共用表的世代不同即視為空槽，只有世代溢位才清表；修改槽位格式時同步檢查 127 次世代翻轉與多緒共用剪枝。
 - vcfAnalyzePoint 與 vcfAnalyzeForbidden 的判型契約見禁手規格。測長連、連五、四四、真假三、邊界、黑白差異。勿為加速略過必要驗證或重算相同候選。
 
 ## 7. 題目產生器與圖片匯入

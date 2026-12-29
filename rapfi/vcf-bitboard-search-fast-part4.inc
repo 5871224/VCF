@@ -83,7 +83,9 @@ int findModeImpl(const uint8_t *board,
                  int maxMovesPerRoute,
                  SearchStats *stats)
 {
+#ifndef VCF_SMP
     singleSearchDiagnostics = SingleSearchDiagnostics {};
+#endif
     std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>::clearTelemetry();
     const double start = legacyNowMs();
     SearchContext ctx;

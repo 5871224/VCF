@@ -1,7 +1,7 @@
 // VCF 搜尋以舊版 Evaluator 的 findVCF 流程為主；
 // 熱路徑另外維護 572 個五格視窗的增量狀態：
 // 每手只更新最多 20 個相關視窗，搜尋時只列舉有效的三／四／五子視窗。
-// 單組搜尋使用 256/512/1024 MiB可選的四路組相連 J8 同型表；多組 V3 使用自己的精確同型表，
+// 單組搜尋使用 64/256/512/1024 MiB可選的四路組相連 J8 同型表；多組 V3 使用自己的精確同型表，
 // 再依模式選擇嚴格完全同盤剪枝或高速勝型子集剪枝。
 //
 // 分檔僅為方便維護；inc 依序組成同一個翻譯單元。
@@ -136,6 +136,8 @@ static int singleFourWayTransTableV5SelfTest()
         return 5;
     if (!TestTable::configureExponent(23) || TestTable::configuredExponent() != 23)
         return 8;
+    if (!TestTable::configureExponent(64) || TestTable::configuredExponent() != 64)
+        return 10;
     if (!TestTable::configureExponent(18) || TestTable::configuredExponent() != 18)
         return 6;
     if (!TestTable::configureExponent(20) || TestTable::configuredExponent() != 20)
@@ -699,6 +701,43 @@ static int windowTransitionSelfTest()
     return transitions==38052 ? 0 : 4;
 }
 
+static int incrementalLoadSelfTest()
+{
+    uint32_t rng = 0x51a7c0de;
+    for (int trial = 0; trial < 16; ++trial) {
+        std::array<uint8_t, BOARD_CELLS> board {};
+        for (auto &cell : board) {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            const unsigned value = rng % 11;
+            cell = value < 2 ? BLACK : value < 4 ? WHITE : EMPTY;
+        }
+        for (int singleAttacker : {EMPTY, BLACK, WHITE}) {
+            Position position;
+            position.load(board.data(), singleAttacker);
+            for (int id = 0; id < WINDOW_COUNT; ++id) {
+                unsigned black = 0, white = 0;
+                for (uint8_t idx : WINDOW_TABLE.windows[id].points) {
+                    black += board[idx] == BLACK;
+                    white += board[idx] == WHITE;
+                }
+                if (position.packedCount[id] != uint8_t(black | (white << 3)))
+                    return 1;
+                const uint8_t expected = position.policy->category[black | (white << 3)];
+                if (position.category[id] != expected)
+                    return 2;
+                const int word = id >> 6;
+                const uint64_t bit = uint64_t(1) << (id & 63);
+                for (int category = 0; category < 6; ++category)
+                    if (bool(position.active[category][word] & bit) != (expected == category))
+                        return 3;
+            }
+        }
+    }
+    return 0;
+}
+
 static int lastMoveFourDirectionSelfTest()
 {
     // Independent oracle: exact five-window test for every window
@@ -772,6 +811,7 @@ static int matrixScopeSelfTest()
 extern "C" VCF_LEGACY_SEARCH_KEEPALIVE int vcfBbSearchV2SelfTest()
 {
     if (int rc = addPointSingleSelfTest()) return 740 + rc;
+    if (int rc = incrementalLoadSelfTest()) return 760 + rc;
     if (int rc = pairTransitionSelfTest()) return 730 + rc;
     if (int rc = singleForcedReplySelfTest()) return 720 + rc;
     if(lastMoveFourDirectionSelfTest()) return 701;
