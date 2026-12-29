@@ -184,8 +184,15 @@ bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDe
         return false;
     board.hash = key.hash;
     board.secondHash = key.secondHash;
-    (side == BLACK ? board.black : board.white)[attack >> 6] |= uint64_t(1) << (attack & 63);
-    (side == BLACK ? board.white : board.black)[defense >> 6] |= uint64_t(1) << (defense & 63);
+    const uint64_t attackBit = uint64_t(1) << (attack & 63);
+    const uint64_t defenseBit = uint64_t(1) << (defense & 63);
+    if (side == BLACK) {
+        board.black[attack >> 6] |= attackBit;
+        board.white[defense >> 6] |= defenseBit;
+    } else {
+        board.white[attack >> 6] |= attackBit;
+        board.black[defense >> 6] |= defenseBit;
+    }
     board.cells[attack] = uint8_t(side);
     board.cells[defense] = uint8_t(other);
     position.pairMove<true, true>(attack, defense, side);
