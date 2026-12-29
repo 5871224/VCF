@@ -65,7 +65,7 @@ if (!isMainThread) {
   }) : [{arr:pair,color:1,distanceLimited:false,pair:true},
     {arr:pair,color:1,distanceLimited:true,pair:true},{arr,color:1,distanceLimited:true},{arr,color:1,distanceLimited:false},
     {arr:Array(225).fill(0),color:2,distanceLimited:true,empty:true},
-    ...Array.from({length:70},()=>({arr:pair,color:1,distanceLimited:false,pair:true}))];
+    ...Array.from({length:130},()=>({arr:pair,color:1,distanceLimited:false,pair:true}))];
   let index=0;
   function next(){
     workers[0].postMessage({rules:2,maxDepth:200,maxNode:20000000,...cases[index]});

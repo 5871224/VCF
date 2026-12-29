@@ -31,7 +31,7 @@
 | `rapfi/vcf-bitboard-search-single-tt-v5.inc` | 全檔 | 四路 J8 表與世代；拆出 `slotFor`／`findAt`／`insertAt`，查表與插入不重算混合雜湊；新增 64 MB。 |
 | `rapfi/vcf-pattern-engine-optimized.cpp` | 1–499、739–757 | 禁手與活四驗證；補 MSVC bit intrinsic 對應，Wasm 路徑不變。 |
 | `.github/workflows/deploy-bd1.yml`、`vcf-native-ci.yml`、`tools/build-smp.sh` | 引擎編譯段 | 加入 `-fno-exceptions -fno-rtti`（SMP 已有前者）與 `ASYNCIFY_IGNORE_INDIRECT=1`。 |
-| `tests/bitboard-worker-runtime.test.js`、`smp.test.cjs` | 容量與多緒回歸 | 加入 64 MB、127 世代翻轉重複搜尋。 |
+| `tests/bitboard-worker-runtime.test.js`、`smp.test.cjs` | 容量與多緒回歸 | 加入 64 MB、跨過 127 世代上限的重複搜尋。 |
 | `tests/vcf-search-benchmark.js` | 全檔 | 無框架單／多緒基準、路線驗證、盤面去重與 JSON 輸出。 |
 
 未將題目產生器、圖片匯入、雲端登入／儲存、PHP 後端或無關頁面納入本輪逐行覆核；兩個按鈕不經過那些分支。`vcf-pattern-engine-optimized.cpp` 500–738 的完整輸出型禁手只覆核到與搜尋 ABI 相接的介面。
@@ -92,7 +92,7 @@
 - Native MSVC `vcfBbSelfTest`、`vcfBbSearchV2SelfTest`。
 - Emscripten `vcfBbSelfTest=0`、`vcfBbSearchV2SelfTest=0`。
 - `tests/bitboard-worker-runtime.test.js`：完整 Worker／Wasm 回歸，暫停／續跑 2,000,001 節點一致。
-- `tests/smp.test.cjs`：097 題維持 25,693,773 節點、145 手；新增 70 次重複求解跨過世代翻轉。
+- `tests/smp.test.cjs`：097 題維持 25,693,773 節點、145 手；新增 130 次重複求解，跨過 7-bit 世代上限並覆核清表後結果不變。
 - 80 題正式基準：路線 80/80 由原版引擎驗證，輸出盤面 80/80 唯一。
 
 重建引擎後可重現單緒基準：
