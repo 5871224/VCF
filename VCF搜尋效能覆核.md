@@ -9,7 +9,7 @@
 - 預設參數：規則 2（有禁）、深度 200、節點無限、不精簡、距離限制關閉。舊版預設同型表 256 MB；新版改測 64 MB。多緒版用 6 緒。
 - 時間以引擎回報的搜尋毫秒為主，另記 Worker／JS 總時間；節點/秒只作輔助。每條輸出另用原版引擎重跑獨立路線驗證。
 
-硬體：Intel i7-1360P（12 核 16 緒）、32 GB RAM、Windows；Node 22.20、Emscripten 3.1.74、WASI SDK 24。桌面同時有其他程式，因此在同一次工作階段交錯執行原版與修改版，取中位數。
+硬體：Intel i7-1360P（12 核 16 緒）、32 GB RAM、Windows；Node 22.20、Emscripten 3.1.74、WASI SDK 24。桌面同時有其他程式，因此在同一次工作階段先後重跑原版與修改版，取中位數。
 
 ## 2. 呼叫鏈逐檔覆核
 
@@ -21,11 +21,11 @@
 | `rapfi/vcf-bitboard-worker.js` | 1–340、892–1130 | 舊 Worker 的 `findVCF`、診斷、距離階段、停止／暫停與結果複製；移除每次固定清空 14 KB 輸出緩衝。 |
 | `rapfi/vcf-smp.js`、`vcf-smp-worker.js` | 全檔 | 新版 Worker Pool、SharedArrayBuffer、階段預算、結果回傳；未改協議，沿用同一資源版本。 |
 | `rapfi/vcf-smp.cpp` | 全檔 | 執行緒池、每 512 節點內停止檢查、預算分配、六階段中繼；新增 64 MB 容量。 |
-| `rapfi/vcf-smp-table.inc` | 全檔 | 共享 J8 表、分片鎖、成長、世代槽位與 lane 排序；消除每題整表清除與重複排序。 |
-| `rapfi/vcf-bitboard-search-v2.cpp` | 全檔入口與自測 | ABI、距離／多組／最短分流、所有搜尋自測；新增容量 64、增量載入參考比對。 |
+| `rapfi/vcf-smp-table.inc` | 全檔 | 共享 J8 表、分片鎖、成長、世代槽位與 lane 排序；消除每題整表清除與重複排序，lane 權重改直接對應。 |
+| `rapfi/vcf-bitboard-search-v2.cpp` | 全檔入口與自測 | ABI、距離／多組／最短分流、所有搜尋自測；新增容量 64、增量載入與候選排序參考比對。 |
 | `rapfi/vcf-bitboard-search-fast-part1.inc` | Board、WindowTable、Position、PairTable、`load` | 建立盤面狀態；根盤面改由棋子反推窗口計數，不再逐窗掃五格。 |
-| `rapfi/vcf-bitboard-search-fast-part2.inc` | `pairMove`、威脅、候選、排序、`scanCandidates` | 核心增量狀態與候選；安全重用類別、減少重複合法性判斷，候選緩衝不再逐深度清零。 |
-| `rapfi/vcf-bitboard-search-fast-part3.inc` | `LegacyTransTable`、`tryPair`、`SearchRunner::dfs` | 同型表、成對落子、DFS 與停止；重用探測槽位、單表取代百餘包裝物件、新版略過無用診斷寫入。 |
+| `rapfi/vcf-bitboard-search-fast-part2.inc` | `pairMove`、威脅、候選、排序、`scanCandidates` | 核心增量狀態與候選；安全重用類別、減少重複合法性判斷，候選緩衝不清零，小型候選改插入排序，單緒快取同分距離。 |
+| `rapfi/vcf-bitboard-search-fast-part3.inc` | `LegacyTransTable`、`tryPair`、`SearchRunner::dfs` | 同型表、成對落子、DFS 與停止；重用探測槽位、單表取代百餘包裝物件、固定路線緩衝、新版略過無用診斷寫入。 |
 | `rapfi/vcf-bitboard-search-fast-part4.inc` | 73–111 | `findModeImpl` 結果與統計；新版略過診斷清零。 |
 | `rapfi/vcf-bitboard-search-distance-v1.inc` | 全檔 | 三階段距離試探；同步套用槽位重用與新版診斷省略。 |
 | `rapfi/vcf-bitboard-search-single-tt-v5.inc` | 全檔 | 四路 J8 表與世代；拆出 `slotFor`／`findAt`／`insertAt`，查表與插入不重算混合雜湊；新增 64 MB。 |
@@ -49,6 +49,9 @@
 9. **新版不維護無用診斷**：新版結果沒有逐根點／逐深度欄位；停止、總節點、最大深度、預算與結果不變。
 10. **64 MB 預設表**：實測比 256 MB 少觸碰記憶體且不增加節點；仍保留 256、512、1024 MB。
 11. **Wasm 建置**：無例外／RTTI 與忽略不可能 Asyncify 的間接呼叫；舊版暫停／續跑仍以精確節點數驗證。
+12. **小型候選排序**：單組候選通常只有數筆，64 筆以內改用原地插入排序，密集盤面才退回 `std::sort`；比較順序仍以勝利、權重、同分分數、距離、座標形成完整次序，所以 097 題節點與路線不變。
+13. **固定路線緩衝**：DFS 不再每個子節點 `push_back/resize` 向量，改用固定 225 格緩衝與長度；只有找到解答時才建立輸出向量。
+14. **單緒同分距離快取與 lane 直查**：單緒只在排序真的需要時計算並記住距離；SMP 保留較小堆疊與直接四則運算，lane 排序權重改直接對應，不增加每次節點的搜尋迴圈。
 
 ## 4. 已否決的實驗
 
@@ -64,6 +67,9 @@
 - 單緒完全不維護 bitboard：僅約 1.5% 中位差異，保留會增加雙引擎複雜度，撤回。
 - 預先計算攻防權重差：節點完全相同但僅約 1.5% 中位差異，且交錯試驗不穩定，撤回。
 - 快取 lane 排序指標：3/4 次比直接排序慢，撤回。
+- 根候選依 lane 取模分片：80 題仍 80/80 正確，但中位時間由 1,565 ms 退到 1,792 ms；候選少的盤面會閒置 lane，撤回。
+- 用座標查表取代座標除法：單緒中位時間由 2,075 ms 增至 2,290 ms；Wasm 常數除法已夠快，額外記憶體讀取得不償失，撤回。
+- 緊湊候選也一律使用插入排序：中位時間 2,126→2,254 ms；保留 64 筆門檻，密集盤面仍用 `std::sort`。
 
 ## 5. 實測結果
 
@@ -71,19 +77,19 @@
 
 | 功能 | 版本 | 中位總引擎時間 | 節點 | 節點/秒 | 唯一盤面/秒 |
 |---|---|---:|---:|---:|---:|
-| 速找 VCF | 原版單緒 256 MB | 5,533.3 ms | 7,318,392 | 1.323 M | 14.46 |
-| 速找 VCF | 修改後單緒 64 MB | 5,015.0 ms | 7,318,392 | 1.459 M | 15.95 |
-| 速找VCF新 | 原版 6 緒 256 MB | 2,061.0 ms | 7,874,093 | 3.883 M | 38.82 |
-| 速找VCF新 | 修改後 6 緒 64 MB | 1,652.0 ms | 8,189,369 | 5.068 M | 48.43 |
+| 速找 VCF | 原版單緒 256 MB | 2,460.1 ms | 7,318,392 | 2.975 M | 32.40 |
+| 速找 VCF | 修改後單緒 64 MB | 2,044.6 ms | 7,318,392 | 3.579 M | 38.96 |
+| 速找VCF新 | 原版 6 緒 256 MB | 1,382.9 ms | 7,953,652 | 5.851 M | 57.85 |
+| 速找VCF新 | 修改後 6 緒 64 MB | 1,142.0 ms | 8,822,886 | 7.700 M | 70.05 |
 
-- 舊「速找 VCF」快約 **10.3%**，節點不變。
-- 新「速找VCF新」快約 **24.8%**；節點多約 4%，但總時間下降。
-- 原版舊單緒到修改後新 6 緒：5,533.3→1,652.0 ms，約 **3.35 倍**。
-- 新引擎單緒 3,269.9 ms、6 緒中位 1,652.0 ms，多核約 **2.0 倍**；另一次同條件單緒 2,294～3,297 ms，受桌面負載影響。
+- 舊「速找 VCF」快約 **20.3%**，節點完全相同。
+- 新「速找VCF新」快約 **21.1%**；總節點因各 lane 排序不同而略增，但總時間下降。
+- 原版舊單緒到修改後新 6 緒：2,460.1→1,142.0 ms，約 **2.15 倍**。
+- 同一組硬體上多次重跑波動很大：原版／修改版單緒曾分別落到 4,341／3,865 ms，6 緒曾分別落到 1,974／1,603 ms，配對增益約 11～23%；因此表格固定採用一組完整 5 次中位數，不拿最低單次當成果。
 - Node 行程 RSS：舊單緒 256 MB 版約 303 MB，修改後 64 MB 版約 111 MB；新 6 緒版約 119 MB（原版約 136 MB）。
-- 距離限制開啟時，修改後 80/80 解得且全數驗證通過：舊單緒 1,547.3 ms、新 6 緒 1,126.2 ms。
+- 距離限制開啟時，修改後 80/80 解得且全數驗證通過：單緒 1,572.2 ms、新 6 緒 1,016.9 ms。
 
-10～100 倍沒有達成。原程式已做 K5、J8、四路同型表、增量五格窗與 Lazy SMP；本輪沒有用縮深、減答案或改規則換速度。安全且可重現的增益是舊單緒約 10%、新 6 緒約 25%、整體約 3.35 倍。
+10～100 倍沒有達成。原程式已做 K5、J8、四路同型表、增量五格窗與 Lazy SMP；本輪沒有用縮深、減答案或改規則換速度。安全且可重現的增益是目前兩個功能各約 20%，整體最多約 2.15 倍；共享桌面負載會讓絕對毫秒再變動約兩成。
 
 ## 6. 驗證與重現
 
@@ -93,6 +99,7 @@
 - Emscripten `vcfBbSelfTest=0`、`vcfBbSearchV2SelfTest=0`。
 - `tests/bitboard-worker-runtime.test.js`：完整 Worker／Wasm 回歸，暫停／續跑 2,000,001 節點一致。
 - `tests/smp.test.cjs`：097 題維持 25,693,773 節點、145 手；新增 130 次重複求解，跨過 7-bit 世代上限並覆核清表後結果不變。
+- `vcfBbSearchV2SelfTest`：新增 256 組候選排序隨機比對，涵蓋插入排序與超過 64 筆的退回路徑。
 - 80 題正式基準：路線 80/80 由原版引擎驗證，輸出盤面 80/80 唯一。
 
 重建引擎後可重現單緒基準：
@@ -101,7 +108,7 @@
 node tests\vcf-search-benchmark.js --mode single `
   --engine-dir .cache\vcf-bitboard-engine `
   --corpus .cache\vcf-confirmed-benchmark-80.json `
-  --tt 64 --runs 3 --output .cache\result-single.json
+  --tt 64 --runs 5 --output .cache\result-single.json
 ```
 
 多緒基準：
@@ -111,7 +118,7 @@ node tests\vcf-search-benchmark.js --mode smp `
   --wasm .cache\vcf-bitboard-engine\vcf-bitboard-engine-smp.wasm `
   --validator-engine-dir .cache\vcf-baseline\.cache\vcf-bitboard-engine `
   --corpus .cache\vcf-confirmed-benchmark-80.json `
-  --threads 6 --tt 64 --runs 3 --output .cache\result-smp.json
+  --threads 6 --tt 64 --runs 5 --output .cache\result-smp.json
 ```
 
 私人 corpus 不會提交；需由已授權的 BD1 通道匯出成 `{id, attacker, board}`，`board` 為 225 位 `0/1/2` 字串。

@@ -613,6 +613,32 @@ static int candidateHotPathSelfTest()
             }
         }
     }
+    uint32_t sortRng=0x534f5254;
+    for (int trial=0;trial<256;++trial) {
+        sortRng^=sortRng<<13; sortRng^=sortRng>>17; sortRng^=sortRng<<5;
+        const int count=int(sortRng%226);
+        SingleList fast, reference;
+        fast.count=reference.count=count;
+        for (int i=0;i<count;++i) {
+            sortRng^=sortRng<<13; sortRng^=sortRng>>17; sortRng^=sortRng<<5;
+            const SingleCandidate item {
+                uint8_t((i*73+trial)%BOARD_CELLS),
+                (sortRng&3)==0?NIL:uint8_t(sortRng&3),
+                uint8_t(sortRng>>8),
+            };
+            fast.items[i]=reference.items[i]=item;
+        }
+        const auto before=[](const SingleCandidate &a,const SingleCandidate &b) {
+            if (wins(a)!=wins(b)) return wins(a);
+            return a.score!=b.score ? a.score>b.score : a.idx<b.idx;
+        };
+        sortSingleCandidates(fast,before);
+        std::sort(reference.begin(),reference.end(),before);
+        for (int i=0;i<count;++i) {
+            const auto &a=fast.items[i],&b=reference.items[i];
+            if(a.idx!=b.idx||a.defense!=b.defense||a.score!=b.score) return 6;
+        }
+    }
     return 0;
 }
 

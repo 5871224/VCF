@@ -278,9 +278,11 @@ template<class List> struct SearchRunner {
 
     bool full() const { return int(routes.size()) >= maxRoutes; }
 
-    void addRoute(const std::vector<uint8_t> &raw)
+    void addRoute(const uint8_t *raw, size_t rawSize)
     {
-        std::vector<uint8_t> route = simplify ? simplifyOld(initialBoard, attacker, rule, raw) : raw;
+        std::vector<uint8_t> route(raw, raw + rawSize);
+        if (simplify)
+            route = simplifyOld(initialBoard, attacker, rule, route);
         if (route.empty())
             return;
         if (maxRoutes == 1) {
@@ -301,7 +303,8 @@ template<class List> struct SearchRunner {
     }
 
     bool dfs(Position &position, int ply, int lastDefense, int center,
-             std::vector<uint8_t> &route, bool checked = false,
+             std::array<uint8_t, MAX_ROUTE_PLY + 1> &route, int routeSize,
+             bool checked = false,
              size_t probe = size_t(-1))
     {
         if (ctx->aborted || full() || ply >= ctx->maxDepth)
@@ -353,13 +356,12 @@ template<class List> struct SearchRunner {
                 ctx->activeRootStart = rootStartNodes;
             }
 #endif
-            const size_t oldSize = route.size();
             // Black may be forbidden to defend. Check that reply on the intermediate board.
             const bool pairable = hasReply(candidate) &&
                                   (defender != BLACK || rule != RENJU) && ply + 2 <= ctx->maxDepth;
             if (!pairable)
                 position.play(candidate.idx, attacker);
-            route.push_back(candidate.idx);
+            route[routeSize] = candidate.idx;
 
             bool terminalWin = wins(candidate);
             bool childWin = false;
@@ -372,15 +374,16 @@ template<class List> struct SearchRunner {
                         size_t childProbe = size_t(-1);
                         if (tryPair(position, *transTable, ply + 2, ctx->maxDepth,
                                     candidate.idx, defense, attacker, &childProbe)) {
-                            route.push_back(uint8_t(defense));
+                            route[routeSize + 1] = uint8_t(defense);
                             childWin = dfs(position, ply + 2, defense, candidate.idx,
-                                           route, true, childProbe);
+                                           route, routeSize + 2, true, childProbe);
                             position.pairMove<false>(candidate.idx, defense, attacker);
                         }
                     } else {
                         position.play(defense, defender);
-                        route.push_back(uint8_t(defense));
-                        childWin = dfs(position, ply + 2, defense, candidate.idx, route);
+                        route[routeSize + 1] = uint8_t(defense);
+                        childWin = dfs(position, ply + 2, defense, candidate.idx,
+                                       route, routeSize + 2);
                         position.undo(defense);
                     }
                 }
@@ -388,11 +391,10 @@ template<class List> struct SearchRunner {
 
             if (terminalWin) {
                 foundAny = true;
-                addRoute(route);
+                addRoute(route.data(), size_t(routeSize + 1));
             } else if (childWin) {
                 foundAny = true;
             }
-            route.resize(oldSize);
             if (!pairable)
                 position.undo(candidate.idx);
 #ifndef VCF_SMP
@@ -457,6 +459,5 @@ std::vector<std::vector<uint8_t>> runAtDepth(Position &position,
         runner.transTable = &transTable;
         runner.routes.reserve(runner.maxRoutes);
         runner.candidatesByDepth.resize(size_t(ctx.maxDepth / 2 + 2));
-        std::vector<uint8_t> route;
-        route.reserve(size_t(ctx.maxDepth) + 1);
-        runner.dfs(position, 0, -1, CENTER, route);
+        std::array<uint8_t, MAX_ROUTE_PLY + 1> route {};
+        runner.dfs(position, 0, -1, CENTER, route, 0);

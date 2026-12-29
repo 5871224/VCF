@@ -2,18 +2,17 @@
 const PairWeights &smpOrder(const PairWeights &base) {
   static constexpr PairWeights d({0, 1, 3, 9, 0}), e({0, 1, 5, 25, 0}),
       f({1, 2, 4, 8, 0}), g({0, 1, 8, 64, 0}), h({0, 1, 6, 36, 0});
-  if (smpLane == 0)
-    return base;
-  static const PairWeights *const choices[] = {
-      &orderB, &orderG, &orderC, &d, &e, &f, &g, &h};
-  int remaining = smpLane;
-  for (const PairWeights *choice : choices) {
-    if (choice == &base)
-      continue;
-    if (--remaining == 0)
-      return *choice;
+  switch (smpLane) {
+  case 0: return base;
+  case 1: return orderG;
+  case 2: return orderC;
+  case 3: return d;
+  case 4: return e;
+  case 5: return f;
+  case 6: return g;
+  case 7: return h;
+  default: return base;
   }
-  return base;
 }
 // J8: four packed 11-bit tags + 7-bit search generations + 14-bit record IDs.
 // Stale generations are reused without clearing the table until generation wraps.

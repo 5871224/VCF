@@ -497,6 +497,26 @@ inline void filterByDistance(SingleList &moves, int center, int phase)
     moves.count = kept;
 }
 
+template<class Compare>
+inline void sortSingleCandidates(SingleList &candidates, Compare before)
+{
+    // Candidate lists are normally tiny; avoid the generic sort overhead
+    // while retaining O(n log n) behavior for unusually dense positions.
+    if (candidates.count <= 64) {
+        for (int i = 1; i < candidates.count; ++i) {
+            const SingleCandidate item = candidates.items[i];
+            int j = i;
+            while (j && before(item, candidates.items[j - 1])) {
+                candidates.items[j] = candidates.items[j - 1];
+                --j;
+            }
+            candidates.items[j] = item;
+        }
+    } else {
+        std::sort(candidates.begin(), candidates.end(), before);
+    }
+}
+
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
 template<bool checkImmediate = true, class List>
@@ -592,24 +612,41 @@ void scanCandidates(Position &position,
         // One signed value per legal attack, outside the per-depth buffer.
         int delta[BOARD_CELLS];
         int16_t secondary[BOARD_CELLS];
+#ifndef VCF_SMP
+        uint16_t distanceRank[BOARD_CELLS];
+#endif
         auto tieScore = [&](int idx) {
             auto &value = secondary[idx];
             if (value < 0)
                 value = singleOrderScore(position, idx, attacker, center);
             return value;
         };
+#ifndef VCF_SMP
+        auto distance = [&](int idx) {
+            auto &value = distanceRank[idx];
+            if (value == UINT16_MAX)
+                value = uint16_t(distanceKey(idx, center));
+            return value;
+        };
+#endif
         for (auto &c : candidates) {
             delta[c.idx] = pairOrderDelta(position, c, attacker, weights);
             secondary[c.idx] = -1;
+#ifndef VCF_SMP
+            distanceRank[c.idx] = UINT16_MAX;
+#endif
         }
+#ifdef VCF_SMP
         const auto distance = [center](int idx) { return distanceKey(idx, center); };
-        std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
+#endif
+        const auto before = [&](const SingleCandidate &a, const SingleCandidate &b) {
             if (wins(a) != wins(b)) return wins(a);
             if (delta[a.idx] != delta[b.idx]) return delta[a.idx] > delta[b.idx];
             const auto sa = tieScore(a.idx), sb = tieScore(b.idx);
             if (sa != sb) return sa > sb;
             const int da = distance(a.idx), db = distance(b.idx);
             return da != db ? da < db : a.idx < b.idx;
-        });
+        };
+        sortSingleCandidates(candidates, before);
     } else {
         for (int i = 0; i < candidates.count; i++) {
