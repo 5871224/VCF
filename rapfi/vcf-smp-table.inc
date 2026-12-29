@@ -67,8 +67,8 @@ struct alignas(64) SmpShard {
     cap = size;
     return true;
   }
-  bool claim(const Board &b) {
-    const uint32_t tag = uint32_t(b.hash >> (12 + 18 - tagBits)) & tagMask;
+  bool claim(const J8Key &key) {
+    const uint32_t tag = uint32_t(key.hash >> (12 + 18 - tagBits)) & tagMask;
     const uint32_t packed = (tag << tagShift) | (generation << generationShift);
     const uint32_t generationPrefix = generation << generationShift;
     while (busy.test_and_set(std::memory_order_acquire)) {}
@@ -78,7 +78,7 @@ struct alignas(64) SmpShard {
     } unlock{busy};
     // Keep at least one empty slot even if growing the index fails.
     if (used < limit && used >= cap * 3 && !grow() && !cap) return false;
-    unsigned k = uint32_t(b.hash >> 12) & (cap - 1);
+    unsigned k = uint32_t(key.hash >> 12) & (cap - 1);
     for (;; k = (k + 1) & (cap - 1)) {
       auto &g = table[k];
 #ifdef __wasm_simd128__
@@ -98,7 +98,7 @@ struct alignas(64) SmpShard {
 #endif
       for (; hits; hits &= hits - 1) {
         const unsigned id = g.slot[__builtin_ctz(hits)] & mask;
-        if (id && at(id)->hash == b.hash && at(id)->secondHash == b.secondHash)
+        if (id && at(id)->hash == key.hash && at(id)->secondHash == key.secondHash)
           return true;
       }
       if (!empty) continue;
@@ -109,7 +109,7 @@ struct alignas(64) SmpShard {
         if (!block) return false;
       }
       g.slot[__builtin_ctz(empty)] = packed | (++used);
-      *at(used) = {b.hash, b.secondHash};
+      *at(used) = key;
       return false;
     }
   }
@@ -119,9 +119,14 @@ SmpShard shards[4096];
 class LegacyTransTable {
 public:
   explicit LegacyTransTable(int) {}
+  bool has(const J8Key &key, size_t *probe = nullptr) const {
+    if (probe) *probe = 0;
+    const unsigned shard = uint32_t(key.hash) & (shardCount - 1);
+    return shards[shard].claim(key);
+  }
   bool has(const Position &p, int ply, size_t *probe = nullptr) const {
     if (probe) *probe = 0;
-    return ply && shards[p.board.hash & (shardCount - 1)].claim(p.board);
+    return ply && has({p.board.hash, p.board.secondHash}, probe);
   }
   void store(const Position &, int, size_t = 0) {}
 };

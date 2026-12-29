@@ -1,8 +1,9 @@
 // 單組 VCF 專用 J8 同型表。
 //
-// Four ways per 80 bytes. Legacy ABI values 18..23 retain mask indexing.
+// Four ways per 64 bytes plus a compact bucket state. Legacy ABI values
+// 18..23 retain mask indexing.
 // - Zobrist hash 先經 SplitMix64 finalizer。
-// - 以原始 Hash 為 tag，命中後比對第二組 64-bit Zobrist 值。
+// - 先以分桶世代確認本輪是否寫入，再核對兩組完整 64-bit Zobrist 值。
 // - 四路全滿時以全域循環方式覆蓋近期表項。
 // - 所有 ply bucket 共用同一張表，因此 ply 不屬於命中 key。
 // - generation 讓各次搜尋重用固定儲存區，不必反覆配置或清空整張表。
@@ -27,15 +28,15 @@ private:
     static constexpr int MIN_EXPONENT = 18;
     static constexpr int MAX_EXPONENT = 23;
 
-    // Separate 48-byte four-way metadata from the secondary 64-bit hashes.
-    struct Bucket {
+    // A bucket is one cache line. Its generation and 0..4 used ways live in
+    // a compact side array so stale buckets can be rejected with one load.
+    struct alignas(64) Bucket {
         uint64_t tag[WAY_COUNT]{};
-        uint32_t generation[WAY_COUNT]{};
+        uint64_t secondHash[WAY_COUNT]{};
     };
-    struct Secondary {
-        uint64_t secondHash;
-    };
-    static_assert(sizeof(Bucket) == 48 && sizeof(Secondary) == 8);
+    static_assert(sizeof(Bucket) == 64);
+    static constexpr uint32_t GENERATION_MAX = (1u << 5) - 1;
+    static constexpr uint8_t USED_MASK = (1u << 3) - 1;
     struct SearchTelemetry {
         uint32_t probes = 0;
         uint32_t hits = 0;
@@ -46,7 +47,7 @@ private:
     struct Storage {
         SearchTelemetry telemetry{};
         vector<Bucket> slots;
-        vector<Secondary> bits;
+        vector<uint8_t> states;
         int exponent = DEFAULT_EXPONENT;
         size_t buckets = (size_t(1) << DEFAULT_EXPONENT) / WAY_COUNT;
         size_t index(uint64_t mixed) const {
@@ -62,14 +63,13 @@ private:
             // reserve a 2^23-entry table at initialization.
             if (slots.empty()) {
                 slots.resize(buckets);
-                bits.resize(buckets * WAY_COUNT);
+                states.assign(buckets, 0);
             }
             telemetry = {};
-            generation++;
             replacementCounter = 0;
-            if (generation == 0) {
-                for (auto &b : slots)
-                    b = Bucket{};
+            if (++generation > GENERATION_MAX) {
+                for (auto &state : states)
+                    state = 0;
                 generation = 1;
             }
         }
@@ -96,23 +96,23 @@ private:
         return value;
     }
 
-    static bool keyMatch(const Bucket &b, size_t i, size_t way, const Key &key)
+    static bool keyMatch(const Bucket &b, size_t way, const Key &key)
     {
-        if (b.generation[way] != storage.generation || b.tag[way] != key.hash)
-            return false;
-        const auto &v = storage.bits[i * WAY_COUNT + way];
-        return v.secondHash == key.secondHash;
+        return b.tag[way] == key.hash && b.secondHash[way] == key.secondHash;
     }
-    static void writeSlot(Bucket &b, size_t i, size_t way, const Key &key)
+    static uint8_t currentState()
     {
-        b.generation[way] = storage.generation;
+        return uint8_t(uint32_t(storage.generation) << 3);
+    }
+    static void writeSlot(Bucket &b, size_t way, const Key &key)
+    {
         b.tag[way] = key.hash;
-        storage.bits[i * WAY_COUNT + way] = {key.secondHash};
+        b.secondHash[way] = key.secondHash;
         storage.telemetry.writes++;
     }
 
   public:
-    using const_iterator = const Secondary *;
+    using const_iterator = const uint64_t *;
     static SearchTelemetry readTelemetry() { return storage.telemetry; }
     static void clearTelemetry() { storage.telemetry = {}; }
     static int configuredExponent() { return storage.exponent; }
@@ -126,9 +126,9 @@ private:
             return true;
         // Discard the previous size without retaining a second large buffer.
         vector<Bucket>().swap(storage.slots);
-        vector<Secondary>().swap(storage.bits);
+        vector<uint8_t>().swap(storage.states);
         storage.exponent = exponent;
-        storage.buckets = mib ? size_t(exponent) * 1048576 / (sizeof(Bucket) + WAY_COUNT * sizeof(Secondary))
+        storage.buckets = mib ? size_t(exponent) * 1048576 / (sizeof(Bucket) + sizeof(uint8_t))
                               : (size_t(1) << exponent) / WAY_COUNT;
         return true;
     }
@@ -156,12 +156,16 @@ private:
     }
     const_iterator findAt(const Key &key, size_t i) const
     {
-        auto &b = storage.slots[i];
         storage.telemetry.probes++;
-        for (size_t w = 0; w < WAY_COUNT; w++)
-            if (keyMatch(b, i, w, key)) {
+        const uint8_t state = storage.states[i];
+        if ((state >> 3) != storage.generation)
+            return nullptr;
+        auto &b = storage.slots[i];
+        const size_t used = state & USED_MASK;
+        for (size_t w = 0; w < used; w++)
+            if (keyMatch(b, w, key)) {
                 storage.telemetry.hits++;
-                return &storage.bits[i * WAY_COUNT + w];
+                return &b.secondHash[w];
             }
         return nullptr;
     }
@@ -172,16 +176,23 @@ private:
     void insertAt(const Key &key, size_t i)
     {
         auto &b = storage.slots[i];
-        for (size_t w = 0; w < WAY_COUNT; w++) {
-            if (keyMatch(b, i, w, key))
+        uint8_t state = storage.states[i];
+        if ((state >> 3) != storage.generation) {
+            state = currentState();
+            storage.states[i] = state;
+        }
+        const size_t used = state & USED_MASK;
+        for (size_t w = 0; w < used; w++) {
+            if (keyMatch(b, w, key))
                 return;
-            if (b.generation[w] != storage.generation) {
-                writeSlot(b, i, w, key);
-                return;
-            }
+        }
+        if (used < WAY_COUNT) {
+            writeSlot(b, used, key);
+            storage.states[i] = uint8_t(state + 1);
+            return;
         }
         storage.telemetry.replacements++;
-        writeSlot(b, i, storage.replacementCounter++ & (WAY_COUNT - 1), key);
+        writeSlot(b, storage.replacementCounter++ & (WAY_COUNT - 1), key);
     }
     void insert(const Key &key)
     {

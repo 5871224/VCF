@@ -30,8 +30,7 @@
             setCategory(id, put ? NO_CATEGORY : policy->category[packedCount[id]]);
         }
         if (!put) {
-            board.undo(b);
-            board.undo(a);
+            board.undoPair(a, b, side);
         }
     }
     void play(int idx, int side)

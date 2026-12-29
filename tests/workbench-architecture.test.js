@@ -186,6 +186,7 @@ const cacheVersion = asset => {
 const engineRevision = cacheVersion("rapfi/engine/vcf-bitboard-engine.js");
 assert.equal(cacheVersion("rapfi/vcf-smp.js"), engineRevision);
 has("html", ['id="btn-fast-vcf"', 'id="btn-fast-vcf-new"', 'id="vcf-smp-threads"', 'value="compare"']);
+has("html", ['<option value="256" selected>256 MB</option>', '<option value="64">64 MB</option>']);
 has("builder", ["vcf-smp-worker.js", "vcf-bitboard-engine-smp.wasm"]);
 assert.equal(cacheVersion("rapfi/vcf-bitboard-main.js"), engineRevision);
 assert.equal(cacheVersion("rapfi/rapfi-bitboard-dashboard.js"), engineRevision);
@@ -195,6 +196,7 @@ has("bitboardMain", [
   'document.currentScript?.src', 'searchParams.get("v")',
   'url.searchParams.set("v", assetRevision)',
   'const workerURL = versionedAssetURL("rapfi/vcf-bitboard-worker.js")',
+  'normalized.scanBudgetMiB : 256', '1048576 / 16.25',
 ]);
 has("bitboardWorker", [
   'const assetRevision = moduleURL.searchParams.get("v")',
@@ -225,6 +227,10 @@ has("dashboard", [
   "距離限制：", "未啟用（原始 DFS）",
   "distanceLimited && info?.distanceLimited !== true",
   "if (info.manualStopped) diagnosticPanel.open = true",
+]);
+has("dashboard", [
+  '? localStorage.getItem("vcf_tt_mib") : "256"',
+  'ttSizeSelect.value = "256"',
 ]);
 
 // Image import: DOM alignment, drag/drop, pointer zoom and mouse-only white stones.

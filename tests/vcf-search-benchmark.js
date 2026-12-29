@@ -51,7 +51,7 @@ if (!isMainThread && workerData?.smpChild) {
   const args = parseArgs(process.argv.slice(2));
   const corpusPath = path.resolve(args.corpus || "");
   const corpus = JSON.parse(fs.readFileSync(corpusPath, "utf8"));
-  const ttExponent = Number(args.tt || 64);
+  const ttExponent = Number(args.tt || 256);
   const maxNode = Number(args["max-node"] || 0xffffffff);
   const maxDepth = Number(args["max-depth"] || 200);
   const distanceLimited = args["distance-limited"] === "true";
@@ -160,6 +160,10 @@ if (!isMainThread && workerData?.smpChild) {
         rows.push({
           id: item.id, found: Boolean(result.vcfCount), aborted: Boolean(result.aborted),
           valid, nodeCount: result.nodeCount, engineMs: result.elapsedMs, wallMs,
+          ttProbes: Number(result.searchDiagnostics?.probes || 0),
+          ttHits: Number(result.searchDiagnostics?.hits || 0),
+          ttWrites: Number(result.searchDiagnostics?.writes || 0),
+          ttReplacements: Number(result.searchDiagnostics?.replacements || 0),
           output: route.length ? outputBoard(item, route) : null,
         });
       }
@@ -276,6 +280,10 @@ if (!isMainThread && workerData?.smpChild) {
         uniqueOutputBoards: uniqueOutputs,
         duplicateOutputBoards: outputs.length - uniqueOutputs,
         nodeCount: nodes,
+        ttProbes: rows.reduce((total, row) => total + row.ttProbes, 0),
+        ttHits: rows.reduce((total, row) => total + row.ttHits, 0),
+        ttWrites: rows.reduce((total, row) => total + row.ttWrites, 0),
+        ttReplacements: rows.reduce((total, row) => total + row.ttReplacements, 0),
         engineMs,
         wallMs,
         nodesPerSecond: engineMs > 0 ? nodes * 1000 / engineMs : 0,

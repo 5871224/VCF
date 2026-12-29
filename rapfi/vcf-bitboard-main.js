@@ -407,10 +407,10 @@
       // Each scan Worker owns an independent J8 table. Split the selected
       // budget across the persistent pool, even when only some workers run.
       const share = ([64, 256, 512, 1024].includes(normalized.scanBudgetMiB)
-        ? normalized.scanBudgetMiB : 64) / pool.length;
-      // Four entries per 48-byte bucket plus four 8-byte secondary keys.
+        ? normalized.scanBudgetMiB : 256) / pool.length;
+      // Four 16-byte entries end to end, plus one compact state byte per bucket.
       const scanTT = [1024, 512, 256].find(size => size <= share)
-        ?? Math.min(23, Math.floor(Math.log2(share * 1048576 / 20)));
+        ?? Math.min(23, Math.floor(Math.log2(share * 1048576 / 16.25)));
       const chunks = Array.from({ length: pool.length }, () => []);
       sourceIndices.forEach((idx, i) => chunks[i % chunks.length].push(idx));
       const results = await Promise.all(pool.map((worker, i) => {
