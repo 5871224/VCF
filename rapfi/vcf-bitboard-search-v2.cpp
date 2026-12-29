@@ -639,6 +639,16 @@ static int candidateHotPathSelfTest()
             if(a.idx!=b.idx||a.defense!=b.defense||a.score!=b.score) return 6;
         }
     }
+    for (int trial=0;trial<9000;++trial) {
+        std::VcfSingleFourWayTransTableV5<J8Key,CompactPositionHasher> table;
+        const J8Key key {
+            uint64_t(0x9e3779b97f4a7c15ULL) * uint64_t(trial + 1),
+            uint64_t(0xd1b54a32d192ed03ULL) ^ uint64_t(trial * 7919),
+        };
+        table.insert(key);
+        const auto found=table.find(key);
+        if(found==nullptr||*found!=key.secondHash) return 7;
+    }
     return 0;
 }
 

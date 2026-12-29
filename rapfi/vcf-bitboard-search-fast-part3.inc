@@ -133,14 +133,18 @@ class LegacyTransTable {
 public:
     explicit LegacyTransTable(int) {}
 
-    bool has(const Position &position, int ply, size_t *probe = nullptr) const
+    bool has(const J8Key &key, size_t *probe = nullptr) const
     {
-        const J8Key key {position.board.hash, position.board.secondHash};
         const auto &set = table;
         const size_t slot = set.slotFor(key);
         if (probe)
             *probe = slot;
         return set.findAt(key, slot) != set.end();
+    }
+
+    bool has(const Position &position, int ply, size_t *probe = nullptr) const
+    {
+        return has({position.board.hash, position.board.secondHash}, probe);
     }
 
     void store(const Position &position, int ply, size_t probe = size_t(-1))
@@ -171,16 +175,15 @@ bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDe
     // updated board to candidate generation or legality checks.
     auto &board = position.board;
     const int other = 3 - side;
-    const auto oldHash = board.hash;
-    board.hash ^= ZOBRIST.stones[side][attack] ^ ZOBRIST.stones[other][defense];
-    const auto oldSecond = board.secondHash;
-    board.secondHash ^= ZOBRIST_SECOND.stones[side][attack]
-                      ^ ZOBRIST_SECOND.stones[other][defense];
-    if (table.has(position, nextPly, probe)) {
-        board.hash = oldHash;
-        board.secondHash = oldSecond;
+    const J8Key key {
+        board.hash ^ ZOBRIST.stones[side][attack] ^ ZOBRIST.stones[other][defense],
+        board.secondHash ^ ZOBRIST_SECOND.stones[side][attack]
+                         ^ ZOBRIST_SECOND.stones[other][defense],
+    };
+    if (table.has(key, probe))
         return false;
-    }
+    board.hash = key.hash;
+    board.secondHash = key.secondHash;
     (side == BLACK ? board.black : board.white)[attack >> 6] |= uint64_t(1) << (attack & 63);
     (side == BLACK ? board.white : board.black)[defense >> 6] |= uint64_t(1) << (defense & 63);
     board.cells[attack] = uint8_t(side);

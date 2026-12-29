@@ -199,6 +199,18 @@ struct Board {
         secondHash ^= ZOBRIST_SECOND.stones[side][idx];
         cells[idx] = EMPTY;
     }
+
+    void undoPair(int a, int b, int side)
+    {
+        const int other = 3 - side;
+        cells[a] = cells[b] = EMPTY;
+        auto &own = side == BLACK ? black : white;
+        auto &opponent = side == BLACK ? white : black;
+        own[a >> 6] &= ~(uint64_t(1) << (a & 63));
+        opponent[b >> 6] &= ~(uint64_t(1) << (b & 63));
+        hash ^= ZOBRIST.stones[side][a] ^ ZOBRIST.stones[other][b];
+        secondHash ^= ZOBRIST_SECOND.stones[side][a] ^ ZOBRIST_SECOND.stones[other][b];
+    }
 };
 
 struct Window {

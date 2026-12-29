@@ -16,9 +16,9 @@
     addModeSelect.value = storedAddMode === "shortest" || storedAddMode === "shortest-one"
       ? "shortest-one"
       : "single";
-    ttSizeSelect.value = ["64","256","512","1024"].includes(localStorage.getItem("vcf_tt_mib")) ? localStorage.getItem("vcf_tt_mib") : "64";
+    ttSizeSelect.value = ["64","256","512","1024"].includes(localStorage.getItem("vcf_tt_mib")) ? localStorage.getItem("vcf_tt_mib") : "256";
   } catch (_) {
-    ttSizeSelect.value = "64";
+    ttSizeSelect.value = "256";
   }
 
   simplifyCheck.addEventListener("change", () => {
