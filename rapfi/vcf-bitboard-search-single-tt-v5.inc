@@ -119,7 +119,7 @@ private:
 
     static bool configureExponent(int exponent)
     {
-        const bool mib = exponent == 256 || exponent == 512 || exponent == 1024;
+        const bool mib = exponent == 64 || exponent == 256 || exponent == 512 || exponent == 1024;
         if ((!mib && (exponent < MIN_EXPONENT || exponent > MAX_EXPONENT)) || !currentSession.expired())
             return false;
         if (storage.exponent == exponent)
@@ -150,9 +150,12 @@ private:
     bool empty() const { return false; }
     const_iterator end() const { return nullptr; }
 
-    const_iterator find(const Key &key) const
+    size_t slotFor(const Key &key) const
     {
-        size_t i = storage.index(mixHash(key.hash));
+        return storage.index(mixHash(key.hash));
+    }
+    const_iterator findAt(const Key &key, size_t i) const
+    {
         auto &b = storage.slots[i];
         storage.telemetry.probes++;
         for (size_t w = 0; w < WAY_COUNT; w++)
@@ -162,9 +165,12 @@ private:
             }
         return nullptr;
     }
-    void insert(const Key &key)
+    const_iterator find(const Key &key) const
     {
-        size_t i = storage.index(mixHash(key.hash));
+        return findAt(key, slotFor(key));
+    }
+    void insertAt(const Key &key, size_t i)
+    {
         auto &b = storage.slots[i];
         for (size_t w = 0; w < WAY_COUNT; w++) {
             if (keyMatch(b, i, w, key))
@@ -176,6 +182,10 @@ private:
         }
         storage.telemetry.replacements++;
         writeSlot(b, i, storage.replacementCounter++ & (WAY_COUNT - 1), key);
+    }
+    void insert(const Key &key)
+    {
+        insertAt(key, slotFor(key));
     }
 };
 } // namespace std

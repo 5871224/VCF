@@ -7,6 +7,10 @@
 #undef VCF_PATTERN_TEST_MAIN
 #endif
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 #define vcfPatternSelfTest vcfPatternSelfTestLegacy
 #define vcfLookupBenchmark vcfLookupBenchmarkLegacy
 #define vcfAnalyzePoint vcfAnalyzePointLegacy
@@ -28,6 +32,17 @@ namespace {
 constexpr uint8_t RECURSIVE_LINE_READY = 1U << 7;
 constexpr uint8_t RECURSIVE_HAS_FIVE_RUN = 1U << 0;
 constexpr uint8_t RECURSIVE_HAS_FIVE_COMPLETION = 1U << 1;
+
+inline int firstSetBit32(unsigned value)
+{
+#if defined(_MSC_VER)
+    unsigned long bit = 0;
+    _BitScanForward(&bit, value);
+    return int(bit);
+#else
+    return __builtin_ctz(value);
+#endif
+}
 
 struct RecursiveLineInfo {
     uint16_t openFourMask = 0;
@@ -347,14 +362,14 @@ RecursiveDoubleThreeResult verifyDoubleThreePlacedMutable(
     uint8_t pending = point.suspectDirectionMask;
 
     while (pending) {
-        const int direction = __builtin_ctz(unsigned(pending));
+        const int direction = firstSetBit32(unsigned(pending));
         pending &= uint8_t(pending - 1);
         remainingPossible--;
 
         bool real = false;
         uint16_t candidates = point.openFourMasks[direction];
         while (candidates) {
-            const int bit = __builtin_ctz(unsigned(candidates));
+            const int bit = firstSetBit32(unsigned(candidates));
             candidates &= uint16_t(candidates - 1);
             const int extensionIdx = extensionIndexFromBit(idx, direction, bit);
             if (isOpenFourExtensionLegalMutable(

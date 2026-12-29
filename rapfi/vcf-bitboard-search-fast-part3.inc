@@ -131,38 +131,39 @@ static_assert(sizeof(J8Key) == 16);
 #else
 class LegacyTransTable {
 public:
-    explicit LegacyTransTable(int maxDepth)
-        : byPly(size_t(std::max(1, maxDepth / 2 + 2)))
-    {
-        for (auto &bucket : byPly)
-            bucket.max_load_factor(0.8f);
-    }
+    explicit LegacyTransTable(int) {}
 
-    bool has(const Position &position, int ply) const
+    bool has(const Position &position, int ply, size_t *probe = nullptr) const
     {
-        const int bucket = std::min<int>(ply / 2, int(byPly.size()) - 1);
         const J8Key key {position.board.hash, position.board.secondHash};
-        return byPly[bucket].find(key) != byPly[bucket].end();
+        const auto &set = table;
+        const size_t slot = set.slotFor(key);
+        if (probe)
+            *probe = slot;
+        return set.findAt(key, slot) != set.end();
     }
 
-    void store(const Position &position, int ply)
+    void store(const Position &position, int ply, size_t probe = size_t(-1))
     {
-        const int bucket = std::min<int>(ply / 2, int(byPly.size()) - 1);
-        auto &set = byPly[bucket];
+        auto &set = table;
         if (set.empty())
             set.reserve(64);
-        set.insert({position.board.hash, position.board.secondHash});
+        const J8Key key {position.board.hash, position.board.secondHash};
+        if (probe == size_t(-1))
+            set.insert(key);
+        else
+            set.insertAt(key, probe);
     }
 
 private:
-    std::vector<std::unordered_set<J8Key, CompactPositionHasher>> byPly;
+    std::unordered_set<J8Key, CompactPositionHasher> table;
 };
 
 #endif
 
 // The table reads only the two hashes. J8 also claims a miss, so DFS must not probe it again.
 bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDepth,
-             int attack, int defense, int side)
+             int attack, int defense, int side, size_t *probe = nullptr)
 {
     if (nextPly >= maxDepth)
         return false;
@@ -175,7 +176,7 @@ bool tryPair(Position &position, LegacyTransTable &table, int nextPly, int maxDe
     const auto oldSecond = board.secondHash;
     board.secondHash ^= ZOBRIST_SECOND.stones[side][attack]
                       ^ ZOBRIST_SECOND.stones[other][defense];
-    if (table.has(position, nextPly)) {
+    if (table.has(position, nextPly, probe)) {
         board.hash = oldHash;
         board.secondHash = oldSecond;
         return false;
@@ -277,9 +278,11 @@ template<class List> struct SearchRunner {
 
     bool full() const { return int(routes.size()) >= maxRoutes; }
 
-    void addRoute(const std::vector<uint8_t> &raw)
+    void addRoute(const uint8_t *raw, size_t rawSize)
     {
-        std::vector<uint8_t> route = simplify ? simplifyOld(initialBoard, attacker, rule, raw) : raw;
+        std::vector<uint8_t> route(raw, raw + rawSize);
+        if (simplify)
+            route = simplifyOld(initialBoard, attacker, rule, route);
         if (route.empty())
             return;
         if (maxRoutes == 1) {
@@ -299,11 +302,14 @@ template<class List> struct SearchRunner {
         routes.insert(pos, std::move(route));
     }
 
-    bool dfs(Position &position, int ply, int lastDefense, int center, std::vector<uint8_t> &route, bool checked = false)
+    bool dfs(Position &position, int ply, int lastDefense, int center,
+             std::array<uint8_t, MAX_ROUTE_PLY + 1> &route, int routeSize,
+             bool checked = false,
+             size_t probe = size_t(-1))
     {
         if (ctx->aborted || full() || ply >= ctx->maxDepth)
             return false;
-        if (!checked && transTable->has(position, ply))
+        if (!checked && transTable->has(position, ply, &probe))
             return false;
 
         const int defender = 3 - attacker;
@@ -331,7 +337,9 @@ template<class List> struct SearchRunner {
 #endif
         if (ply == 0) {
             rootCandidates = candidates.count;
+#ifndef VCF_SMP
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);
+#endif
         }
         bool foundAny = false;
 
@@ -339,6 +347,7 @@ template<class List> struct SearchRunner {
             const auto candidate = candidates.items[i];
             if (full() || ctx->aborted || !ctx->touch(ply + 1))
                 break;
+#ifndef VCF_SMP
             singleSearchDiagnostics.depthNodes[ply / 2]++;
             singleSearchDiagnostics.maxPly = uint32_t(std::max<int>(singleSearchDiagnostics.maxPly, ply + 1));
             const uint32_t rootStartNodes = ctx->nodes - 1;
@@ -346,13 +355,13 @@ template<class List> struct SearchRunner {
                 ctx->activeRoot = candidate.idx;
                 ctx->activeRootStart = rootStartNodes;
             }
-            const size_t oldSize = route.size();
+#endif
             // Black may be forbidden to defend. Check that reply on the intermediate board.
             const bool pairable = hasReply(candidate) &&
                                   (defender != BLACK || rule != RENJU) && ply + 2 <= ctx->maxDepth;
             if (!pairable)
                 position.play(candidate.idx, attacker);
-            route.push_back(candidate.idx);
+            route[routeSize] = candidate.idx;
 
             bool terminalWin = wins(candidate);
             bool childWin = false;
@@ -362,16 +371,19 @@ template<class List> struct SearchRunner {
                     terminalWin = true;
                 } else if (ply + 2 <= ctx->maxDepth) {
                     if (pairable) {
+                        size_t childProbe = size_t(-1);
                         if (tryPair(position, *transTable, ply + 2, ctx->maxDepth,
-                                    candidate.idx, defense, attacker)) {
-                            route.push_back(uint8_t(defense));
-                            childWin = dfs(position, ply + 2, defense, candidate.idx, route, true);
+                                    candidate.idx, defense, attacker, &childProbe)) {
+                            route[routeSize + 1] = uint8_t(defense);
+                            childWin = dfs(position, ply + 2, defense, candidate.idx,
+                                           route, routeSize + 2, true, childProbe);
                             position.pairMove<false>(candidate.idx, defense, attacker);
                         }
                     } else {
                         position.play(defense, defender);
-                        route.push_back(uint8_t(defense));
-                        childWin = dfs(position, ply + 2, defense, candidate.idx, route);
+                        route[routeSize + 1] = uint8_t(defense);
+                        childWin = dfs(position, ply + 2, defense, candidate.idx,
+                                       route, routeSize + 2);
                         position.undo(defense);
                     }
                 }
@@ -379,24 +391,25 @@ template<class List> struct SearchRunner {
 
             if (terminalWin) {
                 foundAny = true;
-                addRoute(route);
+                addRoute(route.data(), size_t(routeSize + 1));
             } else if (childWin) {
                 foundAny = true;
             }
-            route.resize(oldSize);
             if (!pairable)
                 position.undo(candidate.idx);
+#ifndef VCF_SMP
             if (ply == 0) {
                 singleSearchDiagnostics.rootNodes[candidate.idx] += ctx->nodes - rootStartNodes;
                 ctx->activeRoot = -1;
             }
+#endif
 
             if (maxRoutes == 1 && foundAny)
                 return true;
         }
 
         if (!foundAny && !ctx->aborted && !full())
-            transTable->store(position, ply);
+            transTable->store(position, ply, probe);
         return foundAny;
     }
 };
@@ -425,11 +438,13 @@ std::vector<std::vector<uint8_t>> runAtDepth(Position &position,
         rootCandidates = int(immediate.size());
         ctx.nodes = uint32_t(immediate.size());
         ctx.maxPlySeen = 1;
+#ifndef VCF_SMP
         singleSearchDiagnostics.rootCandidates = ctx.nodes;
         singleSearchDiagnostics.maxPly = 1;
         singleSearchDiagnostics.depthNodes[0] = ctx.nodes;
         for (uint8_t idx : immediate)
             singleSearchDiagnostics.rootNodes[idx]++;
+#endif
         return routes;
     }
 
@@ -444,6 +459,5 @@ std::vector<std::vector<uint8_t>> runAtDepth(Position &position,
         runner.transTable = &transTable;
         runner.routes.reserve(runner.maxRoutes);
         runner.candidatesByDepth.resize(size_t(ctx.maxDepth / 2 + 2));
-        std::vector<uint8_t> route;
-        route.reserve(size_t(ctx.maxDepth) + 1);
-        runner.dfs(position, 0, -1, CENTER, route);
+        std::array<uint8_t, MAX_ROUTE_PLY + 1> route {};
+        runner.dfs(position, 0, -1, CENTER, route, 0);

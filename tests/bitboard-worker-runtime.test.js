@@ -128,7 +128,7 @@ function normalized(result) {
 
   // Identical tactical position must give the same answer across legacy values and all MiB presets.
   let sameVCF = null;
-  for (const exponent of [18, 19, 20, 21, 22, 23, 256, 512, 1024, 256, 20]) {
+  for (const exponent of [18, 19, 20, 21, 22, 23, 64, 256, 512, 1024, 256, 20]) {
     const result = await call("findVCF", {
       arr: singleBoard, color: 1, rules: 2, mode: "single",
       ttExponent: exponent, maxDepth: 11, maxNode: 25000,

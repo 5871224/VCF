@@ -1,9 +1,3 @@
-            }
-            packedCount[id] = uint8_t(black | (white<<3));
-            refresh(id);
-        }
-    }
-
     bool empty(int idx) const { return board.empty(idx); }
 
     uint8_t count(int id, int side) const
@@ -225,7 +219,7 @@ inline int occupiedRay(const std::array<uint64_t,BIT_WORDS> &bits,
     } else {
         for(int w=r.last;w>=r.first;--w) {
             const uint64_t missing=r.mask[w]&~bits[w];
-            if(missing)return (idx-(w*64+63-__builtin_clzll(missing)))/(-step)-1;
+            if(missing)return (idx-(w*64+msb64(missing)))/(-step)-1;
         }
     }
     return r.length;
@@ -262,7 +256,13 @@ Threat scanThreatThroughSingle(const Position &position, int lastMove, int side,
     for(int i=0;i<n;++i) {
         const int id=WINDOW_TABLE.byPoint[lastMove][i];
         if(position.category[id]!=four) continue;
-        scanThreatWindow(position,id,side,rule,threat);
+        const Window &window=WINDOW_TABLE.windows[id];
+        if (!exactWindowAllowed(position.board,window,side,rule)) continue;
+        for (uint8_t point:window.points)
+            if (position.board.cells[point]==EMPTY) {
+                threat.add(point);
+                break;
+            }
         if(threat.count>=2) break;
     }
     return threat;
@@ -354,7 +354,9 @@ struct SingleCandidate {
 static_assert(sizeof(SingleCandidate) == 3);
 
 template<class Entry> struct CandidateBuffer {
-    std::array<Entry, BOARD_CELLS> items {};
+    // scanCandidates writes [0,count) before any read; avoid zeroing 225 slots per depth.
+    CandidateBuffer() {}
+    std::array<Entry, BOARD_CELLS> items;
     int count = 0;
 
     Entry *begin() { return items.data(); }
@@ -495,6 +497,26 @@ inline void filterByDistance(SingleList &moves, int center, int phase)
     moves.count = kept;
 }
 
+template<class Compare>
+inline void sortSingleCandidates(SingleList &candidates, Compare before)
+{
+    // Candidate lists are normally tiny; avoid the generic sort overhead
+    // while retaining O(n log n) behavior for unusually dense positions.
+    if (candidates.count <= 64) {
+        for (int i = 1; i < candidates.count; ++i) {
+            const SingleCandidate item = candidates.items[i];
+            int j = i;
+            while (j && before(item, candidates.items[j - 1])) {
+                candidates.items[j] = candidates.items[j - 1];
+                --j;
+            }
+            candidates.items[j] = item;
+        }
+    } else {
+        std::sort(candidates.begin(), candidates.end(), before);
+    }
+}
+
 // Only a search that checked root wins and forced every unique reply
 // may skip immediate wins. Validation and arbitrary boards need both scans.
 template<bool checkImmediate = true, class List>
@@ -567,7 +589,8 @@ void scanCandidates(Position &position,
         const CandidateAcc acc = scratch.acc[idx];
         // Reset only entries used by this scan; no 225-entry clear per node.
         scratch.acc[idx] = CandidateAcc {};
-        if (!position.empty(idx) || (!acc.immediate && !fullLegal(position, idx, attacker, rule)))
+        if (!acc.immediate && attacker == BLACK && rule == RENJU
+            && !fullLegal(position, idx, attacker, rule))
             continue;
         if constexpr (!checkImmediate) {
             candidates.items[candidates.count++] = {
@@ -589,24 +612,41 @@ void scanCandidates(Position &position,
         // One signed value per legal attack, outside the per-depth buffer.
         int delta[BOARD_CELLS];
         int16_t secondary[BOARD_CELLS];
+#ifndef VCF_SMP
+        uint16_t distanceRank[BOARD_CELLS];
+#endif
         auto tieScore = [&](int idx) {
             auto &value = secondary[idx];
             if (value < 0)
                 value = singleOrderScore(position, idx, attacker, center);
             return value;
         };
+#ifndef VCF_SMP
+        auto distance = [&](int idx) {
+            auto &value = distanceRank[idx];
+            if (value == UINT16_MAX)
+                value = uint16_t(distanceKey(idx, center));
+            return value;
+        };
+#endif
         for (auto &c : candidates) {
             delta[c.idx] = pairOrderDelta(position, c, attacker, weights);
             secondary[c.idx] = -1;
+#ifndef VCF_SMP
+            distanceRank[c.idx] = UINT16_MAX;
+#endif
         }
+#ifdef VCF_SMP
         const auto distance = [center](int idx) { return distanceKey(idx, center); };
-        std::sort(candidates.begin(), candidates.end(), [&](const SingleCandidate &a, const SingleCandidate &b) {
+#endif
+        const auto before = [&](const SingleCandidate &a, const SingleCandidate &b) {
             if (wins(a) != wins(b)) return wins(a);
             if (delta[a.idx] != delta[b.idx]) return delta[a.idx] > delta[b.idx];
             const auto sa = tieScore(a.idx), sb = tieScore(b.idx);
             if (sa != sb) return sa > sb;
             const int da = distance(a.idx), db = distance(b.idx);
             return da != db ? da < db : a.idx < b.idx;
-        });
+        };
+        sortSingleCandidates(candidates, before);
     } else {
         for (int i = 0; i < candidates.count; i++) {

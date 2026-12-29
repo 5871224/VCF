@@ -18,11 +18,12 @@ struct DistanceSearchRunnerV1 {
     int rootCandidates = 0;
 
     bool dfs(Position &position, int ply, int lastDefense, int previousAttack,
-             std::vector<uint8_t> &route, bool checked = false)
+             std::vector<uint8_t> &route, bool checked = false,
+             size_t probe = size_t(-1))
     {
         if (ctx->aborted || ply >= ctx->maxDepth)
             return false;
-        if (!checked && transTable->has(position, ply))
+        if (!checked && transTable->has(position, ply, &probe))
             return false;
 
         const int defender = 3 - attacker;
@@ -49,7 +50,9 @@ struct DistanceSearchRunnerV1 {
                               ply == 0 ? -1 : phase);
         if (ply == 0) {
             rootCandidates = candidates.count;
+#ifndef VCF_SMP
             singleSearchDiagnostics.rootCandidates = uint32_t(candidates.count);
+#endif
         }
 
         for (int i = 0; i < candidates.count; i++) {
@@ -57,6 +60,7 @@ struct DistanceSearchRunnerV1 {
             if (!ctx->touch(ply + 1))
                 break;
 
+#ifndef VCF_SMP
             singleSearchDiagnostics.depthNodes[ply / 2]++;
             singleSearchDiagnostics.maxPly = uint32_t(
                 std::max<int>(singleSearchDiagnostics.maxPly, ply + 1));
@@ -65,6 +69,7 @@ struct DistanceSearchRunnerV1 {
                 ctx->activeRoot = candidate.idx;
                 ctx->activeRootStart = rootStartNodes;
             }
+#endif
             const size_t oldSize = route.size();
             // Black may be forbidden to defend. Check that reply on the intermediate board.
             const bool pairable = hasReply(candidate) &&
@@ -81,10 +86,12 @@ struct DistanceSearchRunnerV1 {
                     terminalWin = true;
                 else if (ply + 2 <= ctx->maxDepth) {
                     if (pairable) {
+                        size_t childProbe = size_t(-1);
                         if (tryPair(position, *transTable, ply + 2, ctx->maxDepth,
-                                    candidate.idx, defense, attacker)) {
+                                    candidate.idx, defense, attacker, &childProbe)) {
                             route.push_back(uint8_t(defense));
-                            childWin = dfs(position, ply + 2, defense, candidate.idx, route, true);
+                            childWin = dfs(position, ply + 2, defense, candidate.idx,
+                                           route, true, childProbe);
                             position.pairMove<false>(candidate.idx, defense, attacker);
                         }
                     } else {
@@ -102,17 +109,19 @@ struct DistanceSearchRunnerV1 {
             route.resize(oldSize);
             if (!pairable)
                 position.undo(candidate.idx);
+#ifndef VCF_SMP
             if (ply == 0) {
                 singleSearchDiagnostics.rootNodes[candidate.idx] += ctx->nodes - rootStartNodes;
                 ctx->activeRoot = -1;
             }
+#endif
             if (terminalWin || childWin)
                 return true;
             if (ctx->aborted)
                 break;
         }
         if (!ctx->aborted)
-            transTable->store(position, ply);
+            transTable->store(position, ply, probe);
         return false;
     }
 };
@@ -126,7 +135,9 @@ static int runDistanceProbe(Position &position, bool initialize,
     int maxDepth, uint32_t maxNodes, uint8_t *outMoves,
     uint16_t *outLengths, int maxMovesPerRoute, SearchStats *stats)
 {
+#ifndef VCF_SMP
     singleSearchDiagnostics = SingleSearchDiagnostics {};
+#endif
     std::VcfSingleFourWayTransTableV5<J8Key, CompactPositionHasher>::clearTelemetry();
     const double start = legacyNowMs();
     SearchContext ctx;
@@ -157,10 +168,12 @@ static int runDistanceProbe(Position &position, bool initialize,
         candidateCount = 1;
         ctx.nodes = 1;
         ctx.maxPlySeen = 1;
+#ifndef VCF_SMP
         singleSearchDiagnostics.rootCandidates = 1;
         singleSearchDiagnostics.rootNodes[immediate[0]] = 1;
         singleSearchDiagnostics.depthNodes[0] = 1;
         singleSearchDiagnostics.maxPly = 1;
+#endif
     } else {
         LegacyTransTable transTable(ctx.maxDepth);
         runner.transTable = &transTable;

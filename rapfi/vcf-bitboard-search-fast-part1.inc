@@ -109,6 +109,17 @@ inline int ctz64(uint64_t value)
 #endif
 }
 
+inline int msb64(uint64_t value)
+{
+#if defined(_MSC_VER)
+    unsigned long bit = 0;
+    _BitScanReverse64(&bit, value);
+    return int(bit);
+#else
+    return 63 - __builtin_clzll(value);
+#endif
+}
+
 uint64_t splitmix64(uint64_t &state)
 {
     uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
@@ -397,12 +408,20 @@ struct Position {
     void load(const uint8_t *source, int singleAttacker=EMPTY)
     {
         policy=singleAttacker==BLACK?&SINGLE_BLACK_POLICY:singleAttacker==WHITE?&SINGLE_WHITE_POLICY:&FULL_WINDOW_POLICY;
-        board.load(source);
+        board.clear();
         clearActive();
-        for (int id = 0; id < WINDOW_TABLE.count; id++) {
-            const Window &window = WINDOW_TABLE.windows[id];
-            uint8_t black = 0;
-            uint8_t white = 0;
-            for (uint8_t idx : window.points) {
-                black += board.cells[idx] == BLACK;
-                white += board.cells[idx] == WHITE;
+        if (!source)
+            return;
+        for (int idx = 0; idx < BOARD_CELLS; idx++) {
+            const uint8_t side = source[idx];
+            if (side != BLACK && side != WHITE)
+                continue;
+            board.play(idx, side);
+            const uint8_t delta = side == BLACK ? 1 : 8;
+            const int n = WINDOW_TABLE.byPointCount[idx];
+            for (int i = 0; i < n; i++)
+                packedCount[WINDOW_TABLE.byPoint[idx][i]] += delta;
+        }
+        for (int id = 0; id < WINDOW_TABLE.count; id++)
+            refresh(id);
+    }
