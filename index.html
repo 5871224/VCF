@@ -1399,7 +1399,6 @@ html[data-vcf-multi-settings="1"] .vcf-multi-toggle { border-color: #7798b9; bac
       </select>
     </label></div></section>
         <div id="rule-box" class="vcf-rule-radio-compat"><label><input type="radio" name="rules" value="2" checked> 有禁</label><label><input type="radio" name="rules" value="1"> 無禁</label><label><input type="radio" name="rules" value="0"> 自由</label></div>
-        <div id="btns" class="vcf-compat-host"><button id="btn-black">找黑 VCF</button><button id="btn-white">找白 VCF</button></div>
         <div id="btns2" class="vcf-compat-host"><button id="btn-vcf-prev" disabled>上一組</button><button id="btn-vcf-next" disabled>下一組</button></div>
       </section>
       <section id="vcf-tab-panel-benchmark" class="vcf-tab-panel" role="tabpanel" aria-labelledby="vcf-tab-benchmark">
@@ -2127,7 +2126,7 @@ function setBusy(v) {
   searching = v;
   document.querySelectorAll('input[name="rules"]').forEach(r => r.disabled = v);
   document.querySelectorAll('input[name="acolor"]').forEach(r => r.disabled = v);
-  ["btn-black","btn-white","btn-continue","btn-level3","btn-add-black","btn-add-white","btn-block-vcf-all","btn-multi-vcf"].forEach(id => document.getElementById(id).disabled = v);
+  ["btn-fast-vcf","btn-continue","btn-level3","btn-add-black","btn-add-white","btn-block-vcf-all","btn-multi-vcf"].forEach(id => document.getElementById(id).disabled = v);
   document.getElementById("btn-block-vcf").disabled = v || !lastVCFMoves;
   document.getElementById("btn-vcf-prev").disabled = v || !vcfGroups || vcfGroupIdx === 0;
   document.getElementById("btn-vcf-next").disabled = v || !vcfGroups || vcfGroupIdx === vcfGroups.length - 1;
@@ -2137,84 +2136,6 @@ function setBusy(v) {
     catch (error) { console.error(`VCF busy hook ${name} 執行失敗`, error); }
   }
 }
-
-async function doSearch(arr, color) {
-  lastParam = { arr, color };
-  lastVCFMoves = null;
-  lastVCFColor = color;
-  setBusy(true);
-  window._clearVCF();
-  window._clearAnalysis();
-  resetVcfGroups();
-  setStatus(`正在搜索 ${color===1?"黑子":"白子"} VCF...`);
-  try {
-    const t0 = performance.now();
-    const info = await engine.findVCF({ arr, color, maxVCF: 1, maxDepth: 200, maxNode: 5000000 });
-    if (info && info.winMoves && info.winMoves[0] && info.winMoves[0].length) {
-      lastVCFMoves = info.winMoves[0];
-      window._showVCF(info.winMoves[0], color);
-      setStatus(`${color===1?"黑子":"白子"} VCF 找到，共 ${info.winMoves[0].length} 手（${formatPureEngineStats(info)}）`);
-    } else {
-      setStatus(`${color===1?"黑子":"白子"} VCF 未找到（${formatPureEngineStats(info)}）`);
-    }
-  } catch(e) {
-    console.error(e);
-    setStatus("搜索失敗：" + (e && e.message || String(e)));
-  }
-  setBusy(false);
-}
-
-document.getElementById("btn-black").addEventListener("click", () => {
-  const arr = window._getArr();
-  if (!arr.slice(0,225).some(v => v > 0)) { setStatus("請先擺好棋型"); return; }
-  doSearch(arr, 1);
-});
-
-document.getElementById("btn-white").addEventListener("click", () => {
-  const arr = window._getArr();
-  if (!arr.slice(0,225).some(v => v > 0)) { setStatus("請先擺好棋型"); return; }
-  doSearch(arr, 2);
-});
-
-document.getElementById("btn-multi-vcf").addEventListener("click", async () => {
-  const arr = window._getArr();
-  if (!arr.slice(0,225).some(v => v > 0)) { setStatus("請先擺好棋型"); return; }
-  const color = getAColor();
-  const cName = color===1 ? "黑" : "白";
-  setBusy(true);
-  window._clearVCF();
-  window._clearAnalysis();
-  const t0 = performance.now();
-  try {
-    setStatus(`搜索 ${cName} 多組 VCF...`);
-    const info = await engine.findVCF({ arr, color, maxVCF: 20, maxDepth: 200, maxNode: 5000000 });
-    if (!info || !info.winMoves || !info.winMoves[0] || !info.winMoves[0].length) {
-      setStatus(`${cName} VCF 未找到（${formatPureEngineStats(info)}）`);
-      return;
-    }
-    const rawGroups = info.winMoves.filter(m => m && m.length);
-    setStatus(`後處理：修剪活四尾步並去重...`);
-    const groups = await engine.trimVCFGroups({ arr, groups: rawGroups, color });
-    if (!groups) return;
-    if (!groups.length) {
-      setStatus(`${cName} VCF 後處理後無結果（${formatPureEngineStats(info)}）`);
-      return;
-    }
-    vcfGroups = groups;
-    vcfGroupColor = color;
-
-    // 顯示第 0 組路線，並啟用導航按鈕
-    setVcfGroup(0);
-
-    // 每個唯一起點
-    const firstMoveSet = new Set(groups.map(moves => moves[0]));
-    const uniqueStarts = firstMoveSet.size;
-    const trimNote = rawGroups.length !== groups.length ? `，原 ${rawGroups.length} 組→修剪後 ${groups.length} 組` : `，共 ${groups.length} 組`;
-    setStatus(`${cName} VCF：${uniqueStarts} 個起點，最短 ${groups[0].length} 手${trimNote}（${formatPureEngineStats(info)}）`);
-  } finally {
-    setBusy(false);
-  }
-});
 
 document.getElementById("btn-vcf-prev").addEventListener("click", () => {
   if (!vcfGroups || vcfGroupIdx <= 0) return;
@@ -2247,7 +2168,7 @@ document.getElementById("btn-stop").addEventListener("click", async () => {
 
 document.getElementById("btn-continue").addEventListener("click", () => {
   if (window.vcfResumePausedSearch?.()) return;
-  if (lastParam) doSearch(lastParam.arr, lastParam.color);
+  if (lastParam) window.vcfRunSearch("single", lastParam.arr, lastParam.color);
   else setStatus("尚未搜索過，請先點計算");
 });
 
@@ -2409,57 +2330,6 @@ function lerpColor(hex1, hex2, t) {
   const b = Math.round(p(hex1.slice(5,7)) + (p(hex2.slice(5,7)) - p(hex1.slice(5,7))) * t);
   return `rgb(${r},${g},${b})`;
 }
-
-async function doAddVCF(arr, placeColor) {
-  const color = getAColor();
-  const placeName = placeColor===1 ? "黑" : "白";
-  const vcfName   = color===1 ? "黑" : "白";
-  const lightColor = "#7799ee";
-  const darkColor  = "#001188";
-  setBusy(true);
-  window._clearAnalysis();
-  try {
-    setStatus(`補${placeName}逐點試下，找${vcfName} VCF（${pool.workerCount} 核並行）...`);
-    const t0 = performance.now();
-    const data = await pool.getLevelPoints({ arr, color, placeColor });
-    if (!data) return;
-    const { items: result, nodeCount } = data;
-    if (result.length) {
-      const vcfLabels = result.filter(r => r.label !== "4" && r.label !== "5").map(r => Number(r.label));
-      const minL = vcfLabels.length ? Math.min(...vcfLabels) : 0;
-      const maxL = vcfLabels.length ? Math.max(...vcfLabels) : 0;
-      window._showAnalysisLabels(result, item => {
-        if (item.label === "5") return "#ff66aa";
-        if (item.label === "4") return "#c05000";
-        const t = maxL === minL ? 1 : (Number(item.label) - minL) / (maxL - minL);
-        return lerpColor(lightColor, darkColor, t);
-      }, "#fff");
-      if (vcfLabels.length) {
-        const ringIdx = result.filter(r => r.label !== "4" && r.label !== "5" && Number(r.label) === maxL).map(r => r.idx);
-        window._showAnalysisRing(ringIdx, "#00ccff");
-      }
-      const n5 = result.filter(r => r.label === "5").length;
-      const n4 = result.filter(r => r.label === "4").length;
-      const nV = result.length - n5 - n4;
-      const s5 = n5 ? `連五 ${n5} 個，` : "";
-      setStatus(`補${placeName}找${vcfName} VCF：${s5}四 ${n4} 個，VCF ${nV} 個（${formatPureEngineStats(data)}）`);
-    } else { window._clearAnalysis(); setStatus(`補${placeName}找${vcfName} VCF：無結果（${formatPureEngineStats(data)}）`); }
-  } finally {
-    setBusy(false);
-  }
-}
-
-document.getElementById("btn-add-black").addEventListener("click", async () => {
-  const arr = window._getArr();
-  if (!arr.slice(0,225).some(v => v > 0)) { setStatus("請先擺好棋型"); return; }
-  await doAddVCF(arr, 1);
-});
-
-document.getElementById("btn-add-white").addEventListener("click", async () => {
-  const arr = window._getArr();
-  if (!arr.slice(0,225).some(v => v > 0)) { setStatus("請先擺好棋型"); return; }
-  await doAddVCF(arr, 2);
-});
 
 document.querySelectorAll('input[name="rules"]').forEach(radio => {
   radio.addEventListener('change', async () => {
@@ -3359,7 +3229,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
       const kernelSize = Math.max(3, Math.round(minDimension / 260) * 2 + 1);
       kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(kernelSize, kernelSize));
       cv.morphologyEx(edge, closed, cv.MORPH_CLOSE, kernel, new cv.Point(-1, -1), 1);
-      cv.HoughLinesP(
+      const values = window.vcfDetectGridLines(cv,
         closed,
         lines,
         1,
@@ -3369,7 +3239,6 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
         Math.max(8, Math.round(minDimension * 0.035))
       );
       const segments = [];
-      const values = lines.data32S || [];
       for (let i = 0; i + 3 < values.length; i += 4) {
         const x1 = values[i], y1 = values[i + 1], x2 = values[i + 2], y2 = values[i + 3];
         const dx = x2 - x1, dy = y2 - y1;
@@ -3936,7 +3805,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   }
 
   function refineWarpedIntersections() {
-    const imageData = warpCtx.getImageData(0, 0, warpedCanvas.width, warpedCanvas.height);
+    const imageData = window.vcfReadWarpedImage(warpCtx);
     const geometry = getWarpGeometry();
     const expectedX = Array.from({ length: SIZE }, (_, i) => geometry.margin + i * geometry.step);
     const expectedY = Array.from({ length: SIZE }, (_, i) => geometry.margin + i * geometry.step);
@@ -4302,11 +4171,11 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
       srcCtx.moveTo(point.x + step * 0.37, point.y);
       srcCtx.arc(point.x, point.y, step * 0.37, 0, Math.PI * 2);
     }
-    srcCtx.fillStyle = "rgba(108, 176, 255, 0.60)";
+    srcCtx.fillStyle = "rgba(72, 166, 105, 0.42)";
     srcCtx.fill("evenodd");
 
-    srcCtx.lineWidth = Math.max(1, step * 0.022);
-    srcCtx.strokeStyle = "rgba(28, 98, 205, 0.34)";
+    srcCtx.lineWidth = Math.max(1, step * 0.022) * 1.10;
+    srcCtx.strokeStyle = "rgba(55, 137, 86, 0.48)";
     const left = importState.gridXs[0] * scaleX;
     const top = importState.gridYs[0] * scaleY;
     const right = importState.gridXs[SIZE - 1] * scaleX;
@@ -4325,16 +4194,16 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
         ? "rgba(0, 0, 0, 0.98)"
         : stone === 2
           ? "rgba(255, 255, 255, 0.98)"
-          : "rgba(22, 105, 220, 0.46)";
+          : "rgba(58, 158, 96, 0.48)";
       srcCtx.fill();
 
       if (stone) {
         srcCtx.beginPath();
         srcCtx.arc(point.x, point.y, step * 0.40, 0, Math.PI * 2);
         srcCtx.strokeStyle = stone === 1
-          ? "rgba(38, 117, 235, 0.95)"
-          : "rgba(235, 193, 36, 0.95)";
-        srcCtx.lineWidth = Math.max(2, step * 0.06);
+          ? "rgba(0, 82, 255, 1)"
+          : "rgba(255, 190, 0, 1)";
+        srcCtx.lineWidth = Math.max(2, step * 0.06) * 1.25;
         srcCtx.stroke();
       }
       if (confidence < 0.62) {
@@ -4350,7 +4219,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 
   function recognizeBoard() {
     refineWarpedIntersections();
-    const imageData = warpCtx.getImageData(0, 0, warpedCanvas.width, warpedCanvas.height);
+    const imageData = window.vcfReadWarpedImage(warpCtx);
     const step = getRefinedGridStep();
     const features = importState.warpedIntersections.map((point, index) =>
       extractCellFeatures(
@@ -4712,7 +4581,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   });
   btnImportModeOrder.addEventListener("click", () => startNotationOrderMode());
   btnImportBack.addEventListener("click", () => backToBoardArea());
-  btnImportApply.addEventListener("click", () => applyRecognizedBoard());
+  btnImportApply.addEventListener("click", () => window.VCFImageMoveOrder.applyImport(applyRecognizedBoard));
   imageFileInput.addEventListener("change", async evt => {
     await loadFromFileList(evt.target.files);
     imageFileInput.value = "";
@@ -4802,7 +4671,10 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   sourceCanvas.addEventListener("touchmove", moveCornerDrag, { passive: false });
   sourceCanvas.addEventListener("touchend", endCornerDrag);
   sourceCanvas.addEventListener("touchcancel", endCornerDrag);
-  sourceCanvas.addEventListener("pointerup", editPreviewPoint);
+  sourceCanvas.addEventListener("pointerup", event => {
+    if (window.VCFImageMoveOrder.isActive()) window.VCFImageMoveOrder.assignPoint(event);
+    else editPreviewPoint(event);
+  });
 
   resetImportState(false);
 })();
@@ -4815,37 +4687,37 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="eval/EvaluatorJScript.js"></script>
 <script src="eval/EvaluatorCore.js?v=20261229-vcf-bucket"></script>
 <script src="eval/Evaluator.js"></script>
-<script src="rapfi/vcf-bitboard-generator-compat.js"></script>
-<script src="makevcf-generator-core.js?v=20261229-vcf-bucket"></script>
-<script src="makevcf-generator-base.js"></script>
-<script src="makevcf-generator-layer.js"></script>
-<script src="makevcf-generator-validate.js"></script>
-<script src="makevcf-generator-integrated.js?v=20261024-puzzlesave1"></script>
-<script src="makevcf-generator-options.js?v=20261008-static-workbench1"></script>
-<script src="makevcf-generator-main.js"></script>
-<script src="makevcf-generator-summary.js?v=20261008-static-workbench1"></script>
+<script src="rapfi/vcf-bitboard-generator-compat.js?v=20261231-controls"></script>
+<script src="makevcf-generator-core.js?v=20261229-vcf-bucket" data-bd1-only></script>
+<script src="makevcf-generator-base.js" data-bd1-only></script>
+<script src="makevcf-generator-layer.js" data-bd1-only></script>
+<script src="makevcf-generator-validate.js" data-bd1-only></script>
+<script src="makevcf-generator-integrated.js?v=20261231-controls" data-bd1-only></script>
+<script src="makevcf-generator-options.js?v=20261008-static-workbench1" data-bd1-only></script>
+<script src="makevcf-generator-main.js" data-bd1-only></script>
+<script src="makevcf-generator-summary.js?v=20261008-static-workbench1" data-bd1-only></script>
 <!-- 目標盤面、補守、最終補色與回放政策 -->
-<script src="makevcf-generator-search-policy.js"></script>
-<script src="makevcf-generator-finalize.js"></script>
-<script src="makevcf-generator-progress.js?v=20261008-static-workbench1"></script>
-<script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1"></script>
+<script src="makevcf-generator-search-policy.js" data-bd1-only></script>
+<script src="makevcf-generator-finalize.js" data-bd1-only></script>
+<script src="makevcf-generator-progress.js?v=20261008-static-workbench1" data-bd1-only></script>
+<script src="makevcf-generator-status-detail.js?v=20261008-static-workbench1" data-bd1-only></script>
 <!-- 正式 HTML 已包含完整版面；各模組只綁定功能與狀態。 -->
 <script src="rapfi/vcf-smp.js?v=20261229-vcf-bucket"></script>
 <script src="rapfi/rapfi-bitboard-dashboard.js?v=20261229-vcf-bucket"></script>
-<script src="rapfi/vcf-shortest-vcf-ui.js?v=20261105-workbench2"></script>
+<script src="rapfi/vcf-shortest-vcf-ui.js?v=20261231-controls"></script>
 <script src="rapfi/vcf-forbidden-overlay.js?v=20261008-static-workbench1"></script>
 <script src="makevcf-generator-open-four-stop.js?v=20261008-static-workbench1"></script>
 <script src="rapfi/vcf-legacy-record-formats.js?v=20261217-db-branch-color"></script>
-<script src="makevcf-layout.js?v=20261227-toolbar-quiet"></script>
+<script src="makevcf-layout.js?v=20261231-controls"></script>
 <script src="rapfi/vcf-static-annotations.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
-<script src="rapfi/vcf-batch-benchmark.js?v=20261229-vcf-bucket"></script>
+<script src="rapfi/vcf-batch-benchmark.js?v=20261229-vcf-bucket" data-bd1-only></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
 <script src="rapfi/vcf-record-tools.js?v=20261227-grouped-hand-quiet"></script>
-<script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
-<script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
-<!-- 根工作台不啟動舊的優化搜尋覆寫 -->
-<script src="makevcf-optimized-search-v2.js"></script>
+<script src="makevcf-generator-settings-persistence.js?v=20261231-controls"></script>
+<script src="makevcf-generator-image-import-fix.js?v=20261231-controls"></script>
+<!-- 速找與多組搜尋入口 -->
+<script src="makevcf-optimized-search-v2.js?v=20261231-controls"></script>
 
 <script>
 (async function bindModeSwitch() {

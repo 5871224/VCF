@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const read=n=>fs.readFileSync(path.join(__dirname,"..",n),"utf8");
+const read=n=>fs.readFileSync(path.join(__dirname,"..",n),"utf8").replace(/\r\n/g,"\n");
 const files={
  html:read("index.html"),header:read("rapfi/rapfi-workbench-header.js"),
  recordTools:read("rapfi/vcf-record-tools.js"),
@@ -16,6 +16,35 @@ const files={
 };
 function has(which, tokens) { for(const t of tokens) assert.ok(files[which].includes(t),which+": missing "+t); }
 function lacks(which,tokens) {for(const t of tokens) assert.ok(!files[which].includes(t),which+": obsolete "+t);}
+// The recognition module must work even when OpenCV arrives after page initialization.
+const image = read("makevcf-generator-image-import-fix.js");
+const win = {};
+require("node:vm").runInNewContext(image, { window: win, document: { getElementById: () => null } });
+const cv = { Mat: class { delete() {} }, HoughLinesP(_, lines) { lines.data32S = [1,2,3,4]; } };
+const original = cv.HoughLinesP;
+let calls = 0;
+win.vcfRegisterHoughLineProvider("probe", values => { calls++; return values; }, -1);
+for (let i = 0; i < 2; i++) {
+  const values = win.vcfDetectGridLines(cv, { cols: 480, rows: 480 }, {}, 1, Math.PI/180, 35, 80, 18);
+  assert.deepEqual(Array.from(values).slice(0, 4), [1,2,3,4]);
+}
+assert.equal(calls, 2);
+assert.equal(cv.HoughLinesP, original);
+assert.doesNotMatch(image + read("makevcf-optimized-search-v2.js"), /CanvasRenderingContext2D|stopImmediatePropagation/);
+lacks("html", ['id="btn-black"', 'id="btn-white"', 'cv.HoughLinesP(']);
+has("html", ["window.vcfDetectGridLines(", "window.vcfReadWarpedImage(", "VCFImageMoveOrder.applyImport("]);
+const buttons = new Map(), searches = [];
+require("node:vm").runInNewContext(read("makevcf-optimized-search-v2.js"), {
+  document: { getElementById: id => ({ addEventListener(type, fn) {
+    assert.equal(type, "click");
+    assert.ok(!buttons.has(id));
+    buttons.set(id, fn);
+  } }) },
+  window: { _getArr: () => [1], vcfRunSearch: (kind, arr, color) => searches.push([kind, color ?? arr.color]) },
+  getAColor: () => 2,
+});
+for (const id of ["btn-fast-vcf", "btn-add-black", "btn-add-white", "btn-multi-vcf"]) buttons.get(id)();
+assert.deepEqual(searches, [["single", 2], ["add", 1], ["add", 2], ["multi", 2]]);
 assert.ok(!files.html.includes("vcf-record-navigation-heading") && !files.html.includes("使用棋盤下方的橘色橫條瀏覽 VCF 解答。"), "navigation toolbar has no redundant heading or explanation");
 const navigationToolbar = files.html.match(/<div id="vcf-record-navigation-actions"[^>]*>([\s\S]*?)<\/div>/)?.[1] || "";
 const settingsPanelStart = files.html.indexOf('<div id="vcf-record-settings-panel"');
@@ -120,7 +149,7 @@ assert.ok(files.html.indexOf("棋盤操作") < files.html.indexOf('<h3 class="vc
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') > files.html.indexOf('id="btn-multi-vcf"'), "playback must follow multi VCF");
 assert.ok(files.html.indexOf('id="vcf-calculation-navigation"') < files.html.indexOf('id="btn-block-vcf"'), "playback belongs inside multi VCF");
 
-has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261227-toolbar"]);
+has("html", ['id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden', "makevcf-layout.js?v=20261231-controls"]);
 lacks("html", ['id="vcf-calculation-badge"', 'id="vcf-calculation-navigation-state"', 'class="vcf-calculation-navigation-heading"', 'btn-import-camera-live', 'live-camera', 'LiveCamera', '手機拍照1']);
 has("html", ['id="btn-import-camera">手機拍照', 'btnImportCamera.addEventListener("click", () => openCameraPreview());', 'function captureCameraPreview()']);
 lacks("layout", ['getElementById("vcf-calculation-badge")', 'getElementById("vcf-calculation-navigation-state")']);

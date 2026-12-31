@@ -11,8 +11,8 @@
     "#rule-box",
     "#analysis-box",
     "#vcf-tab-panel-calculation",
-    "#generator-panel",
   ];
+  if (document.documentElement.dataset.vcfCompact !== "1") ROOT_SELECTORS.push("#generator-panel");
   const CONTROL_SELECTOR = [
     'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="image"])',
     "select",
@@ -152,18 +152,14 @@
     seedControl(control);
   }
 
-  function scanControls(root = global.document) {
-    if (!root?.querySelectorAll) return;
-    if (root.matches?.(CONTROL_SELECTOR)) bindControl(root);
-    root.querySelectorAll(CONTROL_SELECTOR).forEach(bindControl);
-  }
-
   function restoreAll() {
     ROOT_SELECTORS.forEach(selector => {
       const root = global.document?.querySelector(selector);
       if (!root) return;
-      scanControls(root);
-      root.querySelectorAll(CONTROL_SELECTOR).forEach(control => restoreControl(control));
+      root.querySelectorAll(CONTROL_SELECTOR).forEach(control => {
+        if (boundControls.has(control)) restoreControl(control);
+        else bindControl(control);
+      });
     });
   }
 
@@ -172,11 +168,5 @@
     restoreAll();
   });
 
-  const initialize = () => {
-    scanControls();
-    restoreAll();
-  };
-  initialize();
-  global.addEventListener("DOMContentLoaded", initialize, { once: true });
-  global.addEventListener("load", initialize, { once: true });
+  restoreAll();
 })(window);

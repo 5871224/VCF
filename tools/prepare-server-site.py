@@ -44,7 +44,7 @@ def compact_workbench(html: str) -> str:
         html, count = re.subn(r'^[ \t]*<button id="vcf-tab-' + tab + r'"[^\n]*</button>\n', "", html, flags=re.M)
         if count != 1:
             raise ValueError(f"compact workbench tab marker is missing: {tab}")
-    return html
+    return re.sub(r'^<script src="[^"]+" data-bd1-only></script>\n', "", html, flags=re.M)
 
 
 def main() -> None:

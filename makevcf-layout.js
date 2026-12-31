@@ -372,17 +372,8 @@
     ruleSelect.value = radios.find(radio => radio.checked)?.value || "2";
   });
 
-  const fast = document.getElementById("btn-fast-vcf");
-  const selectedButton = () => document.getElementById(
-    Number(document.querySelector('input[name="acolor"]:checked')?.value) === 2 ? "btn-white" : "btn-black"
-  );
-  fast.addEventListener("click", () => { if (!selectedButton().disabled) selectedButton().click(); });
-  document.querySelectorAll('input[name="acolor"]').forEach(radio => {
-    radio.addEventListener("change", () => { fast.disabled = selectedButton().disabled; });
-  });
-  fast.disabled = selectedButton().disabled;
   window.vcfRegisterBusyHook?.("workbench-presentation", value => {
-    for (const id of ["vcf-show-calculation-settings", "vcf-show-multi-settings", "vcf-rule-select", "btn-fast-vcf"]) {
+    for (const id of ["vcf-show-calculation-settings", "vcf-show-multi-settings", "vcf-rule-select"]) {
       document.getElementById(id).disabled = Boolean(value);
     }
   });

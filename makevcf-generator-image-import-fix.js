@@ -1,9 +1,8 @@
 "use strict";
 
-(function installImageImportRuntimeFix() {
+(function initImageRecognition() {
   const SIZE = 15;
   const OUTER_MARGIN_CELLS = 0.68;
-  const PATCH_FLAG = Symbol.for("vcf.imageImportRuntimeFix");
   const imageDataProcessors = [];
   const houghLineProviders = [];
 
@@ -161,22 +160,14 @@
     return imageData;
   }
 
-  function installImageDataAdapter() {
-    const prototype = window.CanvasRenderingContext2D?.prototype;
-    if (!prototype || prototype.getImageData[PATCH_FLAG]) return;
-    const original = prototype.getImageData;
-    function processedGetImageData(...args) {
-      let imageData = original.apply(this, args);
-      if (this.canvas?.id !== "warped-canvas") return imageData;
-      for (const entry of imageDataProcessors) {
-        imageData = entry.processor(imageData, { canvas: this.canvas, context: this }) || imageData;
-      }
-      return imageData;
+  window.vcfReadWarpedImage = context => {
+    const { canvas } = context;
+    let data = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (const entry of imageDataProcessors) {
+      data = entry.processor(data, { canvas, context }) || data;
     }
-    processedGetImageData[PATCH_FLAG] = true;
-    processedGetImageData.__vcfOriginal = original;
-    prototype.getImageData = processedGetImageData;
-  }
+    return data;
+  };
 
   window.vcfRegisterImageDataProcessor("numbered-stone-centers", removeCenterText, 100);
 
@@ -377,12 +368,11 @@
   }
 
   window.vcfRegisterHoughLineProvider("permissive-internal-lattice", (values, context) => {
-    const { cv, image, original, rho, theta, threshold, minLineLength, maxLineGap } = context;
+    const { cv, image, rho, theta, threshold, minLineLength, maxLineGap } = context;
     let permissive = null;
     try {
       permissive = new cv.Mat();
-      original.call(
-        cv,
+      cv.HoughLinesP(
         image,
         permissive,
         rho,
@@ -401,45 +391,25 @@
     }
   }, 100);
 
-  function installHoughAdapter() {
-    const cv = window.cv;
-    if (!cv?.HoughLinesP || cv.HoughLinesP[PATCH_FLAG]) return false;
-    const original = cv.HoughLinesP;
-    function registeredHoughLinesP(image, lines, rho, theta, threshold, minLineLength, maxLineGap) {
-      original.call(cv, image, lines, rho, theta, threshold, minLineLength, maxLineGap);
-      let values = Array.from(lines.data32S || []);
-      const context = {
-        cv, image, lines, original, rho, theta, threshold, minLineLength, maxLineGap,
-        width: image.cols, height: image.rows,
-      };
-      for (const entry of houghLineProviders) {
-        const next = entry.provider(values, context);
-        if (Array.isArray(next)) values = next;
-      }
-      if (values.length !== (lines.data32S?.length || 0)) {
-        lines.create(values.length / 4, 1, cv.CV_32SC4);
-        lines.data32S.set(values);
-      }
+  window.vcfDetectGridLines = (cv, image, lines, rho, theta, threshold, minLineLength, maxLineGap) => {
+    cv.HoughLinesP(image, lines, rho, theta, threshold, minLineLength, maxLineGap);
+    let values = Array.from(lines.data32S || []);
+    const context = {
+      cv, image, lines, rho, theta, threshold, minLineLength, maxLineGap,
+      width: image.cols, height: image.rows,
+    };
+    for (const entry of houghLineProviders) {
+      const next = entry.provider(values, context);
+      if (Array.isArray(next)) values = next;
     }
-    registeredHoughLinesP[PATCH_FLAG] = true;
-    registeredHoughLinesP.__vcfOriginal = original;
-    cv.HoughLinesP = registeredHoughLinesP;
-    return true;
-  }
-
-  function installWhenCvReady(attempt = 0) {
-    if (installHoughAdapter() || attempt >= 160) return;
-    window.setTimeout(() => installWhenCvReady(attempt + 1), 125);
-  }
-
-  installImageDataAdapter();
-  installWhenCvReady();
+    return values;
+  };
 })();
 
 // 缺邊棋盤晶格修正必須在基礎圖片辨識修正之後安裝。
 "use strict";
 
-(function installImageImportHoughFixV2() {
+(function registerMissingEdges() {
   const SIZE = 15;
 
   function clamp(value, min, max) {
@@ -1187,26 +1157,24 @@
     });
   });
 
-  sourceCanvas.addEventListener("pointerup", event => {
+  function assignPoint(event) {
     if (!state.active || event.button !== 0) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
     const index = eventToBoardIndex(event);
     if (index < 0) return;
     const wasEmpty = !state.orderByIndex[index];
     const changed = assignCurrentNumber(index);
     if (wasEmpty && changed) lastFreshAssignment = { index, time: performance.now() };
-  }, true);
+  }
 
   sourceCanvas.addEventListener("dblclick", event => {
     if (!state.active || event.button !== 0) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
     const index = eventToBoardIndex(event);
     if (index < 0 || !state.orderByIndex[index]) return;
     if (lastFreshAssignment.index === index && performance.now() - lastFreshAssignment.time < 700) return;
     assignCurrentNumber(index, { allowOverwrite: true });
-  }, true);
+  });
 
   function applyNotationToWorkbench() {
     refreshNotationBoard();
@@ -1229,25 +1197,16 @@
     return true;
   }
 
-  applyButton.addEventListener("click", event => {
-    if (!isNotationMode()) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    applyNotationToWorkbench();
+  function applyImport(applyPosition) {
+    if (isNotationMode()) {
+      applyNotationToWorkbench();
+    } else {
+      applyPosition();
+      state.board = readBoard();
+      pruneAssignments(state.board);
+    }
     if (state.active) renderAll();
-  }, true);
-
-  applyButton.addEventListener("click", () => {
-    if (isNotationMode()) return;
-    queueMicrotask(() => {
-      const board = readBoard();
-      state.board = board;
-      pruneAssignments(board);
-      // 一般圖片辨識只有局面、沒有可信手順；保留為 Rapfi setup position，
-      // 不再猜測手順並覆寫成可 undo 的 history。
-      if (state.active) renderAll();
-    });
-  });
+  }
 
   resetButton?.addEventListener("click", clearOrders);
   redetectButton?.addEventListener("click", clearOrders);
@@ -1260,6 +1219,9 @@
   global.addEventListener("resize", () => renderOverlay());
 
   global.VCFImageMoveOrder = {
+    applyImport,
+    assignPoint,
+    isActive: () => state.active,
     startNotationPaperMode: () => startNotationPaperMode({ reset: true }),
     reset: clearOrders,
     isNotationMode,
