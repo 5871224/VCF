@@ -603,6 +603,17 @@ static int candidateHotPathSelfTest()
                        a.directionScore!=b.directionScore||a.immediate!=b.immediate) return 2;
                 }
                 if(p.board.cells!=board) return 3;
+                // Single search has already ruled out immediate wins. Its ordering differs.
+                if (expected.count && expected.items[0].immediate) continue;
+                SingleList single;
+                scanCandidates<false>(p,side,rule,forced,center,scratch,single);
+                if (single.count != expected.count) return 9;
+                std::array<uint8_t, BOARD_CELLS> replies {};
+                for (const auto &move : expected)
+                    replies[move.idx] = move.defenseCount >= 2 ? NIL : move.defenses[0] + 1;
+                for (const auto &move : single)
+                    if (std::exchange(replies[move.idx], uint8_t(0)) !=
+                        (wins(move) ? NIL : move.defense + 1)) return 8;
             }
             for(int id=0;id<WINDOW_TABLE.count;++id) {
                 const Window &w=WINDOW_TABLE.windows[id];
