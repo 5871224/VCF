@@ -116,7 +116,7 @@
   };
 
   const mainActionIds = [
-    "btn-black", "btn-white", "btn-continue", "btn-clear-vcf", "btn-clear",
+    "btn-fast-vcf", "btn-continue", "btn-clear-vcf", "btn-clear",
     "btn-block-vcf", "btn-block-vcf-all", "btn-multi-vcf", "btn-vcf-prev",
     "btn-vcf-next", "btn-level3", "btn-add-black", "btn-add-white"
   ];

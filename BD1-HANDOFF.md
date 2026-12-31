@@ -1,6 +1,6 @@
 # 5DB 正式頁與 BD1 測試頁｜AI 開發交接手冊
 
-核對日期 2026-12-28（台灣） · [5871224/VCF](https://github.com/5871224/VCF) · [程式核對基準](https://github.com/5871224/VCF/tree/ada3a983be54cb1b84788aa1cb9cf1ab6983e0be)
+核對日期 2026-12-31（台灣） · [5871224/VCF](https://github.com/5871224/VCF) · [程式核對基準](https://github.com/5871224/VCF/tree/d8f73d148f08c2253559df2ab4c04e231f44ee60)
 
 對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/) · [部署版本](https://www.renju.org.tw/BD1/deployment.json)
 
@@ -8,7 +8,7 @@
 
 BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放在 BD1，經確認要對外開放後才加入 5DB。兩頁共用來源與資源，每次改動都要確認 5DB 的入口、功能與棋譜操作未受影響。
 
-先查 tools/prepare-server-site.py 的 compact_workbench。5DB 使用 data-vcf-compact="1" 和指向 /BD1/ 的 base。部分控制項留在 DOM 供共用事件使用，新增按鈕、快捷鍵、分頁還原或背景工作不會自動隔離。測試專用功能需同時檢查可見性與初始化條件。修改 HTML 標記後跑 python tests/prepare-server-site.test.py，並分別開啟兩個入口確認。頁面隱藏不提供權限保護。
+先查 tools/prepare-server-site.py 的 compact_workbench。5DB 使用 data-vcf-compact="1" 和指向 /BD1/ 的 base。5DB 排除 data-bd1-only 的產題與測速專用腳本。剪枝選項、設定保存、圖片辨識仍共用。部分控制項留在 DOM 供共用事件使用，新增按鈕、快捷鍵、分頁還原或背景工作不會自動隔離。測試專用功能需同時檢查可見性與初始化條件。修改 HTML 標記後跑 python tests/prepare-server-site.test.py，並分別開啟兩個入口確認。頁面隱藏不提供權限保護。
 
 讀完本檔，先查 [AGENTS.md](AGENTS.md) 與最新 main、develop、未合併 PR 及部署 revision。上方基準指核對過的程式碼，線上實際版本須另外確認。用 git diff 檢查此後涉及的模組與文件，保留他人的未合併變更。
 
@@ -48,7 +48,7 @@ BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放�
 1. 以 5DB 初始盤面、棋譜樹和選取路線還原當前盤。SVG 是顯示層。旋轉鏡像時先分辨畫面座標與原始座標，禁止把標準化盤面寫回棋譜。
 2. 落子呼叫 VCFWorkbenchRecord.playAt。圖片辨識與整盤置換使用 replacePosition，整段手順使用 replaceHistory，清空使用 clearPosition。不要直接改 SVG、_setBoardArr 或 _renderBoardArr。
 3. 搜尋取目前 15×15 共 225 格快照。結果在計算展示層預覽，退出後核對原始節點、分支、註解、標記均未改動。不得把搜尋一路自動加入棋譜。
-4. 匯出再匯入時，以含非交替棋色、分支、註解及靜態標記的測試檔比對。另測損壞檔，不可在解析失敗前先清空使用者工作。維持原生 5DB 1.0，勿引入舊格式讀取器。
+4. 匯出再匯入時，以含非交替棋色、分支、註解及靜態標記的測試檔比對。另測損壞檔，不可在解析失敗前先清空使用者工作。自動儲存與雲端維持原生 5DB 1.0。BD1 本機 DB、LIB 轉換另跑 node tests/legacy-record-formats.test.js。
 
 跨模組透過 rapfi/vcf-bitboard-generator-compat.js 的 vcfSetRules、vcf-board-changed、vcfRegisterBusyHook、vcfRegisterStatusFormatter、vcfRegisterTrimGroupsProvider 與 vcfRegisterSearchHandler。新增行為應修改正式來源，避免攔截全域函式、輪詢 DOM、重複綁定或把覆寫腳本加到頁尾。
 
@@ -85,6 +85,8 @@ BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放�
 產題器使用獨立 Worker，不得中止主分析。每次執行共用一份 GenerationContext。驗證只經 makevcf-generator-search-policy.js，唯一化與補齊走 makevcf-generator-finalize.js。加成與狀態接 Registry，回放只訂閱具名事件。
 
 產題至少測一般題、白方抓禁、較短或其他 VCF 補守、最終補齊、停止後解除鎖定及回放。圖片匯入另測拖曳、手機雙指縮放、滾輪、移動後四角定位、重新偵測與確認範圍。分開記錄 OpenCV 載入、辨識輸出與寫入棋譜三個階段。
+
+兩頁都須在剛開頁及等待 22 秒後首次匯入合成圖。用缺邊或低對比圖觸發 Hough，確認 vcfDetectGridLines 執行，Canvas 原型與 cv.HoughLinesP 未被替換。核對一般辨識預覽、套用局面與記譜紙套用手順。以相同盤面核對黑白速找、多組、補黑與補白，makevcf-optimized-search-v2.js 直接呼叫 vcfRunSearch。5DB 保留圖片與計算設定，不建立 genEngine。用桌機與手機尺寸比對可見控制項和棋盤位置。
 
 ## 8. 可重現的驗證
 

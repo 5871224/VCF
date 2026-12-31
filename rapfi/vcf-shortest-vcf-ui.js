@@ -9,8 +9,7 @@
   if (!global.__vcfCalculationAutoClearInstalled) {
     global.__vcfCalculationAutoClearInstalled = true;
     const AUTO_CLEAR_CALCULATION_IDS = new Set([
-      "btn-black",
-      "btn-white",
+      "btn-fast-vcf",
       "btn-multi-vcf",
       "btn-shortest-vcf",
       "btn-rapfi-vcf-benchmark",

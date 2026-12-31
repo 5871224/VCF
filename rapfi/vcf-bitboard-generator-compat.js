@@ -127,39 +127,17 @@
     };
   }
 
-  const installFunctionDispatcher = (kind, original) => {
-    if (typeof original !== "function") return null;
-    return async (...args) => {
-      const entry = searchHandlers.get(kind)?.first();
-      return entry ? entry.value(...args) : original(...args);
-    };
+  global.vcfRunSearch = async (kind, ...args) => {
+    const entry = searchHandlers.get(kind)?.first();
+    if (!entry) return global.setStatus("搜尋模組尚未就緒，請重新整理網頁");
+    try {
+      return await entry.value(...args);
+    } catch (error) {
+      console.error("VCF 搜尋失敗", error);
+      global.setStatus(`VCF 搜尋失敗：${error?.message || error}`);
+      global.setBusy(false);
+    }
   };
-  if (typeof doSearch === "function") {
-    const dispatcher = installFunctionDispatcher("single", doSearch);
-    global.doSearch = dispatcher;
-    try { doSearch = dispatcher; } catch (_) {}
-  }
-  if (typeof doAddVCF === "function") {
-    const dispatcher = installFunctionDispatcher("add", doAddVCF);
-    global.doAddVCF = dispatcher;
-    try { doAddVCF = dispatcher; } catch (_) {}
-  }
-
-  document.getElementById("btn-multi-vcf")?.addEventListener("click", event => {
-    const entry = searchHandlers.get("multi")?.first();
-    if (!entry) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    Promise.resolve(entry.value({
-      event,
-      arr: global._getArr?.(),
-      color: typeof getAColor === "function" ? getAColor() : 1,
-    })).catch(error => {
-      console.error("多組 VCF 處理器失敗", error);
-      global.setStatus?.(`多組 VCF 搜尋失敗：${error?.message || error}`);
-      if (typeof setBusy === "function") setBusy(false);
-    });
-  }, true);
 
   const style = document.createElement("style");
   style.id = "bb-compact-header-style";

@@ -59,6 +59,12 @@ with tempfile.TemporaryDirectory() as raw_temp:
     for token in ('id="btn-record-photo"', 'id="vcf-record-settings-panel"', 'rapfi/vcf-5db-cloud.js?v=abc123'):
         assert token in compact_html and token in html
 
+    assert "data-bd1-only" not in compact_html
+    for script in ("makevcf-generator-core.js", "makevcf-generator-integrated.js", "vcf-batch-benchmark.js"):
+        assert script in html and script not in compact_html
+    for script in ("open-four-stop", "settings-persistence", "image-import-fix", "optimized-search-v2"):
+        assert script + ".js" in compact_html
+
     deployment = json.loads((site / "deployment.json").read_text(encoding="utf-8"))
     if deployment["revision"] != "abc123" or deployment["target"] != "BD1":
         raise AssertionError("deployment metadata is incorrect")
@@ -70,7 +76,7 @@ with tempfile.TemporaryDirectory() as raw_temp:
     callback = site / "api" / "google-login.php"
     if callback.read_bytes() != (ROOT / "api" / callback.name).read_bytes():
         raise AssertionError("Google redirect callback missing or changed")
-    cloud = (site / "rapfi" / "vcf-5db-cloud.js").read_text()
+    cloud = (site / "rapfi" / "vcf-5db-cloud.js").read_text(encoding="utf-8")
     for marker in ('ux_mode: "redirect"', 'click_listener: rememberGooglePage',
                    'https://www.renju.org.tw/BD1/api/google-login.php'):
         assert marker in cloud, marker
