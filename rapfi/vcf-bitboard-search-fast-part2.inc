@@ -375,6 +375,8 @@ inline int replyPoint(const Candidate &c) { return c.defenses[0]; }
 inline int replyPoint(const SingleCandidate &c) { return c.defense; }
 
 struct CandidateBuildScratch {
+    // Single search: zero is unseen, 1..225 encode defense + 1, NIL means multiple defenses.
+    std::array<uint8_t, BOARD_CELLS> reply {};
     std::array<CandidateAcc, BOARD_CELLS> acc {};
     std::array<uint8_t, BOARD_CELLS> touched {};
  };
@@ -568,33 +570,44 @@ void scanCandidates(Position &position,
         const Window &window = WINDOW_TABLE.windows[id];
         if (!exactWindowAllowed(position.board, window, attacker, rule))
             return;
-        std::array<uint8_t, 2> empties {NIL, NIL};
-        int n = 0;
-        for (uint8_t idx : window.points)
-            if (position.board.cells[idx] == EMPTY && n < 2)
-                empties[n++] = idx;
-        if (n != 2)
-            return;
+        unsigned mask = 0;
+        for (unsigned i = 0; i < 5; ++i)
+            mask |= unsigned(position.board.cells[window.points[i]] == EMPTY) << i;
+        const unsigned rest = mask & (mask - 1);
+        if (!rest || (rest & (rest - 1))) return;
+        const uint8_t empties[] = {window.points[ctz64(mask)], window.points[ctz64(rest)]};
         for (int e = 0; e < 2; e++) {
             const int attack = empties[e];
             if (forcedPoint < BOARD_CELLS && attack != forcedPoint)
                 continue;
-            touch(attack).addDefense(empties[1 - e]);
+            if constexpr (!checkImmediate) {
+                auto &reply = scratch.reply[attack];
+                const uint8_t encoded = empties[1 - e] + 1;
+                if (!reply) {
+                    scratch.touched[touchedCount++] = uint8_t(attack);
+                    reply = encoded;
+                } else if (reply != encoded)
+                    reply = NIL;
+            } else {
+                touch(attack).addDefense(empties[1 - e]);
+            }
         }
     });
 
     for (int i = 0; i < touchedCount; i++) {
         const int idx = scratch.touched[i];
-        const CandidateAcc acc = scratch.acc[idx];
-        // Reset only entries used by this scan; no 225-entry clear per node.
-        scratch.acc[idx] = CandidateAcc {};
-        if (!acc.immediate && attacker == BLACK && rule == RENJU
-            && !fullLegal(position, idx, attacker, rule))
-            continue;
+        // Clear each touched entry before any legality check can skip it.
         if constexpr (!checkImmediate) {
+            const uint8_t reply = std::exchange(scratch.reply[idx], uint8_t(0));
+            if (attacker == BLACK && rule == RENJU && !fullLegal(position, idx, attacker, rule))
+                continue;
             candidates.items[candidates.count++] = {
-                uint8_t(idx), acc.defenseCount >= 2 ? NIL : acc.defenses[0], 0};
+                uint8_t(idx), uint8_t(reply == NIL ? NIL : reply - 1), 0};
         } else {
+            const CandidateAcc acc = std::exchange(scratch.acc[idx], CandidateAcc {});
+            if (!acc.immediate && attacker == BLACK && rule == RENJU
+                && !fullLegal(position, idx, attacker, rule))
+                continue;
             Candidate &candidate = candidates.items[candidates.count++];
             candidate = Candidate {};
             candidate.idx = uint8_t(idx);
