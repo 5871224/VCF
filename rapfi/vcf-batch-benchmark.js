@@ -292,7 +292,7 @@
   }
   async function searchVariant(data) {
     if (data.variant==="新") return global.VCFSmp.batch.search({...data,threads:summaryRun.threads});
-    if (data.variant==="舊") data.variant="L";
+    if (data.variant==="舊") return callWorker("findVCF",data);
     return await callWorker("benchmarkFindVCF",data);
   }
   async function runSelected() {

@@ -33,6 +33,8 @@ assert.ok(source.includes('await callWorker("benchmarkFindVCF"'),"UI waits for e
 assert.ok(!source.includes('callWorker("benchmarkBatch"'),"UI does not send batched searches");
 assert.ok(workerSource.includes("param.benchmarkCompact !== true"),"normal diagnostics remain enabled");
 assert.ok(source.includes('const variants = ["G", "L", "M"]'),"batch includes all three variants");
+assert.ok(source.includes('if (data.variant==="舊") return callWorker("findVCF",data)'),
+  "single vs SMP comparison must use the production search, not a prefilter benchmark");
 // Verify the actual balanced-permutation schedule rather than the obsolete single rotation.
 const scheduleStart = source.indexOf("    const orders = chosenVersions.length");
 const scheduleEnd = source.indexOf("    const total=", scheduleStart);

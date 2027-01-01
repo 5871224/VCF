@@ -15,7 +15,7 @@
 
 | 檔案 | 覆核行號／函式 | 結論 |
 |---|---|---|
-| `index.html` | 1340–1358、1595–1596、4815–4843 及工作台資料層 | 兩個按鈕、同型表選單、版本化載入與 5DB 盤面轉換；資產版本為 `20261229-vcf-bucket`，保留 64 MB 並以 256 MB 為預設。 |
+| `index.html` | 1340–1358、1595–1596、4815–4843 及工作台資料層 | 兩個按鈕、同型表選單、版本化載入與 5DB 盤面轉換；資產版本為 `20270102-vcf-four`，保留 64 MB 並以 256 MB 為預設。 |
 | `rapfi/rapfi-bitboard-dashboard.js` | 1–96、129–321 | 舊按鈕走 `engine.findVCF`；新按鈕走 `VCFSmp.manual.search`。兩者共用規則、分析色、精簡與距離選項；未存設定時預設 256 MB。 |
 | `rapfi/vcf-bitboard-main.js` | 1–476 | RPC Worker、規則快取、`findVCF` 參數轉送、掃點表容量分配；未指定時預設 256 MB，容量估算同步 16.25 Bytes／筆。 |
 | `rapfi/vcf-bitboard-worker.js` | 1–340、892–1130 | 舊 Worker 的 `findVCF`、診斷、距離階段、停止／暫停與結果複製；移除每次固定清空 14 KB 輸出緩衝。 |
@@ -29,7 +29,7 @@
 | `rapfi/vcf-bitboard-search-fast-part4.inc` | 73–111 | `findModeImpl` 結果與統計；新版略過診斷清零。 |
 | `rapfi/vcf-bitboard-search-distance-v1.inc` | 全檔 | 三階段距離試探；同步套用槽位重用與新版診斷省略。 |
 | `rapfi/vcf-bitboard-search-single-tt-v5.inc` | 全檔 | 四路 J8 表；64-byte bucket 儲存完整雙雜湊，1-byte 狀態存世代與已用路數，尚未使用的 stale bucket 只需讀 state 即判定 miss。 |
-| `rapfi/vcf-pattern-engine-optimized.cpp` | 1–499、739–757 | 禁手與活四驗證；補 MSVC bit intrinsic 對應，Wasm 路徑不變。 |
+| `rapfi/vcf-pattern-engine-optimized.cpp` | 1–499、739–757 | 禁手與活四驗證，單防衝四只查其餘三向。 |
 | `.github/workflows/deploy-bd1.yml`、`vcf-native-ci.yml`、`tools/build-smp.sh` | 引擎編譯段 | 加入 `-fno-exceptions -fno-rtti`（SMP 已有前者）與 `ASYNCIFY_IGNORE_INDIRECT=1`。 |
 | `tests/bitboard-worker-runtime.test.js`、`smp.test.cjs` | 容量與多緒回歸 | 加入 64 MB、跨過 127 世代上限的重複搜尋。 |
 | `tests/vcf-search-benchmark.js` | 全檔 | 無框架單／多緒基準、路線驗證、盤面去重、同型表統計與 JSON 輸出。 |
@@ -40,7 +40,7 @@
 
 1. **根盤面增量載入**：原本每個盤面固定讀 572×5 格；改為每顆棋子只更新所含的 ≤20 視窗，再刷新一次類別。盤面、計數與 bitset 必須完全相同。
 2. **候選緩衝不清零**：`scanCandidates` 一律先寫 `[0,count)` 再讀；移除每層 225 筆清零。
-3. **移除不可能成立的檢查**：候選點來自空的三格窗，不再重查 `empty`；只有黑方有禁才呼叫完整禁手判定。
+3. **移除不可能成立的檢查**：候選點來自空的三格窗，不再重查 `empty`；有禁黑方單防衝四沿用已知四，其餘防點數走完整禁手判定。
 4. **單防反擊直接讀四格窗**：類別已保證四攻子、零守子，只留長連判定與找唯一空點。
 5. **J8 桶位重用**：查表與失敗寫入共用混合雜湊後的桶位；插入仍完整核對雙 64-bit 鍵。
 6. **單表取代 ply 包裝**：實際所有 ply 共用同一 J8 表，移除每次搜尋建立百餘包裝物件。

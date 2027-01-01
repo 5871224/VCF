@@ -1,6 +1,6 @@
 # 5DB 正式頁與 BD1 測試頁｜AI 開發交接手冊
 
-核對日期 2026-12-31（台灣） · [5871224/VCF](https://github.com/5871224/VCF) · [程式核對基準](https://github.com/5871224/VCF/tree/d8f73d148f08c2253559df2ab4c04e231f44ee60)
+核對日期 2027-01-02（台灣） · [5871224/VCF](https://github.com/5871224/VCF) · [程式核對基準](https://github.com/5871224/VCF/tree/3ebe4e95a25aef44453a9990f6db30c8606787b1)
 
 對外正式頁 [5DB](https://www.renju.org.tw/5db/) · 測試頁 [BD1](https://www.renju.org.tw/BD1/) · [部署版本](https://www.renju.org.tw/BD1/deployment.json)
 
@@ -77,7 +77,7 @@ BD1 供開發與測試，可包含實驗功能。新增測試功能預設只放�
 - 同型表選單含 64、256、512、1024 MiB，預設 256 MiB；舊單組 ABI 仍接受指數 18～23。64 MiB 適合省記憶體，但 097 題在 6 緒分階段限制下曾跑到 2.4 億節點仍未解出，256 MiB 對高轉置局面是安全預設。新版共用表的世代不同即視為空槽，只有世代溢位才清表；修改槽位格式時同步檢查 127 次世代翻轉與多緒共用剪枝。
 - 單組同型表以 64-byte bucket 存放四組完整雙 64-bit 雜湊，另用每桶 1-byte state 保存 5-bit 世代與 0～4 已用路數；世代溢位只清狀態陣列。`tryPair` 先在暫存值算出子局面雙雜湊，命中時不改寫 Board；未命中時以攻方一次分支更新兩色 bitboard，再補 cells 與增量棋型。成對撤子也使用單一 `undoPair`。改動此路徑須維持 80 題的 7,318,392 節點與 097 題的 25,693,773 節點、145 手。
 - 單組候選在 64 筆以內使用等價的原地插入排序，超過才退回 `std::sort`；路線在 DFS 中使用固定緩衝，只有找到解答時才複製成向量。改排序或路線儲存時，必須維持原候選次序與 097 題的 25,693,773 節點、145 手。
-- 三子窗口的空點遮罩與單組防點暫存見 rapfi/vcf-bitboard-search-fast-part2.inc。速找 VCF、速找VCF新各緒的距離試探與完整 DFS 都使用這段程式。修改後跑 Native、Wasm 的 vcfBbSearchV2SelfTest，確認 candidateHotPathSelfTest 在三種規則、黑白攻方、強制應手下與參考實作的候選及防點相符。重跑單緒 80 題，逐題核對完整手順與節點，並跑 Worker 暫停續跑及 SMP 測試。多緒另驗每條解答的合法性。
+- 三子窗口的空點遮罩與單組防點暫存見 rapfi/vcf-bitboard-search-fast-part2.inc。速找 VCF、速找VCF新各緒的距離試探與完整 DFS 都使用這段程式。修改後跑 Native、Wasm 的 vcfBbSearchV2SelfTest，確認 candidateHotPathSelfTest 在三種規則、黑白攻方、強制應手下與參考實作的候選及防點相符。重跑單緒 80 題，逐題核對完整手順與節點，並跑 Worker 暫停續跑及 SMP 測試。多緒另驗每條解答的合法性。單防衝四判禁共用 legalBlackFour 與 vcfForbiddenOnFour，須以 59,049 種單線排列比對單組、完整候選及四向參考結果。多防點必須保留同線雙四判斷。「速找 VCF 舊／新」使用正式單緒及多緒，G／L／M 獨立測速後應回復正式政策。
 - vcfAnalyzePoint 與 vcfAnalyzeForbidden 的判型契約見禁手規格。測長連、連五、四四、真假三、邊界、黑白差異。勿為加速略過必要驗證或重算相同候選。
 
 ## 7. 題目產生器與圖片匯入

@@ -468,14 +468,20 @@ bool hasTwoNearbyBlack(const uint8_t *board, int idx)
 // The pure forbidden path does not need a complete combined pattern.
 // Preserve the exact exported type/count and rule priority: five first,
 // then actual overline, double four, then true/false double three.
-ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx, bool needExactCount)
+template<bool knownFour = false>
+ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx, bool needExactCount,
+                                           int fourDirection = 0)
 {
     const auto &table = renjuBlackRootTable();
     DirectionKeys keys {};
     PointResult point;
     uint8_t flags = 0;
-    unsigned fours = 0, threes = 0;
-    for (int d = 0; d < 4; ++d) {
+    unsigned fours = knownFour ? 1 : 0, threes = 0;
+    if constexpr (knownFour)
+        point.directions[fourDirection] = B4;
+    // Keep original direction indices for recursive three verification.
+    for (int i = 0; i < (knownFour ? 3 : 4); ++i) {
+        const int d = knownFour ? (fourDirection + 1 + i) & 3 : i;
         const uint32_t key = encodeRenjuBlackDirectionKey(board, idx, d);
         keys[d] = key;
         const uint8_t value = table[key];
@@ -744,6 +750,12 @@ extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx)
         return -1;
     ensureInitialized();
     return analyzeRenjuBlackForbidden(board, idx, false).forbidden ? 1 : 0;
+}
+
+bool vcfForbiddenOnFour(const uint8_t *board, int idx, int direction)
+{
+    ensureInitialized();
+    return analyzeRenjuBlackForbidden<true>(board, idx, false, direction).forbidden;
 }
 
 // G and edge fallback retain the nearby-stone prefilter.
