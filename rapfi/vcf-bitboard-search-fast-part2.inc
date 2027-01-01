@@ -374,6 +374,27 @@ inline bool hasReply(const SingleCandidate &c) { return c.defense != NIL; }
 inline int replyPoint(const Candidate &c) { return c.defenses[0]; }
 inline int replyPoint(const SingleCandidate &c) { return c.defense; }
 
+// The attack and reply are the two empty cells of one exact five-cell window.
+// On a 15x15 board the four strides (1, 15, 16, 14) have disjoint multiples 1..4.
+constexpr auto FOUR_DIRECTION = [] {
+    std::array<uint8_t, 4 * (BOARD_SIZE + 1) + 1> directions {};
+    for (int d = 0; d < 4; ++d) {
+        const int stride = DX[d] + BOARD_SIZE * DY[d];
+        for (int i = 1; i <= 4; ++i)
+            directions[i * (stride < 0 ? -stride : stride)] = uint8_t(d);
+    }
+    return directions;
+}();
+
+inline bool legalBlackFour(const Position &position, int attack, int defense)
+{
+    // Multiple replies can be a same-line double four. Preserve G/L/M benchmarks.
+    if (defense == NIL || forbiddenBenchmarkVariant >= 0)
+        return fullLegal(position, attack, BLACK, RENJU);
+    return !vcfForbiddenOnFour(position.board.cells.data(), attack,
+                               FOUR_DIRECTION[std::abs(attack - defense)]);
+}
+
 struct CandidateBuildScratch {
     // Single search: zero is unseen, 1..225 encode defense + 1, NIL means multiple defenses.
     std::array<uint8_t, BOARD_CELLS> reply {};
@@ -599,14 +620,14 @@ void scanCandidates(Position &position,
         // Clear each touched entry before any legality check can skip it.
         if constexpr (!checkImmediate) {
             const uint8_t reply = std::exchange(scratch.reply[idx], uint8_t(0));
-            if (attacker == BLACK && rule == RENJU && !fullLegal(position, idx, attacker, rule))
+            const uint8_t defense = reply == NIL ? NIL : reply - 1;
+            if (attacker == BLACK && rule == RENJU && !legalBlackFour(position, idx, defense))
                 continue;
-            candidates.items[candidates.count++] = {
-                uint8_t(idx), uint8_t(reply == NIL ? NIL : reply - 1), 0};
+            candidates.items[candidates.count++] = {uint8_t(idx), defense, 0};
         } else {
             const CandidateAcc acc = std::exchange(scratch.acc[idx], CandidateAcc {});
             if (!acc.immediate && attacker == BLACK && rule == RENJU
-                && !fullLegal(position, idx, attacker, rule))
+                && !legalBlackFour(position, idx, acc.defenseCount == 1 ? acc.defenses[0] : NIL))
                 continue;
             Candidate &candidate = candidates.items[candidates.count++];
             candidate = Candidate {};

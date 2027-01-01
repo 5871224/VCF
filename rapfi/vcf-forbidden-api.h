@@ -20,3 +20,6 @@ extern "C" int vcfIsForbiddenPrechecked(const uint8_t *board, int idx);
 
 // Internal Renju black legality check with nearby-stone prefilter.
 int vcfIsForbiddenForSearch(const uint8_t *board, int idx);
+
+// Internal only. The caller proved a closed four with a single winning point.
+bool vcfForbiddenOnFour(const uint8_t *board, int idx, int direction);

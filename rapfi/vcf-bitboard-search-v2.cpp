@@ -583,6 +583,25 @@ static int candidateHotPathSelfTest()
     uint32_t rng=0x56334346;
     CandidateBuildScratch scratch, referenceScratch;
     CandidateList actual, expected;
+    // Exhaust both five-cell margins, including broken fours and same-line double fours.
+    for (int code = 0; code < 59049; ++code) {
+        std::array<uint8_t, BOARD_CELLS> board {};
+        int digits = code;
+        for (int i = -5; i <= 5; ++i) {
+            if (!i) continue;
+            board[CENTER + i] = uint8_t(digits % 3);
+            digits /= 3;
+        }
+        Position p;
+        p.load(board.data());
+        scanCandidatesReference(p, BLACK, RENJU, CENTER, CENTER, referenceScratch, expected);
+        scanCandidates(p, BLACK, RENJU, CENTER, CENTER, scratch, actual);
+        if (actual.count != expected.count) return 10;
+        if (expected.count && expected.items[0].immediate) continue;
+        SingleList single;
+        scanCandidates<false>(p, BLACK, RENJU, CENTER, CENTER, scratch, single);
+        if (single.count != expected.count) return 11;
+    }
     for (int trial=0;trial<160;++trial) {
         std::array<uint8_t,BOARD_CELLS> board {};
         for (auto &cell:board) {
