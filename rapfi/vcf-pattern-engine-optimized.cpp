@@ -482,6 +482,15 @@ ForbiddenResult analyzeRenjuBlackForbidden(const uint8_t *board, int idx, bool n
     // Keep original direction indices for recursive three verification.
     for (int i = 0; i < (knownFour ? 3 : 4); ++i) {
         const int d = knownFour ? (fourDirection + 1 + i) & 3 : i;
+        if constexpr (knownFour) {
+            // Off-board slots read cell 0, which can only cause an extra lookup.
+            const auto &slots = DIRECTION_KEY_GEOMETRY<5>[idx][d].indices;
+            if (board[slots[4]] != BLACK && board[slots[5]] != BLACK &&
+                board[slots[3]] != BLACK && board[slots[6]] != BLACK) {
+                point.directions[d] = DEAD;
+                continue;
+            }
+        }
         const uint32_t key = encodeRenjuBlackDirectionKey(board, idx, d);
         keys[d] = key;
         const uint8_t value = table[key];
@@ -701,6 +710,12 @@ int optimizedSelfTestInternal()
         const Line line = decodeTernaryLine(key, mode.variableCells);
         const auto pattern = mode.ternaryTable[key];
         const bool over = countLine(line).realLen >= 6;
+        // No forbidden-relevant pattern may be lost by the two-step filter.
+        if (line.cells[3] != SELF && line.cells[4] != SELF &&
+            line.cells[6] != SELF && line.cells[7] != SELF &&
+            (pattern == F3 || pattern == F3S || pattern == B4 || pattern == F4 ||
+             pattern == F5 || pattern == OL))
+            return 12;
         if ((root[key] & ROOT_PATTERN_MASK) != pattern
             || bool(root[key] & ROOT_OVERLINE) != over
             || bool(root[key] & ROOT_SAME_LINE_DOUBLE_FOUR) != (pattern == OL && !over))
